@@ -60,14 +60,64 @@ else
   echo "ERRO: não foi possível verificar a árvore de acessibilidade Android"
   exit 1
 fi
-# Open Play from the main menu, then advance every prologue page.
-# The Continue button is centered at y=505 on the 1280x720 test display.
-adb shell input tap 640 260
+# O primeiro acesso abre o login. O layout Android é horizontal:
+# convidado fica no centro da coluna direita; depois, a primeira opção do menu inicia a aventura.
+wait_for_marker() {
+  local marker="$1"
+  local timeout_seconds="$2"
+  for attempt in $(seq 1 "$timeout_seconds"); do
+    if adb logcat -d -t 12000 2>/dev/null | grep -Fq "$marker"; then
+      return 0
+    fi
+    APP_PID="$(adb shell pidof "$PACKAGE_ID" 2>/dev/null | tr -d '\\r' || true)"
+    [[ -n "$APP_PID" ]] || return 1
+    sleep 1
+  done
+  return 1
+}
+assert_game_running() {
+  APP_PID="$(adb shell pidof "$PACKAGE_ID" 2>/dev/null | tr -d '\\r' || true)"
+  [[ -n "$APP_PID" ]] || { echo "ERRO: o jogo fechou depois da interação inicial"; exit 1; }
+}
+if ! wait_for_marker "DARK_WORLD_LOGIN_GATE_READY" 30; then
+  adb logcat -d -t 5000 > "$FAILURE_LOG_PATH" || true
+  cat "$FAILURE_LOG_PATH"
+  echo "ERRO: a tela de login não ficou pronta"
+  exit 1
+fi
+adb shell input tap 640 423
+assert_game_running
+if ! wait_for_marker "DARK_WORLD_LEGEND_BOOT_READY" 30; then
+  adb logcat -d -t 8000 > "$FAILURE_LOG_PATH" || true
+  cat "$FAILURE_LOG_PATH"
+  echo "ERRO: não foi possível abrir o menu após entrar como convidado"
+  exit 1
+fi
+adb shell input tap 640 256
+assert_game_running
+# O mundo só passa quando o marcador é emitido após a construção da cena 3D.
+if ! wait_for_marker "TOBI_BREU_WORLD_READY" 180; then
+  adb logcat -d -t 12000 > "$FAILURE_LOG_PATH" || true
+  cat "$FAILURE_LOG_PATH"
+  echo "ERRO: o mundo 3D não terminou de carregar em 180 segundos"
+  exit 1
+fi
+# Avança as quatro páginas da introdução para validar também a entrada na gameplay.
 sleep 2
 for page in 1 2 3 4; do
-  adb shell input tap 640 505
+  if adb logcat -d -t 12000 2>/dev/null | grep -Fq "TOBI_BREU_BOOT_READY"; then
+    break
+  fi
+  adb shell input tap 640 653
   sleep 1
+  assert_game_running
 done
+if ! wait_for_marker "TOBI_BREU_BOOT_READY" 20; then
+  adb logcat -d -t 12000 > "$FAILURE_LOG_PATH" || true
+  cat "$FAILURE_LOG_PATH"
+  echo "ERRO: a introdução não terminou e a gameplay não ficou pronta"
+  exit 1
+fi
 # Só considerar a demo aprovada quando a cena 3D terminar de montar.
 # O processo ficar aberto não basta: esperamos o marcador emitido pelo mundo.
 world_ready=false
