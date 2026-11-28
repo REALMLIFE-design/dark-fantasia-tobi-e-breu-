@@ -34,7 +34,13 @@ class LoginAndLobbyContractTests(unittest.TestCase):
         login = (ROOT / "scripts/login_screen.gd").read_text(encoding="utf-8")
         self.assertIn("loading_azulan.svg", menu)
         self.assertIn("login_portal.svg", login)
+        self.assertIn("_build_landscape_login", login)
+        self.assertIn("_build_landscape_lobby", (ROOT / "scripts/friends_lobby.gd").read_text(encoding="utf-8"))
+        world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
+        self.assertIn('load("res://assets/art/loading_azulan.svg")', world)
+        self.assertIn("landscape_loading", world)
         self.assertTrue((ROOT / "assets/art/friends_lobby.svg").is_file())
+        self.assertTrue((ROOT / "assets/art/loading_azulan.svg").is_file())
 
 
 if __name__ == "__main__":
