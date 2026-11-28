@@ -38,11 +38,11 @@ func _build_screen() -> void:
 	add_child(scroll)
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.custom_minimum_size.y = maxf(get_viewport_rect().size.y, 620.0)
+	center.custom_minimum_size.y = get_viewport_rect().size.y if get_viewport_rect().size.x > get_viewport_rect().size.y else maxf(get_viewport_rect().size.y, 620.0)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(520.0, get_viewport_rect().size.x * 0.88), 0)
+	panel.custom_minimum_size = Vector2(minf(980.0, get_viewport_rect().size.x * 0.92) if get_viewport_rect().size.x > get_viewport_rect().size.y else minf(520.0, get_viewport_rect().size.x * 0.88), 0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.035, 0.075, 0.09, 0.93)
 	style.border_color = Color(0.58, 0.72, 0.65, 0.58)
@@ -53,6 +53,10 @@ func _build_screen() -> void:
 	style.content_margin_bottom = 24
 	panel.add_theme_stylebox_override("panel", style)
 	center.add_child(panel)
+
+	if get_viewport_rect().size.x > get_viewport_rect().size.y:
+		_build_landscape_login(panel)
+		return
 
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 11)
@@ -112,10 +116,86 @@ func _build_screen() -> void:
 	notice.title = "DARK WORLD"
 	add_child(notice)
 
+
+func _build_landscape_login(panel: PanelContainer) -> void:
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 24)
+	panel.add_child(columns)
+
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.size_flags_stretch_ratio = 0.92
+	identity.alignment = BoxContainer.ALIGNMENT_CENTER
+	identity.add_theme_constant_override("separation", 8)
+	columns.add_child(identity)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "REINO DE AZULAN  •  ACESSO AO JOGO"
+	eyebrow.add_theme_color_override("font_color", Color("9bc8c7"))
+	eyebrow.add_theme_font_size_override("font_size", 11)
+	identity.add_child(eyebrow)
+	var title := Label.new()
+	title.text = "DARK WORLD"
+	title.add_theme_color_override("font_color", Color("f1eee5"))
+	title.add_theme_font_size_override("font_size", 34)
+	identity.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "A LENDA DE TOBI E BREU"
+	subtitle.add_theme_color_override("font_color", Color("d8b77c"))
+	subtitle.add_theme_font_size_override("font_size", 14)
+	identity.add_child(subtitle)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(64, 2)
+	divider.color = Color("9bc8c7")
+	identity.add_child(divider)
+	var story := Label.new()
+	story.text = "Entre no reino.\nEncontre seus amigos.\nEscreva sua lenda."
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.add_theme_color_override("font_color", Color("c0ceca"))
+	story.add_theme_font_size_override("font_size", 15)
+	identity.add_child(story)
+
+	var form := VBoxContainer.new()
+	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	form.size_flags_stretch_ratio = 1.08
+	form.alignment = BoxContainer.ALIGNMENT_CENTER
+	form.add_theme_constant_override("separation", 6)
+	columns.add_child(form)
+
+	email_input = LineEdit.new()
+	email_input.placeholder_text = "Seu e-mail"
+	email_input.custom_minimum_size.y = 42
+	email_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	email_input.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	form.add_child(email_input)
+	password_input = LineEdit.new()
+	password_input.placeholder_text = "Sua senha (mínimo 8 caracteres)"
+	password_input.custom_minimum_size.y = 42
+	password_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	password_input.secret = true
+	form.add_child(password_input)
+
+	_add_button(form, "ENTRAR COM E-MAIL", _on_sign_in_pressed, true)
+	_add_button(form, "CRIAR CONTA", _on_sign_up_pressed)
+	_add_button(form, "JOGAR COMO CONVIDADO", _enter_as_guest)
+	_add_button(form, "GOOGLE • DEPOIS", _on_google_pressed, false, true)
+
+	status_label = Label.new()
+	status_label.text = "Entre com sua conta ou continue como convidado."
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.add_theme_font_size_override("font_size", 10)
+	status_label.add_theme_color_override("font_color", Color("b9c9c3"))
+	form.add_child(status_label)
+
+	notice = AcceptDialog.new()
+	notice.title = "DARK WORLD"
+	add_child(notice)
+
 func _add_button(parent: VBoxContainer, caption: String, action: Callable, primary := false, disabled := false) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size.y = 50
+	button.custom_minimum_size.y = 42
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.disabled = disabled
 	button.add_theme_color_override("font_color", Color("fff7e8"))
