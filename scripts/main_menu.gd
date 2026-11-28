@@ -35,10 +35,26 @@ func _build_menu() -> void:
 
 	# Cinematic dark-fantasy foundation with restrained portal-like geometry.
 	var background := ColorRect.new()
-	background.color = Color("101b25")
+	background.color = Color(0.025, 0.045, 0.06, 0.22)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
+
+	# Arte vetorial original do reino, sem textura sintética ou fotografia gerada.
+	var realm_art := TextureRect.new()
+	realm_art.name = "OriginalAzulanMenuArtwork"
+	realm_art.texture = load("res://assets/art/loading_azulan.svg")
+	realm_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	realm_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	realm_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	realm_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_child(realm_art)
+
+	var image_wash := ColorRect.new()
+	image_wash.color = Color(0.015, 0.035, 0.045, 0.48)
+	image_wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_child(image_wash)
 
 	var cold_wash := ColorRect.new()
 	cold_wash.color = Color(0.10, 0.22, 0.29, 0.34)
