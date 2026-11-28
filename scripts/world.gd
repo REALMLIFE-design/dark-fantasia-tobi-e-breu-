@@ -195,7 +195,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	else:
 		print("TOBI_BREU_ANDROID_OPTIONAL_PLUGIN_MODELS_DEFERRED")
-	DARK_FANTASY_PROP_PACK.build_all(self)
+	await DARK_FANTASY_PROP_PACK.build_all(self)
 	await get_tree().process_frame
 	if not low_memory_android:
 		await _build_visible_3dassets_showcase()
