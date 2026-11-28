@@ -96,7 +96,7 @@ if args[:2] == ['logcat', '-d'] and state.exists() and state.read_text() == 'yes
 
     def test_requires_the_3d_world_ready_marker_before_passing(self):
         script = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn('grep -Fq "TOBI_BREU_WORLD_READY"', script)
+        self.assertIn('wait_for_marker "TOBI_BREU_WORLD_READY" 180', script)
         self.assertIn('o mundo 3D não terminou de carregar em 180 segundos', script)
         self.assertIn('TOBI_BREU_BOOT_READY', script)
 
