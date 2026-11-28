@@ -564,6 +564,14 @@ func _physics_process(delta: float) -> void:
 		position.y -= delta * 0.35
 		if death_time <= 0.0: queue_free()
 		return
+	# Inimigos distantes permanecem no mundo, mas não executam IA/animação até o jogador se aproximar.
+	# Isso reduz trabalho de física no Android sem remover encontros, chefes ou conteúdo das regiões.
+	if not is_instance_valid(target):
+		target = get_tree().get_first_node_in_group("player")
+	if is_instance_valid(target) and global_position.distance_squared_to(target.global_position) > 1764.0:
+		attack_telegraph.visible = false
+		velocity = Vector3.ZERO
+		return
 	if enemy_kind == 3 and int(get_parent().get("quest_stage")) < 3: return
 	if enemy_kind == 4 and int(get_parent().get("quest_stage")) < 6: return
 	if enemy_kind == 5 and int(get_parent().get("quest_stage")) != 10: return
