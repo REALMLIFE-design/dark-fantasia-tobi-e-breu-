@@ -10,34 +10,45 @@ static var _materials: Dictionary = {}
 static func build_all(parent: Node3D) -> void:
 	if parent == null:
 		return
+	# Os 28 conjuntos continuam presentes, mas são montados em lotes para não
+	# monopolizar um único frame durante a entrada no mundo em celulares.
 	_build_village(parent, Vector3(-112, 0, 92))
 	_build_city(parent, Vector3(174, 0, 88))
 	_build_forest(parent, Vector3(-158, 0, -104))
+	await parent.get_tree().process_frame
 	_build_cave(parent, Vector3(-220, 0, -255))
 	_build_dungeon(parent, Vector3(226, 0, 94))
 	_build_castle(parent, Vector3(250, 0, -300))
+	await parent.get_tree().process_frame
 	_build_ruins(parent, Vector3(164, 0, -65))
 	_build_bone_cart(parent, Vector3(-130, 0, 112))
 	_build_rune_circle(parent, Vector3(-177, 0, -119))
+	await parent.get_tree().process_frame
 	_build_cursed_well(parent, Vector3(145, 0, -72))
 	_build_fallen_guardian(parent, Vector3(246, 0, -315))
 	_build_glacial_altar(parent, Vector3(-166, 0, -260))
+	await parent.get_tree().process_frame
 	_build_crimson_rift_gate(parent, Vector3(165, 0, -330))
 	_build_swamp_witch_cauldron(parent, Vector3(9, 0, -94))
 	_build_drowned_bell_marker(parent, Vector3(61, 0, -132))
+	await parent.get_tree().process_frame
 	_build_golden_plain_windmill(parent, Vector3(18, 0, 238))
 	_build_whispercap_grove(parent, Vector3(105, 0, -151))
 	_build_echo_cave_crystals(parent, Vector3(-228, 0, -248))
+	await parent.get_tree().process_frame
 	_build_tobi_cat(parent, Vector3(4.0, 0.0, 3.5))
 	_build_waystone_shrine(parent, Vector3(-92, 0, 130))
 	_build_hunters_camp(parent, Vector3(-142, 0, 62))
+	await parent.get_tree().process_frame
 	_build_river_bridge(parent, Vector3(61, 0, -156))
 	_build_watchtower(parent, Vector3(200, 0, 68))
 	_build_blacksmith_forge(parent, Vector3(-121, 0, 96))
+	await parent.get_tree().process_frame
 	_build_alchemist_workshop(parent, Vector3(188, 0, 100))
 	_build_lantern_lake(parent, Vector3(-38, 0, -184))
 	_build_starfall_observatory(parent, Vector3(-62, 0, -292))
 	_build_abandoned_caravan(parent, Vector3(92, 0, 218))
+	print("DARK_FANTASY_PROP_PACK_READY: 28/28")
 
 static func _root(parent: Node3D, node_name: String, position: Vector3) -> Node3D:
 	var root := Node3D.new()
