@@ -2999,6 +2999,16 @@ func _build_hud() -> void:
 		var action_btn := Button.new()
 		action_btn.name = "TouchAction_" + data.a
 		action_btn.text = data.t
+		# Usa o ícone original do pacote Free UI do Google Drive na mochila.
+		# O fallback tipográfico permanece quando o pacote não estiver disponível.
+		if data.a == "inventory":
+			var bag_icon_path := "res://assets/art/ui/google_drive/FreeUIdemo/Icon_UI_Bag.png"
+			if ResourceLoader.exists(bag_icon_path):
+				var bag_icon := load(bag_icon_path) as Texture2D
+				if bag_icon:
+					action_btn.icon = bag_icon
+					action_btn.expand_icon = true
+					action_btn.text = ""
 		action_btn.anchor_left = data.p.x
 		action_btn.anchor_right = data.p.x
 		action_btn.anchor_top = data.p.y
