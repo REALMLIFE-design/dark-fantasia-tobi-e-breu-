@@ -486,10 +486,9 @@ jobs:
             echo "::warning::Este runner não expõe KVM; o emulador usará aceleração por software."
           fi
 
-      # Emulador opcional: desativado conforme solicitado para não bloquear a entrega do APK.
-      # A geração, assinatura e publicação continuam validadas pelas etapas anteriores.
-      - name: Testar APK em emulador Android (opcional/desativado)
-        if: ${{ false }}
+      # Teste real de instalação, abertura, interação e entrada no mundo 3D antes de considerar o APK validado.
+      - name: Testar APK em emulador Android
+        if: ${{ success() }}
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         env:
