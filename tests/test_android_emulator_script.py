@@ -41,13 +41,15 @@ if args[:2] == ['shell', 'pidof']:
     raise SystemExit(0)
 if args[:3] == ['shell', 'input', 'tap'] and args[3:] == ['920', '528']:
     hint_state.write_text('dismissed')
-if args[:3] == ['shell', 'input', 'tap'] and args[3:] in (['640', '260'], ['640', '505']) and os.environ.get('FAKE_ADB_EXIT_AFTER_TAP') == '1':
+if args[:3] == ['shell', 'input', 'tap'] and args[3:] in (['640', '423'], ['640', '256'], ['640', '653']) and os.environ.get('FAKE_ADB_EXIT_AFTER_TAP') == '1':
     state.write_text('no')
 if args[:2] == ['shell', 'dumpsys'] and args[2:4] == ['activity', 'activities']:
     print('mResumedActivity: ActivityRecord{abc com.tobiebreu.darkworld3d/.MainActivity}')
-if args[:2] == ['logcat', '-d']:
-    print('TOBI_BREU_GAME_STARTED')
+if args[:2] == ['logcat', '-d'] and state.exists() and state.read_text() == 'yes':
+    print('DARK_WORLD_LOGIN_GATE_READY')
+    print('DARK_WORLD_LEGEND_BOOT_READY')
     print('TOBI_BREU_WORLD_READY low_memory_android=True quest_stage=0')
+    print('TOBI_BREU_BOOT_READY')
     print('Atualização aplicada automaticamente! Seu progresso foi preservado.')
 """)
             adb.chmod(0o755)
@@ -82,17 +84,21 @@ if args[:2] == ['logcat', '-d']:
         self.assertIn('uiautomator dump /sdcard/darkworld-window.xml', script)
         self.assertIn('grep -qi "GOT IT"', script)
         self.assertIn('adb shell input tap 920 528', script)
-        self.assertIn('adb shell input tap 640 260', script)
+        self.assertIn('DARK_WORLD_LOGIN_GATE_READY', script)
+        self.assertIn('adb shell input tap 640 423', script)
+        self.assertIn('DARK_WORLD_LEGEND_BOOT_READY', script)
+        self.assertIn('adb shell input tap 640 256', script)
         self.assertIn('for page in 1 2 3 4; do', script)
-        self.assertIn('adb shell input tap 640 505', script)
-        self.assertLess(script.index('adb shell input tap 640 260'), script.index('for page in 1 2 3 4; do'))
-        self.assertNotIn('adb shell input tap 640 570', script)
-        self.assertNotIn('adb shell input tap 640 490', script)
+        self.assertIn('adb shell input tap 640 653', script)
+        self.assertLess(script.index('adb shell input tap 640 423'), script.index('adb shell input tap 640 256'))
+        self.assertLess(script.index('adb shell input tap 640 256'), script.index('TOBI_BREU_WORLD_READY'))
+        self.assertNotIn('adb shell input tap 640 505', script)
 
     def test_requires_the_3d_world_ready_marker_before_passing(self):
         script = SCRIPT.read_text(encoding="utf-8")
         self.assertIn('grep -Fq "TOBI_BREU_WORLD_READY"', script)
-        self.assertIn('o mundo 3D não terminou de carregar em 90 segundos', script)
+        self.assertIn('o mundo 3D não terminou de carregar em 180 segundos', script)
+        self.assertIn('TOBI_BREU_BOOT_READY', script)
 
     def test_capture_occurs_after_entering_the_adventure(self):
         script = SCRIPT.read_text(encoding="utf-8")
