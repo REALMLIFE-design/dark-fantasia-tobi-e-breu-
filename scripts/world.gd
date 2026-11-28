@@ -210,13 +210,16 @@ func _ready() -> void:
 	_build_whisper_grove()
 	await get_tree().process_frame
 	_build_outer_regions()
+	await get_tree().process_frame
 	_build_wandering_lighthouse()
 	await get_tree().process_frame
 	_build_ancient_waystones()
+	await get_tree().process_frame
 	_build_final_region()
 	await get_tree().process_frame
 	_set_loading_progress(62.0, "Reacendendo as cidades...")
 	_build_world_civilization()
+	await get_tree().process_frame
 	if not low_memory_android:
 		await _build_imported_medieval_hamlet()
 	else:
@@ -515,9 +518,18 @@ func _create_loading_screen() -> void:
 	loading_root.name = "LoadingRoot"
 	loading_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	loading_layer.add_child(loading_root)
+	var loading_art := TextureRect.new()
+	loading_art.name = "AzulanLoadingArtwork"
+	loading_art.texture = load("res://assets/art/loading_azulan.svg")
+	loading_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	loading_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	loading_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	loading_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loading_root.add_child(loading_art)
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color("080b0d")
+	backdrop.color = Color(0.015, 0.035, 0.045, 0.38)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	loading_root.add_child(backdrop)
 
 	var atmosphere := LoadingAtmosphere.new()
@@ -527,8 +539,9 @@ func _create_loading_screen() -> void:
 
 	var frame := PanelContainer.new()
 	frame.set_anchors_preset(Control.PRESET_CENTER)
-	frame.position = Vector2(-160.0, -112.0)
-	frame.size = Vector2(320.0, 224.0)
+	var landscape_loading := get_viewport_rect().size.x > get_viewport_rect().size.y
+	frame.position = Vector2(-230.0, -94.0) if landscape_loading else Vector2(-160.0, -112.0)
+	frame.size = Vector2(460.0, 188.0) if landscape_loading else Vector2(320.0, 224.0)
 	frame.add_theme_stylebox_override("panel", _hud_button_style(Color(0.025, 0.035, 0.035, 0.98), Color("9d7546"), 20))
 	loading_root.add_child(frame)
 
@@ -554,7 +567,7 @@ func _create_loading_screen() -> void:
 
 	var stack := VBoxContainer.new()
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack.add_theme_constant_override("separation", 12)
+	stack.add_theme_constant_override("separation", 9 if landscape_loading else 12)
 	frame.add_child(stack)
 	var heading := Label.new()
 	heading.text = "TOBI  &  BREU"
@@ -563,7 +576,7 @@ func _create_loading_screen() -> void:
 	heading.add_theme_color_override("font_color", Color("e5c58c"))
 	stack.add_child(heading)
 	loading_progress = ProgressBar.new()
-	loading_progress.custom_minimum_size = Vector2(250.0, 15.0)
+	loading_progress.custom_minimum_size = Vector2(380.0, 15.0) if landscape_loading else Vector2(250.0, 15.0)
 	loading_progress.min_value = 0.0
 	loading_progress.max_value = 100.0
 	loading_progress.value = 0.0
