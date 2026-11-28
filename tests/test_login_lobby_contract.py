@@ -33,6 +33,7 @@ class LoginAndLobbyContractTests(unittest.TestCase):
         menu = (ROOT / "scripts/main_menu.gd").read_text(encoding="utf-8")
         login = (ROOT / "scripts/login_screen.gd").read_text(encoding="utf-8")
         self.assertIn("loading_azulan.svg", menu)
+        self.assertIn("OriginalAzulanMenuArtwork", menu)
         self.assertIn("login_portal.svg", login)
         self.assertIn("_build_landscape_login", login)
         self.assertIn("_build_landscape_lobby", (ROOT / "scripts/friends_lobby.gd").read_text(encoding="utf-8"))
