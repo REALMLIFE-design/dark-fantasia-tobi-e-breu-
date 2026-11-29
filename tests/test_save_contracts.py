@@ -43,7 +43,7 @@ class SaveTransactionSafetyTests(unittest.TestCase):
         self.assertIn("DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path)", self.save)
 
     def test_failed_save_swap_restores_previous_save(self):
-        self.assertIn("restore_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))", self.save)
+        self.assertIn("swap_restore_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))", self.save)
 
     def test_invalid_main_save_is_archived_before_backup_restore(self):
         self.assertIn('_unique_save_file_path(save_path + ".corrupt")', self.load)

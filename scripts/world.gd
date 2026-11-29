@@ -5098,20 +5098,20 @@ func _save_game() -> void:
 			return
 		var backup_verification := ConfigFile.new()
 		if backup_verification.load(backup_path) != OK:
-			var restore_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+			var backup_restore_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
 			if not archived_backup_path.is_empty() and FileAccess.file_exists(archived_backup_path) and not FileAccess.file_exists(backup_path):
 				DirAccess.rename_absolute(ProjectSettings.globalize_path(archived_backup_path), ProjectSettings.globalize_path(backup_path))
-			push_error("O backup recém-criado não passou na verificação; save restaurado. Erro: %s" % error_string(restore_error))
+			push_error("O backup recém-criado não passou na verificação; save restaurado. Erro: %s" % error_string(backup_restore_error))
 			return
 
 	var rename_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(save_path))
 	if rename_error != OK:
-		var restore_error := OK
+		var swap_restore_error := OK
 		if has_current_save and FileAccess.file_exists(backup_path) and not FileAccess.file_exists(save_path):
-			restore_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+			swap_restore_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
 		if not archived_backup_path.is_empty() and FileAccess.file_exists(archived_backup_path) and not FileAccess.file_exists(backup_path):
 			DirAccess.rename_absolute(ProjectSettings.globalize_path(archived_backup_path), ProjectSettings.globalize_path(backup_path))
-		push_error("Falha ao finalizar save: %s. Restauração: %s" % [error_string(rename_error), error_string(restore_error)])
+		push_error("Falha ao finalizar save: %s. Restauração: %s" % [error_string(rename_error), error_string(swap_restore_error)])
 		return
 	if toast_label and toast_label.text.is_empty():
 		toast_label.text = "Progresso salvo"
@@ -5136,12 +5136,12 @@ func _load_save() -> void:
 			if archive_error != OK:
 				push_warning("O save inválido foi mantido no local original; vou carregar o backup apenas em memória.")
 			else:
-				var restore_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
-				if restore_error != OK:
+				var restore_after_archive_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+				if restore_after_archive_error != OK:
 					push_warning("O progresso foi carregado do backup, mas não foi possível restaurar o arquivo principal.")
 		else:
-			var restore_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
-			if restore_error != OK:
+			var restore_missing_main_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+			if restore_missing_main_error != OK:
 				push_warning("O progresso foi carregado do backup, mas não foi possível restaurar o arquivo principal.")
 	var save_version := int(cfg.get_value("meta", "save_version", 1))
 	# Version 1 saves remain compatible; unknown future versions are not loaded.
