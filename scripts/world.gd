@@ -281,6 +281,7 @@ func _ready() -> void:
 	if quest_stage == 0 and not STORY_CUTSCENES.intro_was_seen():
 		await STORY_CUTSCENES.play_intro(self)
 	_world_ready_for_saving = true
+	UpdateManager.confirm_boot()
 	print("TOBI_BREU_BOOT_READY")
 
 

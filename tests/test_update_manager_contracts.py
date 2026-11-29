@@ -1,0 +1,44 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+UPDATE_MANAGER = ROOT / "scripts" / "update_manager.gd"
+WORLD = ROOT / "scripts" / "world.gd"
+
+
+class UpdateManagerRollbackContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = UPDATE_MANAGER.read_text(encoding="utf-8")
+        cls.world = WORLD.read_text(encoding="utf-8")
+
+    def test_existing_packs_are_archived_instead_of_deleted(self):
+        self.assertNotIn("DirAccess.remove_absolute", self.source)
+        self.assertIn("func _archive_file", self.source)
+        self.assertIn("DirAccess.rename_absolute", self.source)
+        self.assertIn("PREVIOUS_PACK_PATH", self.source)
+
+    def test_updates_are_staged_separately_from_the_active_pack(self):
+        self.assertIn("STAGED_PACK_PATH", self.source)
+        self.assertIn("STAGED_VERSION_PATH", self.source)
+        check = self.source[self.source.index("func _check_for_updates"):self.source.index("func _get_installed_version")]
+        self.assertIn("STAGED_PACK_PATH", check)
+        self.assertNotIn("ProjectSettings.load_resource_pack", check)
+
+    def test_unconfirmed_boot_rolls_back_to_previous_patch(self):
+        self.assertIn("BOOT_PENDING_PATH", self.source)
+        self.assertIn("func _recover_unconfirmed_patch", self.source)
+        self.assertIn("func _restore_previous_patch", self.source)
+        self.assertIn("func confirm_boot", self.source)
+        self.assertIn("UpdateManager.confirm_boot()", self.world)
+        self.assertLess(self.world.index("await STORY_CUTSCENES.play_intro(self)"), self.world.index("UpdateManager.confirm_boot()"))
+        self.assertLess(self.world.index("UpdateManager.confirm_boot()"), self.world.index("TOBI_BREU_BOOT_READY"))
+
+    def test_invalid_patch_is_quarantined_and_previous_pack_is_restored(self):
+        self.assertIn('_archive_file(PENDING_PACK_PATH, "invalid_pack")', self.source)
+        self.assertIn('_restore_previous_patch("invalid_pack")', self.source)
+        self.assertIn("PREVIOUS_VERSION_PATH", self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()

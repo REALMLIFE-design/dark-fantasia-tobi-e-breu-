@@ -8,12 +8,20 @@ const PENDING_PACK_PATH := "user://updates/pending.pck"
 const TEMP_PACK_PATH := "user://updates/pending.download"
 const PENDING_VERSION_PATH := "user://updates/pending_version.txt"
 const INSTALLED_VERSION_PATH := "user://updates/installed_version.txt"
+const STAGED_PACK_PATH := "user://updates/staged.pck"
+const STAGED_VERSION_PATH := "user://updates/staged_version.txt"
+const PREVIOUS_PACK_PATH := "user://updates/previous.pck"
+const PREVIOUS_VERSION_PATH := "user://updates/previous_version.txt"
+const BOOT_PENDING_PATH := "user://updates/boot_pending.txt"
 const UPDATE_DIR := "user://updates/"
 const TRUSTED_DOWNLOAD_PREFIX := "https://github.com/REALMLIFE-design/dark-fantasia-tobi-e-breu-/releases/download/"
 
 var status_message := "Atualizações: verificando..."
 
 func _init() -> void:
+	_ensure_update_dir()
+	_recover_unconfirmed_patch()
+	_promote_staged_patch()
 	_apply_pending_patch()
 
 func check_for_updates() -> void:
@@ -27,21 +35,111 @@ func _set_status(message: String) -> void:
 	status_changed.emit(message)
 	print("[UpdateManager] ", message)
 
+func confirm_boot() -> void:
+	if not FileAccess.file_exists(BOOT_PENDING_PATH):
+		return
+	var version := _read_text(PENDING_VERSION_PATH, GAME_VERSION)
+	var archived_marker := _archive_file(BOOT_PENDING_PATH, "confirmed")
+	if archived_marker.is_empty():
+		_set_status("A atualização iniciou, mas a confirmação não pôde ser gravada; a versão anterior foi preservada.")
+		return
+	if not _write_text(INSTALLED_VERSION_PATH, version):
+		_set_status("A atualização iniciou, mas não consegui registrar a versão confirmada.")
+		return
+	_set_status("Atualização confirmada (" + version.left(8) + "). Boa aventura!")
+
+func _ensure_update_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(UPDATE_DIR))
+
+func _recover_unconfirmed_patch() -> void:
+	if not FileAccess.file_exists(BOOT_PENDING_PATH):
+		return
+	_archive_file(BOOT_PENDING_PATH, "boot_unconfirmed")
+	_archive_file(PENDING_PACK_PATH, "boot_unconfirmed")
+	_archive_file(PENDING_VERSION_PATH, "boot_unconfirmed")
+	_restore_previous_patch("boot_unconfirmed")
+
+func _promote_staged_patch() -> void:
+	if not FileAccess.file_exists(STAGED_PACK_PATH):
+		return
+	var current_pending_version := _read_text(PENDING_VERSION_PATH, "")
+	var installed_version := _get_installed_version()
+	if FileAccess.file_exists(PENDING_PACK_PATH):
+		if current_pending_version == installed_version:
+			_archive_file(PREVIOUS_PACK_PATH, "superseded")
+			_archive_file(PREVIOUS_VERSION_PATH, "superseded")
+			if not _move_file(PENDING_PACK_PATH, PREVIOUS_PACK_PATH):
+				_set_status("Não consegui preservar a versão anterior; atualização nova mantida em espera.")
+				return
+			if FileAccess.file_exists(PENDING_VERSION_PATH) and not _move_file(PENDING_VERSION_PATH, PREVIOUS_VERSION_PATH):
+				_move_file(PREVIOUS_PACK_PATH, PENDING_PACK_PATH)
+				_set_status("Não consegui preservar a versão anterior; atualização nova mantida em espera.")
+				return
+		else:
+			_archive_file(PENDING_PACK_PATH, "superseded_unconfirmed")
+			_archive_file(PENDING_VERSION_PATH, "superseded_unconfirmed")
+	if not _move_file(STAGED_PACK_PATH, PENDING_PACK_PATH):
+		_restore_previous_files()
+		_set_status("Não consegui preparar o pacote novo; a versão anterior foi preservada.")
+		return
+	if not _move_file(STAGED_VERSION_PATH, PENDING_VERSION_PATH):
+		_archive_file(PENDING_PACK_PATH, "staging_metadata_failed")
+		_restore_previous_files()
+		_set_status("Não consegui registrar a versão do pacote novo; a versão anterior foi preservada.")
+		return
+	_set_status("Atualização preparada; verificando o pacote no próximo início.")
+
 func _apply_pending_patch() -> void:
 	if not FileAccess.file_exists(PENDING_PACK_PATH):
 		return
-	var loaded := ProjectSettings.load_resource_pack(PENDING_PACK_PATH, true)
-	if not loaded:
-		_set_status("Atualização baixada, mas não pôde ser aplicada. Mantive seus dados.")
+	var version := _read_text(PENDING_VERSION_PATH, GAME_VERSION)
+	var needs_confirmation := version != _get_installed_version()
+	if needs_confirmation and not _write_text(BOOT_PENDING_PATH, version):
+		_set_status("Não foi possível registrar a validação de boot; mantive a versão atual.")
 		return
-	var version := GAME_VERSION
+	if not ProjectSettings.load_resource_pack(PENDING_PACK_PATH, true):
+		if FileAccess.file_exists(BOOT_PENDING_PATH):
+			_archive_file(BOOT_PENDING_PATH, "invalid_pack")
+		_archive_file(PENDING_PACK_PATH, "invalid_pack")
+		_archive_file(PENDING_VERSION_PATH, "invalid_pack")
+		if _restore_previous_patch("invalid_pack"):
+			_apply_pending_patch()
+		else:
+			_write_text(INSTALLED_VERSION_PATH, GAME_VERSION)
+			_set_status("Pacote OTA inválido; iniciando com os arquivos originais do jogo.")
+		return
+	if needs_confirmation:
+		_set_status("Atualização " + version.left(8) + " carregada; confirmarei após o mundo iniciar.")
+	else:
+		_set_status("Jogo atualizado (" + version.left(8) + "). Boa aventura!")
+
+func _restore_previous_patch(reason: String) -> bool:
+	if not FileAccess.file_exists(PREVIOUS_PACK_PATH):
+		_write_text(INSTALLED_VERSION_PATH, GAME_VERSION)
+		_set_status("Rollback sem pacote anterior; usando os arquivos originais do jogo.")
+		return false
+	if FileAccess.file_exists(PENDING_PACK_PATH):
+		_archive_file(PENDING_PACK_PATH, "rejected_" + reason)
 	if FileAccess.file_exists(PENDING_VERSION_PATH):
-		var version_file := FileAccess.open(PENDING_VERSION_PATH, FileAccess.READ)
-		if version_file:
-			version = version_file.get_as_text().strip_edges()
-			version_file.close()
-	_write_text(INSTALLED_VERSION_PATH, version)
-	_set_status("Jogo atualizado (" + version.left(8) + "). Boa aventura!")
+		_archive_file(PENDING_VERSION_PATH, "rejected_" + reason)
+	if not _move_file(PREVIOUS_PACK_PATH, PENDING_PACK_PATH):
+		_set_status("Falha ao restaurar a versão anterior; os arquivos foram preservados.")
+		return false
+	if FileAccess.file_exists(PREVIOUS_VERSION_PATH):
+		if not _move_file(PREVIOUS_VERSION_PATH, PENDING_VERSION_PATH):
+			_archive_file(PENDING_PACK_PATH, "restore_metadata_failed")
+			_set_status("Falha ao restaurar a versão anterior; os arquivos foram preservados.")
+			return false
+	else:
+		_write_text(PENDING_VERSION_PATH, GAME_VERSION)
+	_set_status("Versão anterior restaurada; validando a inicialização.")
+	return true
+
+func _restore_previous_files() -> void:
+	if FileAccess.file_exists(PREVIOUS_PACK_PATH):
+		_move_file(PREVIOUS_PACK_PATH, PENDING_PACK_PATH)
+	if FileAccess.file_exists(PREVIOUS_VERSION_PATH):
+		_move_file(PREVIOUS_VERSION_PATH, PENDING_VERSION_PATH)
 
 func _check_for_updates() -> void:
 	_set_status("Atualizações: verificando...")
@@ -61,6 +159,15 @@ func _check_for_updates() -> void:
 	if remote_version.is_empty() or not download_url.begins_with(TRUSTED_DOWNLOAD_PREFIX) or expected_hash.length() != 64:
 		_set_status("Manifesto de atualização incompleto ou não confiável.")
 		return
+	if remote_version == _read_text(STAGED_VERSION_PATH, "") and FileAccess.file_exists(STAGED_PACK_PATH):
+		_set_status("Atualização baixada e pronta. Reinicie o jogo para aplicar com segurança.")
+		return
+	if remote_version == _read_text(PENDING_VERSION_PATH, "") and FileAccess.file_exists(PENDING_PACK_PATH):
+		if remote_version == _get_installed_version():
+			_set_status("Jogo atualizado. Nenhuma atualização nova.")
+		else:
+			_set_status("Atualização já carregada; aguardando validação do início do jogo.")
+		return
 	if remote_version == _get_installed_version():
 		_set_status("Jogo atualizado. Nenhuma atualização nova.")
 		return
@@ -70,46 +177,54 @@ func _check_for_updates() -> void:
 		_set_status("Não consegui baixar a atualização. Tente novamente mais tarde.")
 		return
 	var pack_bytes: PackedByteArray = pack_response["body"]
-	var hash_context := HashingContext.new()
-	if hash_context.start(HashingContext.HASH_SHA256) != OK:
-		_set_status("Não foi possível verificar a atualização.")
+	if _sha256(pack_bytes) != expected_hash:
+		_set_status("A verificação da atualização falhou. O arquivo foi preservado sem aplicação.")
 		return
-	hash_context.update(pack_bytes)
-	if hash_context.finish().hex_encode().to_lower() != expected_hash:
-		_set_status("A verificação da atualização falhou. O arquivo foi descartado.")
+	_ensure_update_dir()
+	if FileAccess.file_exists(TEMP_PACK_PATH) and _archive_file(TEMP_PACK_PATH, "stale_download").is_empty():
+		_set_status("Não consegui preservar um download anterior; nenhum arquivo foi substituído.")
 		return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(UPDATE_DIR))
+	if FileAccess.file_exists(STAGED_PACK_PATH):
+		if _archive_file(STAGED_PACK_PATH, "superseded").is_empty():
+			_set_status("Não consegui preservar a atualização pendente anterior.")
+			return
+	if FileAccess.file_exists(STAGED_VERSION_PATH):
+		if _archive_file(STAGED_VERSION_PATH, "superseded").is_empty():
+			_set_status("Não consegui preservar os metadados da atualização pendente anterior.")
+			return
 	var output := FileAccess.open(TEMP_PACK_PATH, FileAccess.WRITE)
 	if output == null:
 		_set_status("Sem espaço ou permissão para guardar a atualização.")
 		return
 	output.store_buffer(pack_bytes)
 	output.close()
-	var pending_absolute := ProjectSettings.globalize_path(PENDING_PACK_PATH)
-	var temp_absolute := ProjectSettings.globalize_path(TEMP_PACK_PATH)
-	if FileAccess.file_exists(PENDING_PACK_PATH):
-		DirAccess.remove_absolute(pending_absolute)
-	if DirAccess.rename_absolute(temp_absolute, pending_absolute) != OK:
-		_set_status("Não consegui preparar a atualização. Seus arquivos atuais continuam intactos.")
+	var written_bytes := FileAccess.get_file_as_bytes(TEMP_PACK_PATH)
+	if written_bytes.size() != pack_bytes.size() or _sha256(written_bytes) != expected_hash:
+		_archive_file(TEMP_PACK_PATH, "write_verification_failed")
+		_set_status("A gravação do pacote falhou na verificação; a versão atual foi mantida.")
 		return
-	if not _write_text(PENDING_VERSION_PATH, remote_version):
-		_set_status("A atualização foi baixada, mas não consegui registrar sua versão.")
+	if not _move_file(TEMP_PACK_PATH, STAGED_PACK_PATH):
+		_archive_file(TEMP_PACK_PATH, "stage_failed")
+		_set_status("Não consegui preparar a atualização; a versão atual foi mantida.")
 		return
-	if not ProjectSettings.load_resource_pack(PENDING_PACK_PATH, true):
-		_set_status("Atualização baixada, mas não foi possível montá-la. Vou tentar novamente na próxima abertura.")
+	if not _write_text(STAGED_VERSION_PATH, remote_version):
+		_archive_file(STAGED_PACK_PATH, "metadata_failed")
+		_set_status("O pacote foi preservado, mas os metadados falharam; nenhuma atualização foi aplicada.")
 		return
-	_write_text(INSTALLED_VERSION_PATH, remote_version)
-	_set_status("Atualização aplicada automaticamente! Seu progresso foi preservado.")
+	_set_status("Atualização baixada e preparada. Reinicie o jogo para aplicar com segurança.")
 
 func _get_installed_version() -> String:
-	if not FileAccess.file_exists(INSTALLED_VERSION_PATH):
-		return GAME_VERSION
-	var file := FileAccess.open(INSTALLED_VERSION_PATH, FileAccess.READ)
+	return _read_text(INSTALLED_VERSION_PATH, GAME_VERSION)
+
+func _read_text(path: String, fallback: String) -> String:
+	if not FileAccess.file_exists(path):
+		return fallback
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return GAME_VERSION
+		return fallback
 	var value := file.get_as_text().strip_edges()
 	file.close()
-	return value if not value.is_empty() else GAME_VERSION
+	return value if not value.is_empty() else fallback
 
 func _write_text(path: String, value: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -118,6 +233,33 @@ func _write_text(path: String, value: String) -> bool:
 	file.store_string(value)
 	file.close()
 	return true
+
+func _archive_file(path: String, label: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var stamp := str(int(Time.get_unix_time_from_system()))
+	var archive_path := path + "." + label + "." + stamp
+	var suffix := 1
+	while FileAccess.file_exists(archive_path):
+		archive_path = path + "." + label + "." + stamp + "." + str(suffix)
+		suffix += 1
+	var error := DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(archive_path))
+	return archive_path if error == OK else ""
+
+func _move_file(source_path: String, destination_path: String) -> bool:
+	if not FileAccess.file_exists(source_path):
+		return false
+	if FileAccess.file_exists(destination_path):
+		if _archive_file(destination_path, "replaced").is_empty():
+			return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(source_path), ProjectSettings.globalize_path(destination_path)) == OK
+
+func _sha256(bytes: PackedByteArray) -> String:
+	var context := HashingContext.new()
+	if context.start(HashingContext.HASH_SHA256) != OK:
+		return ""
+	context.update(bytes)
+	return context.finish().hex_encode().to_lower()
 
 func _http_get(url: String) -> Dictionary:
 	var request_node := HTTPRequest.new()

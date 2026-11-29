@@ -267,6 +267,11 @@ jobs:
             exit 1
           fi
 
+      - name: Testar transações OTA no Godot headless
+        timeout-minutes: 2
+        run: |
+          timeout 90s "$GODOT_BIN" --headless --path "$PROJECT_PATH" --script res://tests/test_update_manager_runtime.gd
+
       - name: Testar inicialização da cena principal no Godot
         timeout-minutes: 3
         run: |
