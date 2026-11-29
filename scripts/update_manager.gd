@@ -199,7 +199,7 @@ func _check_for_updates() -> void:
 	output.store_buffer(pack_bytes)
 	output.close()
 	var written_hash := _sha256_file(TEMP_PACK_PATH)
-	if FileAccess.get_file_as_bytes(TEMP_PACK_PATH).size() != pack_bytes.size() or written_hash != expected_hash:
+	if written_hash != expected_hash:
 		_archive_file(TEMP_PACK_PATH, "write_verification_failed")
 		_set_status("A gravação do pacote falhou na verificação; a versão atual foi mantida.")
 		return
