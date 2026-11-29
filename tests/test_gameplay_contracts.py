@@ -261,7 +261,7 @@ class GameplayContracts(unittest.TestCase):
 
     def test_mobile_controls_use_corner_anchoring_and_include_guard(self):
         self.assertIn('HUD_STYLE.place_corner(button, Vector2(1.0, 1.0), center_offset, action_size)', self.world)
-        self.assertIn('"guard": [Vector2(0.75, 0.60), 54.0]', self.world)
+        self.assertIn('"guard": [Vector2(0.75, 0.58), 54.0]', self.world)
         self.assertIn('call_deferred("_on_hud_viewport_resized")', self.world)
 
     def test_in_game_loading_screen_has_animated_background_and_corner_spinner(self):
@@ -308,9 +308,9 @@ class GameplayContracts(unittest.TestCase):
     def test_shadow_pulse_touch_and_keyboard_controls_exist(self):
         self.assertIn('Input.is_action_just_pressed("shadow")', self.player)
         self.assertIn('shadow={"deadzone":0.5', self.project)
-        self.assertIn('{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)}', self.world)
+        self.assertIn('"a":"shadow","p":Vector2(0.86,0.70)', self.world)
         self.assertIn('elif data.a == "shadow":', self.world)
-        self.assertIn('action_btn.pressed.connect(_touch_action.bind(data.a))', self.world)
+        self.assertIn('action_btn.action_pressed.connect(_touch_action)', self.world)
         self.assertIn('elif action == "shadow": player.do_shadow_pulse()', self.world)
         self.assertIn('Pulso Sombrio pronto', self.world)
 
@@ -774,9 +774,16 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn('joystick.name = "VirtualJoystick"', self.world)
         self.assertIn('joystick.set_script(load("res://scripts/virtual_joystick.gd"))', self.world)
         self.assertIn('action_btn.name = "TouchAction_" + data.a', self.world)
-        self.assertIn('"attack":"⚔\\nATACAR"', self.world)
-        self.assertIn('"attack": [Vector2(0.91, 0.855), 78.0]', self.world)
-        self.assertIn('"guard": [Vector2(0.75, 0.60), 54.0]', self.world)
+        self.assertIn('"attack":"⚔\\nATQ"', self.world)
+        self.assertIn('"jump":"↟\\nPUL"', self.world)
+        self.assertIn('"interact":"E\\nINT"', self.world)
+        self.assertIn('"dodge":"◇\\nESQ"', self.world)
+        self.assertIn('"potion":"✚\\nVID"', self.world)
+        self.assertIn('"upgrade":"⚒\\nFOR"', self.world)
+        self.assertIn('"shadow":"✦\\nSOM"', self.world)
+        self.assertIn('"guard":"◉\\nDEF"', self.world)
+        self.assertIn('"attack": [Vector2(0.88, 0.82), 78.0]', self.world)
+        self.assertIn('"guard": [Vector2(0.75, 0.58), 54.0]', self.world)
         self.assertIn("OS.has_feature(\"mobile\")", self.world)
 
     def test_mobile_hud_reflows_when_viewport_resizes(self):
@@ -1158,15 +1165,17 @@ class MobileFirstAllScreensContracts(unittest.TestCase):
 
 
 class TouchInputDeliveryContracts(unittest.TestCase):
-    def test_hud_touch_buttons_explicitly_receive_input_even_when_tree_is_paused(self):
+    def test_hud_touch_controls_receive_multitouch_even_when_tree_is_paused(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         joystick = (ROOT / "scripts/virtual_joystick.gd").read_text(encoding="utf-8")
+        touch_control = (ROOT / "scripts/touch_action_control.gd").read_text(encoding="utf-8")
         self.assertIn("mouse_filter = Control.MOUSE_FILTER_STOP", joystick)
         self.assertIn("joystick.process_mode = Node.PROCESS_MODE_ALWAYS", world)
         self.assertIn("func _gui_input(event: InputEvent)", joystick)
-        self.assertIn("action_btn.mouse_filter = Control.MOUSE_FILTER_STOP", world)
+        self.assertIn("mouse_filter = Control.MOUSE_FILTER_STOP", touch_control)
         self.assertIn("action_btn.process_mode = Node.PROCESS_MODE_ALWAYS", world)
-        self.assertIn("action_btn.pressed.connect(_touch_action.bind(data.a))", world)
+        self.assertIn("action_btn.action_pressed.connect(_touch_action)", world)
+        self.assertIn("InputEventScreenTouch", touch_control)
         self.assertIn("Input.action_press(action, strength)", joystick)
         self.assertIn("Input.action_release(action)", joystick)
 
@@ -1205,10 +1214,11 @@ class SaveRecoveryContracts(unittest.TestCase):
     def test_save_is_validated_before_replacing_the_previous_file(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         save_block = world.split("func _save_game() -> void:", 1)[1].split("func _load_save() -> void:", 1)[0]
-        self.assertIn('var temp_path := save_path + ".tmp"', save_block)
+        self.assertIn('_unique_save_file_path(save_path + ".tmp")', save_block)
         self.assertIn('verification.load(temp_path) != OK', save_block)
         self.assertIn('DirAccess.rename_absolute', save_block)
         self.assertIn('var backup_path := save_path + ".bak"', save_block)
+        self.assertNotIn('DirAccess.remove_absolute', save_block)
 
     def test_save_recovery_falls_back_to_backup_without_resetting_progress(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
@@ -1324,7 +1334,7 @@ class StartupAndHudRegressionTests(unittest.TestCase):
         for action in ("attack", "jump", "interact", "dodge", "potion", "upgrade", "inventory", "shadow", "guard"):
             self.assertIn('"TouchAction_" + data.a', world)
             self.assertIn('"%s"' % action, world)
-        self.assertIn('action_btn.pressed.connect(_touch_action.bind(data.a))', world)
+        self.assertIn('action_btn.action_pressed.connect(_touch_action)', world)
         self.assertIn('hud_viewport.size_changed.connect(_on_hud_viewport_resized)', world)
         self.assertIn('desktop_hidden_button.visible = false', world)
         self.assertIn('touch_button.visible = true', world)

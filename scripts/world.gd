@@ -79,6 +79,7 @@ var menu_body: VBoxContainer
 var menu_feedback: Label
 var menu_page := "main"
 var game_started := false
+var _world_ready_for_saving := false
 var day_clock := 0.0
 var weather_clock := 0.0
 var weather_state := -1
@@ -279,6 +280,7 @@ func _ready() -> void:
 	print("TOBI_BREU_WORLD_READY low_memory_android=", low_memory_android, " quest_stage=", quest_stage)
 	if quest_stage == 0 and not STORY_CUTSCENES.intro_was_seen():
 		await STORY_CUTSCENES.play_intro(self)
+	_world_ready_for_saving = true
 	print("TOBI_BREU_BOOT_READY")
 
 
@@ -3009,20 +3011,17 @@ func _build_hud() -> void:
 	ui_root.add_child(joystick)
 
 	# Combat and utility controls: compact labels, consistent size and clear hierarchy.
-	for data in [{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)},{"t":"↟","a":"jump","p":Vector2(0.95,0.69)},{"t":"E","a":"interact","p":Vector2(0.72,0.87)},{"t":"◇","a":"dodge","p":Vector2(0.76,0.96)},{"t":"✚","a":"potion","p":Vector2(0.94,0.94)},{"t":"⚒","a":"upgrade","p":Vector2(0.64,0.73)},{"t":"▣","a":"inventory","p":Vector2(0.64,0.62)},{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)},{"t":"◉","a":"guard","p":Vector2(0.76,0.86)}]:
-		var action_btn := Button.new()
+	for data in [{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)},{ "t":"↟","a":"jump","p":Vector2(0.95,0.69)},{ "t":"E","a":"interact","p":Vector2(0.72,0.87)},{ "t":"◇","a":"dodge","p":Vector2(0.76,0.96)},{ "t":"✚","a":"potion","p":Vector2(0.94,0.94)},{ "t":"⚒","a":"upgrade","p":Vector2(0.64,0.73)},{ "t":"▣","a":"inventory","p":Vector2(0.64,0.62)},{ "t":"✦","a":"shadow","p":Vector2(0.86,0.70)},{ "t":"◉","a":"guard","p":Vector2(0.76,0.86)}]:
+		var action_btn := TouchActionControl.new()
 		action_btn.name = "TouchAction_" + data.a
-		action_btn.text = data.t
+		action_btn.action_name = data.a
+		action_btn.display_text = data.t
 		# Usa o ícone original do pacote Free UI do Google Drive na mochila.
 		# O fallback tipográfico permanece quando o pacote não estiver disponível.
 		if data.a == "inventory":
 			var bag_icon_path := "res://assets/art/ui/google_drive/FreeUIdemo/Icon_UI_Bag.png"
 			if ResourceLoader.exists(bag_icon_path):
-				var bag_icon := load(bag_icon_path) as Texture2D
-				if bag_icon:
-					action_btn.icon = bag_icon
-					action_btn.expand_icon = true
-					action_btn.text = ""
+				action_btn.icon_texture = load(bag_icon_path) as Texture2D
 		action_btn.anchor_left = data.p.x
 		action_btn.anchor_right = data.p.x
 		action_btn.anchor_top = data.p.y
@@ -3031,29 +3030,22 @@ func _build_hud() -> void:
 		action_btn.size = Vector2(50, 50)
 		action_btn.add_theme_font_size_override("font_size", 19)
 		action_btn.tooltip_text = {"attack":"Ataque","jump":"Pular","interact":"Interagir","dodge":"Esquivar","potion":"Poção","upgrade":"Forjar","inventory":"Mochila","shadow":"Pulso sombrio","guard":"Aparar (janela de 0,38 s)"}[data.a]
-		var action_fill := Color(0.055, 0.071, 0.064, 0.97)
 		var action_accent := Color("9a8058")
 		if data.a == "attack":
-			action_fill = Color(0.20, 0.075, 0.055, 0.98)
 			action_accent = Color("d39b5e")
 			action_btn.size = Vector2(62, 62)
 			action_btn.position = Vector2(-31, -31)
 			action_btn.add_theme_font_size_override("font_size", 22)
 		elif data.a == "shadow":
-			action_fill = Color(0.105, 0.065, 0.16, 0.98)
 			action_accent = Color("a68bcf")
 		elif data.a == "potion":
-			action_fill = Color(0.035, 0.12, 0.095, 0.98)
 			action_accent = Color("7fbaa0")
 		elif data.a == "upgrade":
-			action_fill = Color(0.15, 0.11, 0.045, 0.98)
 			action_accent = Color("d0ad6e")
-		action_btn.add_theme_stylebox_override("normal", _ui_button_texture_style(action_accent))
-		action_btn.add_theme_stylebox_override("hover", _ui_button_texture_style(action_accent.lightened(1.22)))
-		action_btn.add_theme_stylebox_override("pressed", _ui_button_texture_style(Color("f0d49b")))
-		action_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		action_btn.normal_style = _ui_button_texture_style(action_accent)
+		action_btn.pressed_style = _ui_button_texture_style(Color("f0d49b"))
 		action_btn.process_mode = Node.PROCESS_MODE_ALWAYS
-		action_btn.pressed.connect(_touch_action.bind(data.a))
+		action_btn.action_pressed.connect(_touch_action)
 		ui_root.add_child(action_btn)
 
 	# Dedicated pause/menu access remains reachable on touch screens.
@@ -3104,7 +3096,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		if joystick:
 			joystick.visible = false
 		for action in touch_actions:
-			var desktop_hidden_button := ui_root.get_node_or_null("TouchAction_" + action) as Button
+			var desktop_hidden_button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 			if desktop_hidden_button:
 				desktop_hidden_button.visible = false
 		var desktop_pause := ui_root.get_node_or_null("PauseMenuButton") as Button
@@ -3114,7 +3106,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 	if joystick:
 		joystick.visible = true
 	for action in touch_actions:
-		var touch_button := ui_root.get_node_or_null("TouchAction_" + action) as Button
+		var touch_button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 		if touch_button:
 			touch_button.visible = true
 	var portrait := viewport_size.y > viewport_size.x
@@ -3139,18 +3131,18 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		}
 	else:
 		action_layout = {
-			"attack": [Vector2(0.91, 0.855), 78.0],
-			"jump": [Vector2(0.96, 0.69), 60.0],
-			"interact": [Vector2(0.755, 0.79), 58.0],
-			"dodge": [Vector2(0.79, 0.94), 58.0],
-			"potion": [Vector2(0.96, 0.94), 58.0],
-			"shadow": [Vector2(0.82, 0.675), 56.0],
-			"upgrade": [Vector2(0.66, 0.68), 52.0],
+			"attack": [Vector2(0.88, 0.82), 78.0],
+			"jump": [Vector2(0.96, 0.66), 60.0],
+			"interact": [Vector2(0.75, 0.76), 58.0],
+			"dodge": [Vector2(0.78, 0.90), 54.0],
+			"potion": [Vector2(0.96, 0.90), 54.0],
+			"shadow": [Vector2(0.82, 0.66), 56.0],
+			"upgrade": [Vector2(0.66, 0.66), 52.0],
 			"inventory": [Vector2(0.66, 0.82), 52.0],
-			"guard": [Vector2(0.75, 0.60), 54.0]
+			"guard": [Vector2(0.75, 0.58), 54.0]
 		}
 	for action in action_layout:
-		var button := ui_root.get_node_or_null("TouchAction_" + action) as Button
+		var button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 		if not is_instance_valid(button):
 			continue
 		var data: Array = action_layout[action]
@@ -3160,11 +3152,11 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		HUD_STYLE.place_corner(button, Vector2(1.0, 1.0), center_offset, action_size)
 		button.add_theme_font_size_override("font_size", 12 if action != "attack" else 14)
 		var touch_labels := {
-			"attack":"⚔\nATACAR", "jump":"↟\nPULAR", "interact":"E\nUSAR",
-			"dodge":"◇\nROLAR", "potion":"✚\nCURA", "shadow":"✦\nBREU",
-			"upgrade":"⚒\nFORJAR", "inventory":"▣\nMOCHILA", "guard":"◉\nDEF"
+			"attack":"⚔\nATQ", "jump":"↟\nPUL", "interact":"E\nINT",
+			"dodge":"◇\nESQ", "potion":"✚\nVID", "shadow":"✦\nSOM",
+			"upgrade":"⚒\nFOR", "inventory":"▣\nBOL", "guard":"◉\nDEF"
 		}
-		button.text = touch_labels[action]
+		button.set_display_text(touch_labels[action])
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
 	var pause := ui_root.get_node_or_null("PauseMenuButton") as Button
 	if pause:
@@ -5020,7 +5012,20 @@ func _use_potion() -> void:
 	_save_game()
 	toast_label.text = "Poção usada: +45 de vida."
 
+func _unique_save_file_path(base_path: String) -> String:
+	var timestamp := str(int(Time.get_unix_time_from_system()))
+	var candidate := base_path + "." + timestamp
+	var suffix := 1
+	while FileAccess.file_exists(candidate):
+		candidate = base_path + "." + timestamp + "." + str(suffix)
+		suffix += 1
+	return candidate
+
 func _save_game() -> void:
+	# Notificações de pausa/fechamento podem ocorrer durante o carregamento.
+	# Até o mundo e a introdução estarem prontos, não toque no save existente.
+	if not _world_ready_for_saving:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "save_version", 22)
 	cfg.set_value("progress", "quest_stage", quest_stage)
@@ -5059,8 +5064,8 @@ func _save_game() -> void:
 	cfg.set_value("progress", "ashen_relic_ids", ashen_relic_ids)
 	cfg.set_value("progress", "ashen_reward_claimed", ashen_reward_claimed)
 	cfg.set_value("progress", "shrine_used", get_node_or_null("OldShrine").get_meta("used", false) if get_node_or_null("OldShrine") else false)
-	# Grava em arquivo temporário e valida antes de substituir o progresso atual.
-	var temp_path := save_path + ".tmp"
+	# Grava em um temporário exclusivo e valida antes de tocar no save atual.
+	var temp_path := _unique_save_file_path(save_path + ".tmp")
 	var backup_path := save_path + ".bak"
 	var temp_error := cfg.save(temp_path)
 	if temp_error != OK:
@@ -5068,27 +5073,41 @@ func _save_game() -> void:
 		return
 	var verification := ConfigFile.new()
 	if verification.load(temp_path) != OK:
-		push_error("Save temporário inválido; o progresso anterior foi preservado.")
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		push_error("Save temporário inválido; o arquivo foi preservado em %s." % temp_path)
 		return
-	var current_save := ConfigFile.new()
-	if FileAccess.file_exists(save_path) and current_save.load(save_path) == OK:
-		var backup_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(backup_path))
+
+	var has_current_save := FileAccess.file_exists(save_path)
+	var archived_backup_path := ""
+	if has_current_save and FileAccess.file_exists(backup_path):
+		archived_backup_path = _unique_save_file_path(backup_path + ".archive")
+		var archive_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(archived_backup_path))
+		if archive_error != OK:
+			push_error("Não foi possível arquivar o backup anterior; o save atual foi mantido.")
+			return
+
+	if has_current_save:
+		var backup_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(backup_path))
 		if backup_error != OK:
-			push_warning("Não foi possível atualizar o backup do save: %s" % error_string(backup_error))
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+			if not archived_backup_path.is_empty() and FileAccess.file_exists(archived_backup_path):
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(archived_backup_path), ProjectSettings.globalize_path(backup_path))
+			push_error("Não foi possível mover o save atual para backup: %s" % error_string(backup_error))
 			return
-	if FileAccess.file_exists(save_path):
-		var remove_error := DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-		if remove_error != OK:
-			push_error("Não foi possível substituir o save atual: %s" % error_string(remove_error))
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+		var backup_verification := ConfigFile.new()
+		if backup_verification.load(backup_path) != OK:
+			var backup_restore_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+			if not archived_backup_path.is_empty() and FileAccess.file_exists(archived_backup_path) and not FileAccess.file_exists(backup_path):
+				DirAccess.rename_absolute(ProjectSettings.globalize_path(archived_backup_path), ProjectSettings.globalize_path(backup_path))
+			push_error("O backup recém-criado não passou na verificação; save restaurado. Erro: %s" % error_string(backup_restore_error))
 			return
+
 	var rename_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(save_path))
 	if rename_error != OK:
-		push_error("Falha ao finalizar save: %s" % error_string(rename_error))
-		if not FileAccess.file_exists(save_path) and FileAccess.file_exists(backup_path):
-			DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+		var swap_restore_error := OK
+		if has_current_save and FileAccess.file_exists(backup_path) and not FileAccess.file_exists(save_path):
+			swap_restore_error = DirAccess.rename_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+		if not archived_backup_path.is_empty() and FileAccess.file_exists(archived_backup_path) and not FileAccess.file_exists(backup_path):
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(archived_backup_path), ProjectSettings.globalize_path(backup_path))
+		push_error("Falha ao finalizar save: %s. Restauração: %s" % [error_string(rename_error), error_string(swap_restore_error)])
 		return
 	if toast_label and toast_label.text.is_empty():
 		toast_label.text = "Progresso salvo"
@@ -5107,7 +5126,19 @@ func _load_save() -> void:
 			return
 		cfg = backup_cfg
 		push_warning("Save principal inválido; progresso recuperado do backup.")
-		DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+		if FileAccess.file_exists(save_path):
+			var corrupt_path := _unique_save_file_path(save_path + ".corrupt")
+			var archive_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(corrupt_path))
+			if archive_error != OK:
+				push_warning("O save inválido foi mantido no local original; vou carregar o backup apenas em memória.")
+			else:
+				var restore_after_archive_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+				if restore_after_archive_error != OK:
+					push_warning("O progresso foi carregado do backup, mas não foi possível restaurar o arquivo principal.")
+		else:
+			var restore_missing_main_error := DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
+			if restore_missing_main_error != OK:
+				push_warning("O progresso foi carregado do backup, mas não foi possível restaurar o arquivo principal.")
 	var save_version := int(cfg.get_value("meta", "save_version", 1))
 	# Version 1 saves remain compatible; unknown future versions are not loaded.
 	if save_version > 22:
