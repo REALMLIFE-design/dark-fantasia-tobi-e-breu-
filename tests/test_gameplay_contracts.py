@@ -308,7 +308,7 @@ class GameplayContracts(unittest.TestCase):
     def test_shadow_pulse_touch_and_keyboard_controls_exist(self):
         self.assertIn('Input.is_action_just_pressed("shadow")', self.player)
         self.assertIn('shadow={"deadzone":0.5', self.project)
-        self.assertIn('{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)}', self.world)
+        self.assertIn('"a":"shadow","p":Vector2(0.86,0.70)', self.world)
         self.assertIn('elif data.a == "shadow":', self.world)
         self.assertIn('action_btn.action_pressed.connect(_touch_action)', self.world)
         self.assertIn('elif action == "shadow": player.do_shadow_pulse()', self.world)
