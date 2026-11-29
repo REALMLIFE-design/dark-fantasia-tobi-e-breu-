@@ -389,20 +389,41 @@ jobs:
           path: ${{ env.PROJECT_PATH }}/build/TobiEBreu.apk
           if-no-files-found: error
 
-      - name: Publicar APK no GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # O runner Ubuntu pode iniciar sem acesso ao KVM; esta regra habilita aceleração quando o host expõe /dev/kvm.
+      - name: Habilitar KVM para acelerar o emulador Android
         run: |
-          set -euo pipefail
-          APK_TAG="android-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$APK_TAG" "$PROJECT_PATH/build/TobiEBreu.apk" \
-            --title "Tobi e Breu Android APK ${GITHUB_RUN_NUMBER}" \
-            --notes "APK Android assinado e validado pelo workflow. Modo de assinatura: ${APK_SIGNING_MODE:-temporary}. Pacote: com.tobiebreu.darkworld3d. Commit: ${GITHUB_SHA}."
-          echo "APK_RELEASE_URL=https://github.com/REALMLIFE-design/dark-fantasia-tobi-e-breu-/releases/tag/$APK_TAG" >> "$GITHUB_ENV"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM disponível para o usuário do runner."
+          else
+            echo "::warning::Este runner não expõe KVM; o emulador usará aceleração por software."
+          fi
+
+      # Teste real de instalação, abertura, interação e entrada no mundo 3D antes de considerar o APK validado.
+      - name: Testar APK em emulador Android
+        if: ${{ success() }}
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash "$PROJECT_PATH/tools/test_android_emulator.sh"
 
       - name: Preparar patch incremental Android
         id: patch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/integration/definitive-all-versions'
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/integration/definitive-all-versions' }}
         run: |
           set -euo pipefail
           BASE_SHA="$(tr -d '[:space:]' < "$PROJECT_PATH/tools/android_update_base_sha.txt")"
@@ -440,7 +461,7 @@ jobs:
           if [ -f /tmp/has-android-patch ]; then echo "has_patch=true" >> "$GITHUB_OUTPUT"; else echo "has_patch=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Exportar PCK incremental para Android
-        if: steps.patch.outputs.has_patch == 'true'
+        if: ${{ success() && steps.patch.outputs.has_patch == 'true' }}
         run: |
           set -euo pipefail
           mkdir -p "$PROJECT_PATH/build"
@@ -462,8 +483,20 @@ jobs:
               env_file.write("UPDATE_RELEASE_TAG=" + tag + chr(10))
           PY
 
+      - name: Publicar APK no GitHub Releases
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/integration/definitive-all-versions' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK_TAG="android-apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$APK_TAG" "$PROJECT_PATH/build/TobiEBreu.apk" \
+            --title "Tobi e Breu Android APK ${GITHUB_RUN_NUMBER}" \
+            --notes "APK Android assinado e validado pelo workflow. Modo de assinatura: ${APK_SIGNING_MODE:-temporary}. Pacote: com.tobiebreu.darkworld3d. Commit: ${GITHUB_SHA}."
+          echo "APK_RELEASE_URL=https://github.com/REALMLIFE-design/dark-fantasia-tobi-e-breu-/releases/tag/$APK_TAG" >> "$GITHUB_ENV"
+
       - name: Publicar atualização incremental no GitHub Releases
-        if: steps.patch.outputs.has_patch == 'true'
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/integration/definitive-all-versions' && steps.patch.outputs.has_patch == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -473,38 +506,6 @@ jobs:
             --title "Tobi e Breu Android update $GITHUB_RUN_NUMBER" \
             --notes "Patch incremental de recursos para Godot 4.3. Aplicação na próxima inicialização; saves locais preservados." \
             --latest
-
-      # O runner Ubuntu pode iniciar sem acesso ao KVM; esta regra habilita aceleração quando o host expõe /dev/kvm.
-      - name: Habilitar KVM para acelerar o emulador Android
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm || true
-          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo "KVM disponível para o usuário do runner."
-          else
-            echo "::warning::Este runner não expõe KVM; o emulador usará aceleração por software."
-          fi
-
-      # Teste real de instalação, abertura, interação e entrada no mundo 3D antes de considerar o APK validado.
-      - name: Testar APK em emulador Android
-        if: ${{ success() }}
-        timeout-minutes: 25
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 34
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          cores: 4
-          ram-size: 4096M
-          heap-size: 512M
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: bash "$PROJECT_PATH/tools/test_android_emulator.sh"
 
       - name: Salvar captura do jogo no emulador
         if: always()
