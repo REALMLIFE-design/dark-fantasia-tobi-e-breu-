@@ -6,12 +6,16 @@ var notice: AcceptDialog
 var email_input: LineEdit
 var password_input: LineEdit
 var status_label: Label
+var update_status_label: Label
 
 func _ready() -> void:
 	_build_screen()
 	SupabaseAuth.session_changed.connect(_on_session_changed)
 	SupabaseAuth.auth_message.connect(_on_auth_message)
 	SupabaseAuth.auth_failed.connect(_on_auth_failed)
+	if not UpdateManager.status_changed.is_connected(_on_update_status_changed):
+		UpdateManager.status_changed.connect(_on_update_status_changed)
+	_on_update_status_changed(UpdateManager.get_status())
 	print("DARK_WORLD_LOGIN_GATE_READY")
 	if SupabaseAuth.is_authenticated():
 		_enter_game()
@@ -111,6 +115,7 @@ func _build_screen() -> void:
 	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color("b9c9c3"))
 	content.add_child(status_label)
+	_add_update_status_label(content)
 
 	notice = AcceptDialog.new()
 	notice.title = "DARK WORLD"
@@ -187,10 +192,28 @@ func _build_landscape_login(panel: PanelContainer) -> void:
 	status_label.add_theme_font_size_override("font_size", 10)
 	status_label.add_theme_color_override("font_color", Color("b9c9c3"))
 	form.add_child(status_label)
+	_add_update_status_label(form)
 
 	notice = AcceptDialog.new()
 	notice.title = "DARK WORLD"
 	add_child(notice)
+
+func _add_update_status_label(parent: VBoxContainer) -> void:
+	update_status_label = Label.new()
+	update_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	update_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	update_status_label.add_theme_font_size_override("font_size", 10)
+	update_status_label.add_theme_color_override("font_color", Color("d8b77c"))
+	update_status_label.visible = false
+	parent.add_child(update_status_label)
+
+func _on_update_status_changed(message: String) -> void:
+	if not is_instance_valid(update_status_label):
+		return
+	var normalized := message.to_lower()
+	var should_show := normalized.contains("atualização") or normalized.contains("rollback") or normalized.contains("pacote ota") or normalized.contains("reinicie")
+	update_status_label.text = message if should_show else ""
+	update_status_label.visible = should_show
 
 func _add_button(parent: VBoxContainer, caption: String, action: Callable, primary := false, disabled := false) -> void:
 	var button := Button.new()
