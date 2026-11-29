@@ -8,17 +8,31 @@ signal rpc_failed(tag: String, message: String)
 
 const SUPABASE_URL := "https://wxzvtbfsemwmwjjhqstp.supabase.co"
 const SUPABASE_PUBLISHABLE_KEY := "sb_publishable_vhP03uo8hlslL44Nv0o0kA_4Wkp59yL"
+const SESSION_PATH := "user://dark_world_auth.cfg"
 
 var access_token := ""
 var refresh_token := ""
 var user_data: Dictionary = {}
 var session_expires_at := 0
 var _refresh_in_flight := false
+var _refresh_retry_cooldown := 0.0
 
-func _process(_delta: float) -> void:
-	if not refresh_token.is_empty() and not _refresh_in_flight and not access_token.is_empty():
-		if session_expires_at > 0 and Time.get_unix_time_from_system() >= session_expires_at - 180:
+func _ready() -> void:
+	var config := ConfigFile.new()
+	if config.load(SESSION_PATH) == OK:
+		refresh_token = str(config.get_value("auth", "refresh_token", "")).strip_edges()
+	if not refresh_token.is_empty():
+		call_deferred("refresh_session")
+
+func _process(delta: float) -> void:
+	if refresh_token.is_empty() or _refresh_in_flight:
+		return
+	_refresh_retry_cooldown = maxf(_refresh_retry_cooldown - delta, 0.0)
+	if access_token.is_empty():
+		if _refresh_retry_cooldown <= 0.0:
 			refresh_session()
+	elif session_expires_at > 0 and Time.get_unix_time_from_system() >= session_expires_at - 180 and _refresh_retry_cooldown <= 0.0:
+		refresh_session()
 
 func is_authenticated() -> bool:
 	return not access_token.is_empty()
@@ -50,6 +64,7 @@ func refresh_session() -> void:
 	if refresh_token.is_empty() or _refresh_in_flight:
 		return
 	_refresh_in_flight = true
+	_refresh_retry_cooldown = 30.0
 	_request_auth("refresh", "/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh_token})
 
 func rpc_call(function_name: String, payload: Dictionary, tag: String) -> void:
@@ -138,14 +153,13 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
 	var data: Dictionary = parsed if parsed is Dictionary else {}
 	if result != HTTPRequest.RESULT_SUCCESS:
-		if action == "refresh":
-			_clear_session()
-			session_changed.emit({})
+		# Falha de rede é transitória: preserve o refresh token e tente novamente depois.
 		auth_failed.emit("A conexão com o serviço de conta falhou. Tente novamente.")
 		return
 	if response_code < 200 or response_code >= 300:
 		var message := str(data.get("msg", data.get("message", data.get("error_description", data.get("error", "Não foi possível entrar.")))))
-		if action == "refresh":
+		if action == "refresh" and response_code in [400, 401]:
+			# Só descarta a sessão quando o servidor rejeita o refresh token.
 			_clear_session()
 			session_changed.emit({})
 		auth_failed.emit(message)
@@ -160,13 +174,24 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 
 func _accept_session(data: Dictionary) -> void:
 	access_token = str(data.get("access_token", ""))
-	refresh_token = str(data.get("refresh_token", ""))
+	var new_refresh_token := str(data.get("refresh_token", refresh_token))
+	if not new_refresh_token.is_empty():
+		refresh_token = new_refresh_token
+		_persist_refresh_token()
 	var expires_in := int(data.get("expires_in", 3600))
 	session_expires_at = int(Time.get_unix_time_from_system()) + expires_in
 	var raw_user: Variant = data.get("user", {})
 	user_data = raw_user if raw_user is Dictionary else {}
 	_refresh_in_flight = false
+	_refresh_retry_cooldown = 0.0
 	session_changed.emit(user_data.duplicate(true))
+
+func _persist_refresh_token() -> void:
+	var config := ConfigFile.new()
+	config.set_value("auth", "refresh_token", refresh_token)
+	var error := config.save(SESSION_PATH)
+	if error != OK:
+		push_warning("Não foi possível salvar a sessão local do Dark World (erro %s)." % error)
 
 func _clear_session() -> void:
 	access_token = ""
@@ -174,3 +199,5 @@ func _clear_session() -> void:
 	session_expires_at = 0
 	user_data.clear()
 	_refresh_in_flight = false
+	_refresh_retry_cooldown = 0.0
+	_persist_refresh_token()
