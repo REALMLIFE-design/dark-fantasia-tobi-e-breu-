@@ -4,6 +4,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 UPDATE_MANAGER = ROOT / "scripts" / "update_manager.gd"
 WORLD = ROOT / "scripts" / "world.gd"
+RUNTIME_TEST = ROOT / "tests" / "test_update_manager_runtime.gd"
 
 
 class UpdateManagerRollbackContracts(unittest.TestCase):
@@ -11,6 +12,7 @@ class UpdateManagerRollbackContracts(unittest.TestCase):
     def setUpClass(cls):
         cls.source = UPDATE_MANAGER.read_text(encoding="utf-8")
         cls.world = WORLD.read_text(encoding="utf-8")
+        cls.runtime_test = RUNTIME_TEST.read_text(encoding="utf-8")
 
     def test_existing_packs_are_archived_instead_of_deleted(self):
         self.assertNotIn("DirAccess.remove_absolute", self.source)
@@ -50,6 +52,12 @@ class UpdateManagerRollbackContracts(unittest.TestCase):
         self.assertIn("func _sha256_file(path: String)", self.source)
         self.assertIn("file.get_buffer(chunk_size)", self.source)
         self.assertNotIn("FileAccess.get_file_as_bytes(TEMP_PACK_PATH)", self.source)
+
+    def test_godot_runtime_test_exercises_promotion_and_boot_rollback(self):
+        self.assertIn('manager.call("_promote_staged_patch")', self.runtime_test)
+        self.assertIn('manager.call("_recover_unconfirmed_patch")', self.runtime_test)
+        self.assertIn("TOBI_OTA_ROLLBACK_FILE_TESTS_PASSED", self.runtime_test)
+        self.assertIn("runtime_test_cleanup", self.runtime_test)
 
     def test_invalid_patch_is_quarantined_and_previous_pack_is_restored(self):
         self.assertIn('_archive_file(PENDING_PACK_PATH, "invalid_pack")', self.source)
