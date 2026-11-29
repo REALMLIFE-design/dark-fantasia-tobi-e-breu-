@@ -1205,10 +1205,11 @@ class SaveRecoveryContracts(unittest.TestCase):
     def test_save_is_validated_before_replacing_the_previous_file(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         save_block = world.split("func _save_game() -> void:", 1)[1].split("func _load_save() -> void:", 1)[0]
-        self.assertIn('var temp_path := save_path + ".tmp"', save_block)
+        self.assertIn('_unique_save_file_path(save_path + ".tmp")', save_block)
         self.assertIn('verification.load(temp_path) != OK', save_block)
         self.assertIn('DirAccess.rename_absolute', save_block)
         self.assertIn('var backup_path := save_path + ".bak"', save_block)
+        self.assertNotIn('DirAccess.remove_absolute', save_block)
 
     def test_save_recovery_falls_back_to_backup_without_resetting_progress(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
