@@ -52,6 +52,25 @@ func _ready() -> void:
 		push_error("Não foi possível abrir o menu principal: %s" % error)
 
 func _add_loading_ambience() -> void:
+	# Reaproveita a arte vetorial original de Azulan; não gera nem substitui texturas.
+	var background := get_node_or_null("Background") as ColorRect
+	var artwork_path := "res://assets/art/loading_azulan.svg"
+	if background and ResourceLoader.exists(artwork_path):
+		var artwork := TextureRect.new()
+		artwork.name = "AzulanBootstrapArtwork"
+		artwork.texture = load(artwork_path) as Texture2D
+		artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		artwork.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		background.add_child(artwork)
+		var shade := ColorRect.new()
+		shade.name = "AzulanBootstrapShade"
+		shade.color = Color(0.015, 0.035, 0.045, 0.42)
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		background.add_child(shade)
+
 	var atmosphere := BootstrapAtmosphere.new()
 	atmosphere.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	atmosphere.mouse_filter = Control.MOUSE_FILTER_IGNORE
