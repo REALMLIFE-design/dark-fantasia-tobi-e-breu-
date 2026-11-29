@@ -56,18 +56,25 @@ func _build_candidate() -> void:
 		push_error("Tobi Quaternius: o arquivo base não contém Skeleton3D.")
 		return
 
+	var attached_piece_count := 0
 	for piece_data: Dictionary in PIECES:
-		_attach_piece(piece_data)
+		if _attach_piece(piece_data):
+			attached_piece_count += 1
+
+	if attached_piece_count != PIECES.size():
+		push_error("Tobi Quaternius: montagem incompleta (%d/%d peças); usando o personagem de segurança." % [attached_piece_count, PIECES.size()])
+		return
+
 	set_meta("tobi_quaternius_ready", true)
-	print("TOBI_QUATERNIUS_SCENE_READY")
+	print("TOBI_QUATERNIUS_SCENE_READY: %d/%d peças" % [attached_piece_count, PIECES.size()])
 
 
-func _attach_piece(piece_data: Dictionary) -> void:
+func _attach_piece(piece_data: Dictionary) -> bool:
 	var path: String = piece_data["path"]
 	var packed := load(path) as PackedScene
 	if packed == null:
 		push_error("Tobi Quaternius: peça não importada: " + path)
-		return
+		return false
 
 	var instance := packed.instantiate()
 	instance.name = String(piece_data["name"])
@@ -77,13 +84,15 @@ func _attach_piece(piece_data: Dictionary) -> void:
 	_collect_meshes(instance, meshes)
 	if meshes.is_empty():
 		push_warning("Tobi Quaternius: nenhuma malha encontrada em " + path)
-		return
+		return false
 
 	for mesh_instance: MeshInstance3D in meshes:
 		# Todas as peças Quaternius do kit usam o mesmo rig humanoide.
 		# Cada malha passa a seguir o esqueleto único da cabeça/base.
 		mesh_instance.skeleton = mesh_instance.get_path_to(_base_skeleton)
 		_tint_ranger_surfaces(mesh_instance, piece_data["tint"])
+
+	return true
 
 
 func _find_skeleton(node: Node) -> Skeleton3D:
