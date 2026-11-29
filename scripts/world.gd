@@ -539,7 +539,8 @@ func _create_loading_screen() -> void:
 
 	var frame := PanelContainer.new()
 	frame.set_anchors_preset(Control.PRESET_CENTER)
-	var landscape_loading := get_viewport_rect().size.x > get_viewport_rect().size.y
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+	var landscape_loading: bool = viewport_size.x > viewport_size.y
 	frame.position = Vector2(-230.0, -94.0) if landscape_loading else Vector2(-160.0, -112.0)
 	frame.size = Vector2(460.0, 188.0) if landscape_loading else Vector2(320.0, 224.0)
 	frame.add_theme_stylebox_override("panel", _hud_button_style(Color(0.025, 0.035, 0.035, 0.98), Color("9d7546"), 20))
