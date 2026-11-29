@@ -3152,9 +3152,9 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		HUD_STYLE.place_corner(button, Vector2(1.0, 1.0), center_offset, action_size)
 		button.add_theme_font_size_override("font_size", 12 if action != "attack" else 14)
 		var touch_labels := {
-			"attack":"⚔\nATACAR", "jump":"↟\nPULAR", "interact":"E\nUSAR",
-			"dodge":"◇\nROLAR", "potion":"✚\nCURA", "shadow":"✦\nBREU",
-			"upgrade":"⚒\nFORJAR", "inventory":"▣\nMOCHILA", "guard":"◉\nDEF"
+			"attack":"⚔\nATQ", "jump":"↟\nPUL", "interact":"E\nINT",
+			"dodge":"◇\nESQ", "potion":"✚\nVID", "shadow":"✦\nSOM",
+			"upgrade":"⚒\nFOR", "inventory":"▣\nBOL", "guard":"◉\nDEF"
 		}
 		button.set_display_text(touch_labels[action])
 		button.mouse_filter = Control.MOUSE_FILTER_STOP

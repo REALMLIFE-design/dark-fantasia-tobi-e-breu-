@@ -35,6 +35,15 @@ class AndroidMultitouchControlTests(unittest.TestCase):
         self.assertIn('as TouchActionControl', self.world)
         self.assertIn('button.set_display_text(touch_labels[action])', self.world)
 
+    def test_touch_action_labels_fit_compact_landscape_buttons(self):
+        world = self.world
+        for label in ['"attack":"⚔\\nATQ"', '"jump":"↟\\nPUL"', '"interact":"E\\nINT"', '"dodge":"◇\\nESQ"', '"potion":"✚\\nVID"', '"upgrade":"⚒\\nFOR"', '"shadow":"✦\\nSOM"', '"guard":"◉\\nDEF"']:
+            with self.subTest(label=label):
+                self.assertIn(label, world)
+        self.assertIn("TextServer.AUTOWRAP_OFF", self.control)
+        self.assertIn("_label.clip_text = true", self.control)
+
+
 
 if __name__ == "__main__":
     unittest.main()
