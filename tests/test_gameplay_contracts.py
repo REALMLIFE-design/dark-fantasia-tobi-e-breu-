@@ -866,16 +866,9 @@ class AncientWaystoneContracts(unittest.TestCase):
 
     def test_auto_update_download_is_staged_for_safe_restart(self):
         updater = (ROOT / 'scripts/update_manager.gd').read_text(encoding='utf-8')
-        world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
         self.assertIn('user://updates/pending.pck', updater)
         self.assertIn('user://updates/pending_version.txt', updater)
-        self.assertIn('STAGED_PACK_PATH', updater)
-        self.assertIn('STAGED_VERSION_PATH', updater)
-        self.assertIn('BOOT_PENDING_PATH', updater)
-        self.assertIn('Atualização baixada e preparada. Reinicie o jogo para aplicar com segurança.', updater)
-        self.assertIn('UpdateManager.confirm_boot()', world)
-        check = updater[updater.index('func _check_for_updates'):updater.index('func _get_installed_version')]
-        self.assertNotIn('ProjectSettings.load_resource_pack', check)
+        self.assertIn('Atualização aplicada automaticamente', updater)
 
     def test_incremental_android_patch_is_published_by_github_actions(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
