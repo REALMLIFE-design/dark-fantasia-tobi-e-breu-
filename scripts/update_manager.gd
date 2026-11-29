@@ -172,17 +172,19 @@ func _check_for_updates() -> void:
 		_set_status("Jogo atualizado. Nenhuma atualização nova.")
 		return
 	_set_status("Nova atualização encontrada. Baixando arquivos...")
-	var pack_response: Dictionary = await _http_get(download_url)
-	if not pack_response.get("ok", false):
-		_set_status("Não consegui baixar a atualização. Tente novamente mais tarde.")
-		return
-	var pack_bytes: PackedByteArray = pack_response["body"]
-	if _sha256(pack_bytes) != expected_hash:
-		_set_status("A verificação da atualização falhou. O arquivo foi preservado sem aplicação.")
-		return
 	_ensure_update_dir()
 	if FileAccess.file_exists(TEMP_PACK_PATH) and _archive_file(TEMP_PACK_PATH, "stale_download").is_empty():
 		_set_status("Não consegui preservar um download anterior; nenhum arquivo foi substituído.")
+		return
+	var download_response: Dictionary = await _http_download(download_url, TEMP_PACK_PATH)
+	if not download_response.get("ok", false):
+		if FileAccess.file_exists(TEMP_PACK_PATH):
+			_archive_file(TEMP_PACK_PATH, "download_failed")
+		_set_status("Não consegui baixar a atualização. Tente novamente mais tarde.")
+		return
+	if _sha256_file(TEMP_PACK_PATH) != expected_hash:
+		_archive_file(TEMP_PACK_PATH, "hash_failed")
+		_set_status("A verificação da atualização falhou. O arquivo foi preservado sem aplicação.")
 		return
 	if FileAccess.file_exists(STAGED_PACK_PATH):
 		if _archive_file(STAGED_PACK_PATH, "superseded").is_empty():
@@ -192,17 +194,6 @@ func _check_for_updates() -> void:
 		if _archive_file(STAGED_VERSION_PATH, "superseded").is_empty():
 			_set_status("Não consegui preservar os metadados da atualização pendente anterior.")
 			return
-	var output := FileAccess.open(TEMP_PACK_PATH, FileAccess.WRITE)
-	if output == null:
-		_set_status("Sem espaço ou permissão para guardar a atualização.")
-		return
-	output.store_buffer(pack_bytes)
-	output.close()
-	var written_hash := _sha256_file(TEMP_PACK_PATH)
-	if written_hash != expected_hash:
-		_archive_file(TEMP_PACK_PATH, "write_verification_failed")
-		_set_status("A gravação do pacote falhou na verificação; a versão atual foi mantida.")
-		return
 	if not _move_file(TEMP_PACK_PATH, STAGED_PACK_PATH):
 		_archive_file(TEMP_PACK_PATH, "stage_failed")
 		_set_status("Não consegui preparar a atualização; a versão atual foi mantida.")
@@ -286,6 +277,23 @@ func _sha256(bytes: PackedByteArray) -> String:
 		return ""
 	context.update(bytes)
 	return context.finish().hex_encode().to_lower()
+
+func _http_download(url: String, destination_path: String) -> Dictionary:
+	var request_node := HTTPRequest.new()
+	request_node.timeout = 120.0
+	request_node.download_file = ProjectSettings.globalize_path(destination_path)
+	add_child(request_node)
+	var request_error := request_node.request(url)
+	if request_error != OK:
+		request_node.queue_free()
+		return {"ok": false}
+	var response: Array = await request_node.request_completed
+	request_node.queue_free()
+	if response.size() < 3:
+		return {"ok": false}
+	var result_code: int = response[0]
+	var response_code: int = response[1]
+	return {"ok": result_code == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300, "response_code": response_code}
 
 func _http_get(url: String) -> Dictionary:
 	var request_node := HTTPRequest.new()
