@@ -3011,20 +3011,17 @@ func _build_hud() -> void:
 	ui_root.add_child(joystick)
 
 	# Combat and utility controls: compact labels, consistent size and clear hierarchy.
-	for data in [{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)},{"t":"↟","a":"jump","p":Vector2(0.95,0.69)},{"t":"E","a":"interact","p":Vector2(0.72,0.87)},{"t":"◇","a":"dodge","p":Vector2(0.76,0.96)},{"t":"✚","a":"potion","p":Vector2(0.94,0.94)},{"t":"⚒","a":"upgrade","p":Vector2(0.64,0.73)},{"t":"▣","a":"inventory","p":Vector2(0.64,0.62)},{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)},{"t":"◉","a":"guard","p":Vector2(0.76,0.86)}]:
-		var action_btn := Button.new()
+	for data in [{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)},{ "t":"↟","a":"jump","p":Vector2(0.95,0.69)},{ "t":"E","a":"interact","p":Vector2(0.72,0.87)},{ "t":"◇","a":"dodge","p":Vector2(0.76,0.96)},{ "t":"✚","a":"potion","p":Vector2(0.94,0.94)},{ "t":"⚒","a":"upgrade","p":Vector2(0.64,0.73)},{ "t":"▣","a":"inventory","p":Vector2(0.64,0.62)},{ "t":"✦","a":"shadow","p":Vector2(0.86,0.70)},{ "t":"◉","a":"guard","p":Vector2(0.76,0.86)}]:
+		var action_btn := TouchActionControl.new()
 		action_btn.name = "TouchAction_" + data.a
-		action_btn.text = data.t
+		action_btn.action_name = data.a
+		action_btn.display_text = data.t
 		# Usa o ícone original do pacote Free UI do Google Drive na mochila.
 		# O fallback tipográfico permanece quando o pacote não estiver disponível.
 		if data.a == "inventory":
 			var bag_icon_path := "res://assets/art/ui/google_drive/FreeUIdemo/Icon_UI_Bag.png"
 			if ResourceLoader.exists(bag_icon_path):
-				var bag_icon := load(bag_icon_path) as Texture2D
-				if bag_icon:
-					action_btn.icon = bag_icon
-					action_btn.expand_icon = true
-					action_btn.text = ""
+				action_btn.icon_texture = load(bag_icon_path) as Texture2D
 		action_btn.anchor_left = data.p.x
 		action_btn.anchor_right = data.p.x
 		action_btn.anchor_top = data.p.y
@@ -3033,29 +3030,22 @@ func _build_hud() -> void:
 		action_btn.size = Vector2(50, 50)
 		action_btn.add_theme_font_size_override("font_size", 19)
 		action_btn.tooltip_text = {"attack":"Ataque","jump":"Pular","interact":"Interagir","dodge":"Esquivar","potion":"Poção","upgrade":"Forjar","inventory":"Mochila","shadow":"Pulso sombrio","guard":"Aparar (janela de 0,38 s)"}[data.a]
-		var action_fill := Color(0.055, 0.071, 0.064, 0.97)
 		var action_accent := Color("9a8058")
 		if data.a == "attack":
-			action_fill = Color(0.20, 0.075, 0.055, 0.98)
 			action_accent = Color("d39b5e")
 			action_btn.size = Vector2(62, 62)
 			action_btn.position = Vector2(-31, -31)
 			action_btn.add_theme_font_size_override("font_size", 22)
 		elif data.a == "shadow":
-			action_fill = Color(0.105, 0.065, 0.16, 0.98)
 			action_accent = Color("a68bcf")
 		elif data.a == "potion":
-			action_fill = Color(0.035, 0.12, 0.095, 0.98)
 			action_accent = Color("7fbaa0")
 		elif data.a == "upgrade":
-			action_fill = Color(0.15, 0.11, 0.045, 0.98)
 			action_accent = Color("d0ad6e")
-		action_btn.add_theme_stylebox_override("normal", _ui_button_texture_style(action_accent))
-		action_btn.add_theme_stylebox_override("hover", _ui_button_texture_style(action_accent.lightened(1.22)))
-		action_btn.add_theme_stylebox_override("pressed", _ui_button_texture_style(Color("f0d49b")))
-		action_btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		action_btn.normal_style = _ui_button_texture_style(action_accent)
+		action_btn.pressed_style = _ui_button_texture_style(Color("f0d49b"))
 		action_btn.process_mode = Node.PROCESS_MODE_ALWAYS
-		action_btn.pressed.connect(_touch_action.bind(data.a))
+		action_btn.action_pressed.connect(_touch_action)
 		ui_root.add_child(action_btn)
 
 	# Dedicated pause/menu access remains reachable on touch screens.
@@ -3106,7 +3096,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		if joystick:
 			joystick.visible = false
 		for action in touch_actions:
-			var desktop_hidden_button := ui_root.get_node_or_null("TouchAction_" + action) as Button
+			var desktop_hidden_button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 			if desktop_hidden_button:
 				desktop_hidden_button.visible = false
 		var desktop_pause := ui_root.get_node_or_null("PauseMenuButton") as Button
@@ -3116,7 +3106,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 	if joystick:
 		joystick.visible = true
 	for action in touch_actions:
-		var touch_button := ui_root.get_node_or_null("TouchAction_" + action) as Button
+		var touch_button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 		if touch_button:
 			touch_button.visible = true
 	var portrait := viewport_size.y > viewport_size.x
@@ -3141,18 +3131,18 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		}
 	else:
 		action_layout = {
-			"attack": [Vector2(0.91, 0.855), 78.0],
-			"jump": [Vector2(0.96, 0.69), 60.0],
-			"interact": [Vector2(0.755, 0.79), 58.0],
-			"dodge": [Vector2(0.79, 0.94), 58.0],
-			"potion": [Vector2(0.96, 0.94), 58.0],
-			"shadow": [Vector2(0.82, 0.675), 56.0],
-			"upgrade": [Vector2(0.66, 0.68), 52.0],
+			"attack": [Vector2(0.88, 0.82), 78.0],
+			"jump": [Vector2(0.96, 0.66), 60.0],
+			"interact": [Vector2(0.75, 0.76), 58.0],
+			"dodge": [Vector2(0.78, 0.90), 54.0],
+			"potion": [Vector2(0.96, 0.90), 54.0],
+			"shadow": [Vector2(0.82, 0.66), 56.0],
+			"upgrade": [Vector2(0.66, 0.66), 52.0],
 			"inventory": [Vector2(0.66, 0.82), 52.0],
-			"guard": [Vector2(0.75, 0.60), 54.0]
+			"guard": [Vector2(0.75, 0.58), 54.0]
 		}
 	for action in action_layout:
-		var button := ui_root.get_node_or_null("TouchAction_" + action) as Button
+		var button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 		if not is_instance_valid(button):
 			continue
 		var data: Array = action_layout[action]
@@ -3166,7 +3156,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 			"dodge":"◇\nROLAR", "potion":"✚\nCURA", "shadow":"✦\nBREU",
 			"upgrade":"⚒\nFORJAR", "inventory":"▣\nMOCHILA", "guard":"◉\nDEF"
 		}
-		button.text = touch_labels[action]
+		button.set_display_text(touch_labels[action])
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
 	var pause := ui_root.get_node_or_null("PauseMenuButton") as Button
 	if pause:
