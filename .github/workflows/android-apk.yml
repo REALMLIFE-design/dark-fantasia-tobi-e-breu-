@@ -484,7 +484,7 @@ jobs:
           PY
 
       - name: Publicar APK no GitHub Releases
-        if: ${{ success() }}
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/integration/definitive-all-versions' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -496,7 +496,7 @@ jobs:
           echo "APK_RELEASE_URL=https://github.com/REALMLIFE-design/dark-fantasia-tobi-e-breu-/releases/tag/$APK_TAG" >> "$GITHUB_ENV"
 
       - name: Publicar atualização incremental no GitHub Releases
-        if: ${{ success() && steps.patch.outputs.has_patch == 'true' }}
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/integration/definitive-all-versions' && steps.patch.outputs.has_patch == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

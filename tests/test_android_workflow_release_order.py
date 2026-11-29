@@ -36,8 +36,8 @@ class AndroidWorkflowReleaseOrderTests(unittest.TestCase):
         guarded_steps = {
             "Preparar patch incremental Android": "success() && github.event_name",
             "Exportar PCK incremental para Android": "success() && steps.patch.outputs.has_patch",
-            "Publicar APK no GitHub Releases": "if: ${{ success() }}",
-            "Publicar atualização incremental no GitHub Releases": "success() && steps.patch.outputs.has_patch",
+            "Publicar APK no GitHub Releases": "github.ref == 'refs/heads/integration/definitive-all-versions'",
+            "Publicar atualização incremental no GitHub Releases": "github.ref == 'refs/heads/integration/definitive-all-versions'",
         }
         for name, guard in guarded_steps.items():
             with self.subTest(step=name):
@@ -48,6 +48,14 @@ class AndroidWorkflowReleaseOrderTests(unittest.TestCase):
         source = WORKFLOW.read_text(encoding="utf-8")
         block = step_block(source, "Salvar captura do jogo no emulador")
         self.assertIn("if: always()", block)
+
+    def test_feature_branches_never_publish_public_releases(self):
+        source = WORKFLOW.read_text(encoding="utf-8")
+        for name in ["Publicar APK no GitHub Releases", "Publicar atualização incremental no GitHub Releases"]:
+            with self.subTest(step=name):
+                block = step_block(source, name)
+                self.assertIn("github.event_name == 'push'", block)
+                self.assertIn("github.ref == 'refs/heads/integration/definitive-all-versions'", block)
 
 
 if __name__ == "__main__":
