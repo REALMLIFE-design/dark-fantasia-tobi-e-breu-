@@ -50,5 +50,14 @@ class SaveTransactionSafetyTests(unittest.TestCase):
         self.assertIn("DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(corrupt_path))", self.load)
         self.assertIn("DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))", self.load)
 
+
+    def test_saving_is_blocked_until_world_and_intro_are_ready(self):
+        self.assertIn("var _world_ready_for_saving := false", self.source)
+        self.assertIn("_world_ready_for_saving = true", self.source)
+        self.assertLess(self.source.index("await STORY_CUTSCENES.play_intro(self)"), self.source.index("_world_ready_for_saving = true"))
+        self.assertIn("if not _world_ready_for_saving:", self.save)
+        self.assertLess(self.save.index("if not _world_ready_for_saving:"), self.save.index("var cfg := ConfigFile.new()"))
+
+
 if __name__ == "__main__":
     unittest.main()

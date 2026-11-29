@@ -79,6 +79,7 @@ var menu_body: VBoxContainer
 var menu_feedback: Label
 var menu_page := "main"
 var game_started := false
+var _world_ready_for_saving := false
 var day_clock := 0.0
 var weather_clock := 0.0
 var weather_state := -1
@@ -279,6 +280,7 @@ func _ready() -> void:
 	print("TOBI_BREU_WORLD_READY low_memory_android=", low_memory_android, " quest_stage=", quest_stage)
 	if quest_stage == 0 and not STORY_CUTSCENES.intro_was_seen():
 		await STORY_CUTSCENES.play_intro(self)
+	_world_ready_for_saving = true
 	print("TOBI_BREU_BOOT_READY")
 
 
@@ -5030,6 +5032,10 @@ func _unique_save_file_path(base_path: String) -> String:
 	return candidate
 
 func _save_game() -> void:
+	# Notificações de pausa/fechamento podem ocorrer durante o carregamento.
+	# Até o mundo e a introdução estarem prontos, não toque no save existente.
+	if not _world_ready_for_saving:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "save_version", 22)
 	cfg.set_value("progress", "quest_stage", quest_stage)
