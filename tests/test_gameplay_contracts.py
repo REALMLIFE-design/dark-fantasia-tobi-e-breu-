@@ -1339,7 +1339,10 @@ class OpeningCinematicContracts(unittest.TestCase):
         cutscenes = (ROOT / "scripts/story_cutscenes.gd").read_text(encoding="utf-8")
         self.assertIn('skip_button.text = "PULAR INTRODUÇÃO"', cutscenes)
         self.assertIn('skip_button.pressed.connect(func() -> void:', cutscenes)
-        self.assertIn('while not advance_requested and not finished:', cutscenes)
+        self.assertIn('var intro_state := {"finished": false, "advance_requested": false}', cutscenes)
+        self.assertIn('intro_state["advance_requested"] = true', cutscenes)
+        self.assertIn('intro_state["finished"] = true', cutscenes)
+        self.assertIn('while not intro_state["advance_requested"] and not intro_state["finished"]:', cutscenes)
         self.assertNotIn('await next_button.pressed', cutscenes)
 
 
