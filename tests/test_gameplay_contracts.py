@@ -774,7 +774,14 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn('joystick.name = "VirtualJoystick"', self.world)
         self.assertIn('joystick.set_script(load("res://scripts/virtual_joystick.gd"))', self.world)
         self.assertIn('action_btn.name = "TouchAction_" + data.a', self.world)
-        self.assertIn('"attack":"⚔\\nATACAR"', self.world)
+        self.assertIn('"attack":"⚔\\nATQ"', self.world)
+        self.assertIn('"jump":"↟\\nPUL"', self.world)
+        self.assertIn('"interact":"E\\nINT"', self.world)
+        self.assertIn('"dodge":"◇\\nESQ"', self.world)
+        self.assertIn('"potion":"✚\\nVID"', self.world)
+        self.assertIn('"upgrade":"⚒\\nFOR"', self.world)
+        self.assertIn('"shadow":"✦\\nSOM"', self.world)
+        self.assertIn('"guard":"◉\\nDEF"', self.world)
         self.assertIn('"attack": [Vector2(0.88, 0.82), 78.0]', self.world)
         self.assertIn('"guard": [Vector2(0.75, 0.58), 54.0]', self.world)
         self.assertIn("OS.has_feature(\"mobile\")", self.world)
@@ -859,9 +866,16 @@ class AncientWaystoneContracts(unittest.TestCase):
 
     def test_auto_update_download_is_staged_for_safe_restart(self):
         updater = (ROOT / 'scripts/update_manager.gd').read_text(encoding='utf-8')
+        world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
         self.assertIn('user://updates/pending.pck', updater)
         self.assertIn('user://updates/pending_version.txt', updater)
-        self.assertIn('Atualização aplicada automaticamente', updater)
+        self.assertIn('STAGED_PACK_PATH', updater)
+        self.assertIn('STAGED_VERSION_PATH', updater)
+        self.assertIn('BOOT_PENDING_PATH', updater)
+        self.assertIn('Atualização baixada e preparada. Reinicie o jogo para aplicar com segurança.', updater)
+        self.assertIn('UpdateManager.confirm_boot()', world)
+        check = updater[updater.index('func _check_for_updates'):updater.index('func _get_installed_version')]
+        self.assertNotIn('ProjectSettings.load_resource_pack', check)
 
     def test_incremental_android_patch_is_published_by_github_actions(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
