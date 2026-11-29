@@ -137,13 +137,16 @@ static func play_intro(world: Node) -> void:
 	]
 
 	var page_index := 0
-	var finished := false
-	var advance_requested := false
+	# Lambdas in GDScript capture scalar locals by value. Keep the interaction
+	# flags in a shared Dictionary so button callbacks update the state read below.
+	var intro_state := {"finished": false, "advance_requested": false}
 	next_button.pressed.connect(func() -> void:
-		advance_requested = true
+		intro_state["advance_requested"] = true
+		print("TOBI_BREU_INTRO_ADVANCE_REQUESTED")
 	)
 	skip_button.pressed.connect(func() -> void:
-		finished = true
+		intro_state["finished"] = true
+		print("TOBI_BREU_INTRO_SKIP_REQUESTED")
 	)
 	var tween := world.create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -153,17 +156,18 @@ static func play_intro(world: Node) -> void:
 	tween.parallel().tween_property(content, "modulate:a", 1.0, 0.85)
 	await tween.finished
 
-	while not finished:
+	while not intro_state["finished"]:
 		var page: Dictionary = pages[page_index]
 		chapter.text = str(page["chapter"])
 		title.text = str(page["title"])
 		body.text = str(page["body"])
 		hint.text = str(page["hint"])
 		next_button.text = "COMEÇAR A AVENTURA" if page_index == pages.size() - 1 else "CONTINUAR"
-		advance_requested = false
-		while not advance_requested and not finished:
+		intro_state["advance_requested"] = false
+		print("TOBI_BREU_INTRO_PAGE_READY=", page_index + 1)
+		while not intro_state["advance_requested"] and not intro_state["finished"]:
 			await world.get_tree().process_frame
-		if finished:
+		if intro_state["finished"]:
 			break
 		if page_index < pages.size() - 1:
 			var fade := world.create_tween()
@@ -176,7 +180,7 @@ static func play_intro(world: Node) -> void:
 			reveal.tween_property(content, "modulate:a", 1.0, 0.30)
 			await reveal.finished
 		else:
-			finished = true
+			intro_state["finished"] = true
 
 	_mark_intro_seen()
 	var outro := world.create_tween()
