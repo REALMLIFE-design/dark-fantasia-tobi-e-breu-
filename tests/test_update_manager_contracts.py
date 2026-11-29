@@ -34,6 +34,11 @@ class UpdateManagerRollbackContracts(unittest.TestCase):
         self.assertLess(self.world.index("await STORY_CUTSCENES.play_intro(self)"), self.world.index("UpdateManager.confirm_boot()"))
         self.assertLess(self.world.index("UpdateManager.confirm_boot()"), self.world.index("TOBI_BREU_BOOT_READY"))
 
+    def test_download_file_hash_is_checked_in_chunks(self):
+        self.assertIn("func _sha256_file(path: String)", self.source)
+        self.assertIn("file.get_buffer(chunk_size)", self.source)
+        self.assertNotIn("FileAccess.get_file_as_bytes(TEMP_PACK_PATH)", self.source)
+
     def test_invalid_patch_is_quarantined_and_previous_pack_is_restored(self):
         self.assertIn('_archive_file(PENDING_PACK_PATH, "invalid_pack")', self.source)
         self.assertIn('_restore_previous_patch("invalid_pack")', self.source)

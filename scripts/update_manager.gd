@@ -198,8 +198,8 @@ func _check_for_updates() -> void:
 		return
 	output.store_buffer(pack_bytes)
 	output.close()
-	var written_bytes := FileAccess.get_file_as_bytes(TEMP_PACK_PATH)
-	if written_bytes.size() != pack_bytes.size() or _sha256(written_bytes) != expected_hash:
+	var written_hash := _sha256_file(TEMP_PACK_PATH)
+	if FileAccess.get_file_as_bytes(TEMP_PACK_PATH).size() != pack_bytes.size() or written_hash != expected_hash:
 		_archive_file(TEMP_PACK_PATH, "write_verification_failed")
 		_set_status("A gravação do pacote falhou na verificação; a versão atual foi mantida.")
 		return
@@ -253,6 +253,26 @@ func _move_file(source_path: String, destination_path: String) -> bool:
 		if _archive_file(destination_path, "replaced").is_empty():
 			return false
 	return DirAccess.rename_absolute(ProjectSettings.globalize_path(source_path), ProjectSettings.globalize_path(destination_path)) == OK
+
+func _sha256_file(path: String) -> String:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var context := HashingContext.new()
+	if context.start(HashingContext.HASH_SHA256) != OK:
+		file.close()
+		return ""
+	var total_length := file.get_length()
+	while file.get_position() < total_length:
+		var remaining := total_length - file.get_position()
+		var chunk_size: int = mini(1024 * 1024, remaining)
+		var chunk := file.get_buffer(chunk_size)
+		if chunk.size() != chunk_size:
+			file.close()
+			return ""
+		context.update(chunk)
+	file.close()
+	return context.finish().hex_encode().to_lower()
 
 func _sha256(bytes: PackedByteArray) -> String:
 	var context := HashingContext.new()
