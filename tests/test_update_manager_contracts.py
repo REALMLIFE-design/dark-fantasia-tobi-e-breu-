@@ -34,6 +34,11 @@ class UpdateManagerRollbackContracts(unittest.TestCase):
         self.assertLess(self.world.index("await STORY_CUTSCENES.play_intro(self)"), self.world.index("UpdateManager.confirm_boot()"))
         self.assertLess(self.world.index("UpdateManager.confirm_boot()"), self.world.index("TOBI_BREU_BOOT_READY"))
 
+    def test_installed_version_metadata_is_archived_before_replacement(self):
+        self.assertIn("func _write_installed_version(version: String)", self.source)
+        self.assertIn('_archive_file(INSTALLED_VERSION_PATH, "previous_version")', self.source)
+        self.assertIn('_write_text(PENDING_VERSION_PATH, _get_installed_version())', self.source)
+
     def test_download_file_hash_is_checked_in_chunks(self):
         self.assertIn("func _sha256_file(path: String)", self.source)
         self.assertIn("file.get_buffer(chunk_size)", self.source)

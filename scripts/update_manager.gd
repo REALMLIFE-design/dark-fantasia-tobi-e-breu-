@@ -43,8 +43,8 @@ func confirm_boot() -> void:
 	if archived_marker.is_empty():
 		_set_status("A atualização iniciou, mas a confirmação não pôde ser gravada; a versão anterior foi preservada.")
 		return
-	if not _write_text(INSTALLED_VERSION_PATH, version):
-		_set_status("A atualização iniciou, mas não consegui registrar a versão confirmada.")
+	if not _write_installed_version(version):
+		_set_status("A atualização iniciou, mas não consegui registrar a versão confirmada; a versão anterior foi preservada.")
 		return
 	_set_status("Atualização confirmada (" + version.left(8) + "). Boa aventura!")
 
@@ -105,7 +105,7 @@ func _apply_pending_patch() -> void:
 		if _restore_previous_patch("invalid_pack"):
 			_apply_pending_patch()
 		else:
-			_write_text(INSTALLED_VERSION_PATH, GAME_VERSION)
+			_write_installed_version(GAME_VERSION)
 			_set_status("Pacote OTA inválido; iniciando com os arquivos originais do jogo.")
 		return
 	if needs_confirmation:
@@ -115,7 +115,7 @@ func _apply_pending_patch() -> void:
 
 func _restore_previous_patch(reason: String) -> bool:
 	if not FileAccess.file_exists(PREVIOUS_PACK_PATH):
-		_write_text(INSTALLED_VERSION_PATH, GAME_VERSION)
+		_write_installed_version(GAME_VERSION)
 		_set_status("Rollback sem pacote anterior; usando os arquivos originais do jogo.")
 		return false
 	if FileAccess.file_exists(PENDING_PACK_PATH):
@@ -131,7 +131,7 @@ func _restore_previous_patch(reason: String) -> bool:
 			_set_status("Falha ao restaurar a versão anterior; os arquivos foram preservados.")
 			return false
 	else:
-		_write_text(PENDING_VERSION_PATH, GAME_VERSION)
+		_write_text(PENDING_VERSION_PATH, _get_installed_version())
 	_set_status("Versão anterior restaurada; validando a inicialização.")
 	return true
 
@@ -225,6 +225,12 @@ func _read_text(path: String, fallback: String) -> String:
 	var value := file.get_as_text().strip_edges()
 	file.close()
 	return value if not value.is_empty() else fallback
+
+func _write_installed_version(version: String) -> bool:
+	if FileAccess.file_exists(INSTALLED_VERSION_PATH):
+		if _archive_file(INSTALLED_VERSION_PATH, "previous_version").is_empty():
+			return false
+	return _write_text(INSTALLED_VERSION_PATH, version)
 
 func _write_text(path: String, value: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.WRITE)
