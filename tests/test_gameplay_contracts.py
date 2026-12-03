@@ -1659,3 +1659,17 @@ class FinalChapterContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
         self.assertIn('if save_version > 22:', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class SwordHitFeedbackContracts(unittest.TestCase):
+    def test_melee_hits_spawn_a_short_lived_visible_impact_ring(self):
+        player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        attack = player.split("func do_attack() -> void:", 1)[1].split("func _spawn_sword_hit_impact", 1)[0]
+        self.assertIn("enemy.take_damage(combo_damage)", attack)
+        self.assertIn("_spawn_sword_hit_impact(enemy)", attack)
+        impact = player.split("func _spawn_sword_hit_impact(target: Node3D) -> void:", 1)[1].split("func _create_shadow_pulse_visual", 1)[0]
+        self.assertIn('impact.name = "SwordHitImpact"', impact)
+        self.assertIn("TorusMesh.new()", impact)
+        self.assertIn('Color("e6c27a")', impact)
+        self.assertIn('tween.tween_property(impact, "scale", Vector3.ONE * 1.45, 0.18)', impact)
+        self.assertIn("tween.tween_callback(impact.queue_free)", impact)
