@@ -416,6 +416,38 @@ func do_attack() -> void:
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 2.65 and (flat.length() < 0.01 or forward.dot(flat.normalized()) > 0.18):
 			enemy.take_damage(combo_damage)
+			_spawn_sword_hit_impact(enemy)
+
+
+func _spawn_sword_hit_impact(target: Node3D) -> void:
+	if not is_instance_valid(target):
+		return
+	# Um aro metálico curto marca o contato da lâmina sem trocar a arte original.
+	var impact_mesh := TorusMesh.new()
+	impact_mesh.inner_radius = 0.22
+	impact_mesh.outer_radius = 0.32
+	impact_mesh.rings = 6
+	impact_mesh.ring_segments = 20
+	var impact := MeshInstance3D.new()
+	impact.name = "SwordHitImpact"
+	impact.mesh = impact_mesh
+	impact.scale = Vector3.ONE * 0.42
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("e6c27a")
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_enabled = true
+	material.emission = Color("d69a43")
+	material.emission_energy_multiplier = 1.6
+	impact.material_override = material
+	var scene_root := get_tree().current_scene
+	if scene_root == null:
+		return
+	scene_root.add_child(impact)
+	impact.global_position = target.global_position + Vector3(0.0, 0.92, 0.0)
+	var tween := create_tween()
+	tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(impact, "scale", Vector3.ONE * 1.45, 0.18)
+	tween.tween_callback(impact.queue_free)
 
 
 func _create_shadow_pulse_visual() -> void:
