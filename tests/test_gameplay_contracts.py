@@ -530,3 +530,16 @@ class MobileControlContracts(unittest.TestCase):
         self.assertIn('window/size/mode=3', project)
         for action in ('move_forward', 'move_back', 'move_left', 'move_right', 'attack', 'jump', 'interact', 'dodge', 'potion', 'upgrade', 'shadow'):
             self.assertIn('Object(InputEventJoypad', project[project.index('[input]'):])
+
+
+class FrontendSaveProtectionContracts(unittest.TestCase):
+    def test_new_game_never_deletes_an_existing_save(self):
+        root = Path(__file__).resolve().parents[1]
+        frontend = (root / "scripts" / "frontend_ui.gd").read_text(encoding="utf-8")
+        start = frontend.index("func _start_game(new_game: bool)")
+        end = frontend.index("\n\nfunc _show_main_menu()", start)
+        start_game = frontend[start:end]
+        self.assertIn("if new_game and FileAccess.file_exists(SAVE_PATH):", start_game)
+        self.assertIn("NOVA JORNADA BLOQUEADA PARA NÃO APAGAR SEU PROGRESSO", start_game)
+        self.assertNotIn("DirAccess.remove_absolute", start_game)
+        self.assertNotIn("FileAccess.open(SAVE_PATH, FileAccess.WRITE)", start_game)
