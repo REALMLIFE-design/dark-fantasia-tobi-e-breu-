@@ -249,10 +249,10 @@ func _start_game(new_game: bool) -> void:
 	var tween := create_tween()
 	tween.tween_property(progress, "value", 100.0, 0.65)
 	await get_tree().create_timer(0.72).timeout
-	if new_game:
-		var absolute_save := ProjectSettings.globalize_path(SAVE_PATH)
-		if FileAccess.file_exists(SAVE_PATH):
-			DirAccess.remove_absolute(absolute_save)
+	if new_game and FileAccess.file_exists(SAVE_PATH):
+		if status_label:
+			status_label.text = "JÁ EXISTE UM SAVE. ELE FOI PRESERVADO; NOVA JORNADA BLOQUEADA PARA NÃO APAGAR SEU PROGRESSO."
+		return
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
