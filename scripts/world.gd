@@ -120,6 +120,9 @@ var river_puzzle_ring_steps: Array[int] = [0, 0, 0]
 var guild_relic_ids: Array[int] = []
 var guild_contract_started := false
 var guild_contract_claimed := false
+var expedition_group_created := false
+var expedition_group_name := "Companhia dos Errantes"
+var expedition_group_members: Array = []
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -3366,7 +3369,46 @@ func _show_menu_page(page: String) -> void:
 			subtitle.text = "Escolha uma parte da sua aventura."
 			_menu_add_button(content, "PERSONAGEM  •  ITENS E TÉCNICAS", _show_menu_page.bind("character"), true)
 			_menu_add_button(content, "MUNDO  •  DIÁRIO E ATLAS", _show_menu_page.bind("world"))
+			_menu_add_button(content, "GUILDA  •  MINHA COMPANHIA", _show_menu_page.bind("guild"))
 			_menu_add_button(content, "RETOMAR A AVENTURA", _close_menu)
+		"guild":
+			title.text = "GUILDA DOS VIGIAS"
+			subtitle.text = "Você é um aventureiro da guilda. Organize sua própria companhia de expedição."
+			_menu_add_section_label(content, "SUA COMPANHIA", "Lidere um grupo de até quatro aventureiros")
+			if not expedition_group_created:
+				_menu_add_card(content, "AINDA SEM COMPANHIA", "A guilda reconhece seu trabalho, mas você ainda não registrou um grupo próprio. Crie uma companhia para liderar expedições.")
+				_menu_add_button(content, "CRIAR MINHA COMPANHIA", _create_expedition_group, true)
+			else:
+				_menu_add_card(content, "GRUPO REGISTRADO", expedition_group_name + "\nLíder: Tobi  •  Integrantes: %d/4\nBreu acompanha a jornada." % expedition_group_members.size())
+				var roster := ""
+				for member in expedition_group_members:
+					roster += "%s  •  %s\n" % [str(member.get("name", "Aventureiro")), str(member.get("role", "Aventureiro"))]
+				_menu_add_card(content, "INTEGRANTES", roster.strip_edges() if not roster.is_empty() else "Nenhum integrante registrado.")
+				var group_name_input := LineEdit.new()
+				group_name_input.name = "ExpeditionGroupNameInput"
+				group_name_input.placeholder_text = "Nome da sua companhia"
+				group_name_input.text = expedition_group_name
+				group_name_input.custom_minimum_size = Vector2(0, 48)
+				content.add_child(group_name_input)
+				_menu_add_button(content, "SALVAR NOME DA COMPANHIA", _save_expedition_group_name.bind(group_name_input), false)
+				if expedition_group_members.size() < 4:
+					var recruit_name := LineEdit.new()
+					recruit_name.name = "ExpeditionRecruitNameInput"
+					recruit_name.placeholder_text = "Nome do aventureiro recrutado"
+					recruit_name.custom_minimum_size = Vector2(0, 48)
+					content.add_child(recruit_name)
+					var role_select := OptionButton.new()
+					role_select.add_item("Guerreiro")
+					role_select.add_item("Batedor")
+					role_select.add_item("Curandeiro")
+					role_select.add_item("Arcanista")
+					role_select.custom_minimum_size = Vector2(0, 44)
+					content.add_child(role_select)
+					var recruit_button := _menu_add_button(content, "REGISTRAR INTEGRANTE", func(): _add_expedition_member(recruit_name.text, role_select.get_item_text(role_select.selected)))
+					if expedition_group_members.size() >= 4:
+						recruit_button.disabled = true
+				_menu_add_card(content, "ORDENS DA GUILDA", "Expedições de exploração, contratos de caça, recuperação de relíquias e proteção de povoados serão organizados por esta companhia.")
+				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Reputação e patentes serão vinculadas à conclusão de contratos da guilda nas próximas etapas. Nenhuma recompensa fictícia foi concedida.")
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -3797,7 +3839,7 @@ func _menu_back() -> void:
 		return
 	if menu_page == "hub":
 		_show_menu_page("pause")
-	elif menu_page == "character" or menu_page == "world":
+	elif menu_page == "character" or menu_page == "world" or menu_page == "guild":
 		_show_menu_page("hub")
 	elif menu_page == "inventory" or menu_page == "equipment" or menu_page == "skills":
 		_show_menu_page("character")
@@ -3805,6 +3847,54 @@ func _menu_back() -> void:
 		_show_menu_page("world" if game_started else "main")
 	else:
 		_show_menu_page("pause" if game_started else "main")
+
+
+func _create_expedition_group() -> void:
+	if expedition_group_created:
+		menu_feedback.text = "SUA COMPANHIA JÁ ESTÁ REGISTRADA."
+		return
+	expedition_group_created = true
+	expedition_group_name = "Companhia dos Errantes"
+	expedition_group_members = [
+		{"name": "Tobi", "role": "Líder"},
+		{"name": "Breu", "role": "Companheiro"}
+	]
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "COMPANHIA REGISTRADA NA GUILDA DOS VIGIAS."
+
+
+func _save_expedition_group_name(name_input: LineEdit) -> void:
+	var candidate := name_input.text.strip_edges()
+	if candidate.is_empty() or candidate.length() > 32:
+		menu_feedback.text = "ESCOLHA UM NOME DE 1 A 32 CARACTERES."
+		return
+	expedition_group_name = candidate
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "NOME DA COMPANHIA ATUALIZADO."
+
+
+func _add_expedition_member(member_name: String, member_role: String) -> void:
+	var candidate := member_name.strip_edges()
+	if not expedition_group_created:
+		menu_feedback.text = "CRIE SUA COMPANHIA PRIMEIRO."
+		return
+	if candidate.is_empty() or candidate.length() > 24:
+		menu_feedback.text = "O NOME DO INTEGRANTE DEVE TER DE 1 A 24 CARACTERES."
+		return
+	if expedition_group_members.size() >= 4:
+		menu_feedback.text = "A COMPANHIA JÁ TEM QUATRO INTEGRANTES."
+		return
+	for member in expedition_group_members:
+		if str(member.get("name", "")).to_lower() == candidate.to_lower():
+			menu_feedback.text = "ESSE AVENTUREIRO JÁ ESTÁ NA COMPANHIA."
+			return
+	expedition_group_members.append({"name": candidate, "role": member_role})
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "INTEGRANTE REGISTRADO. A COMPANHIA AGORA TEM %d/4 MEMBROS." % expedition_group_members.size()
+
 
 
 func _save_from_menu() -> void:
@@ -5044,7 +5134,10 @@ func _use_potion() -> void:
 
 func _save_game() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("meta", "save_version", 22)
+	cfg.set_value("meta", "save_version", 23)
+	cfg.set_value("guild", "expedition_group_created", expedition_group_created)
+	cfg.set_value("guild", "expedition_group_name", expedition_group_name)
+	cfg.set_value("guild", "expedition_group_members", expedition_group_members)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5132,7 +5225,7 @@ func _load_save() -> void:
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
 	var save_version := int(cfg.get_value("meta", "save_version", 1))
 	# Version 1 saves remain compatible; unknown future versions are not loaded.
-	if save_version > 22:
+	if save_version > 23:
 		return
 	day_clock = fposmod(float(cfg.get_value("progress", "day_clock", 0.0)), TAU)
 	weather_clock = fposmod(float(cfg.get_value("progress", "weather_clock", 0.0)), 240.0)
@@ -5200,6 +5293,21 @@ func _load_save() -> void:
 	guild_relic_ids.sort()
 	guild_contract_started = bool(cfg.get_value("progress", "guild_contract_started", false))
 	guild_contract_claimed = bool(cfg.get_value("progress", "guild_contract_claimed", false))
+	expedition_group_created = bool(cfg.get_value("guild", "expedition_group_created", false))
+	expedition_group_name = str(cfg.get_value("guild", "expedition_group_name", "Companhia dos Errantes")).strip_edges()
+	if expedition_group_name.is_empty():
+		expedition_group_name = "Companhia dos Errantes"
+	expedition_group_members.clear()
+	var saved_group_members: Array = cfg.get_value("guild", "expedition_group_members", [])
+	for saved_member in saved_group_members:
+		if expedition_group_members.size() >= 4 or not (saved_member is Dictionary):
+			continue
+		var member_name := str(saved_member.get("name", "")).strip_edges()
+		var member_role := str(saved_member.get("role", "Aventureiro")).strip_edges()
+		if not member_name.is_empty() and member_name.length() <= 24:
+			expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
+	if expedition_group_created and expedition_group_members.is_empty():
+		expedition_group_members = [{"name":"Tobi", "role":"Líder"}, {"name":"Breu", "role":"Companheiro"}]
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])

@@ -1656,3 +1656,21 @@ class WorldAtlasIntegrationContracts(unittest.TestCase):
         atlas = ROOT / "assets" / "maps" / "dark_world_atlas.jpg"
         self.assertTrue(atlas.exists())
         self.assertGreater(atlas.stat().st_size, 10000)
+
+
+class GuildExpeditionGroupContracts(unittest.TestCase):
+    def test_guild_company_is_created_and_persisted_without_replacing_existing_progress(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('var expedition_group_created := false', world)
+        self.assertIn('func _create_expedition_group() -> void:', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_created", expedition_group_created)', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', world)
+        self.assertIn('if save_version > 23:', world)
+        self.assertIn('func _add_expedition_member(member_name: String, member_role: String) -> void:', world)
+
+    def test_expedition_group_is_limited_to_four_and_prevents_duplicate_members(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('expedition_group_members.size() >= 4', world)
+        self.assertIn('to_lower() == candidate.to_lower()', world)
+        self.assertIn('menu_page == "guild"', world)
+        self.assertIn('MINHA COMPANHIA', world)
