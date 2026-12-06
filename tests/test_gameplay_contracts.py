@@ -1642,3 +1642,17 @@ class FinalChapterContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
         self.assertIn('if save_version > 22:', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class WorldAtlasIntegrationContracts(unittest.TestCase):
+    def test_world_atlas_art_is_preloaded_and_shown_on_map_page(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")', world)
+        self.assertIn('atlas_image.name = "DarkWorldAtlasImage"', world)
+        self.assertIn('atlas_image.texture = WORLD_ATLAS_TEXTURE', world)
+        self.assertIn('title.text = "ATLAS DO MUNDO"', world)
+
+    def test_atlas_asset_exists_and_is_not_an_empty_placeholder(self):
+        atlas = ROOT / "assets" / "maps" / "dark_world_atlas.jpg"
+        self.assertTrue(atlas.exists())
+        self.assertGreater(atlas.stat().st_size, 10000)
