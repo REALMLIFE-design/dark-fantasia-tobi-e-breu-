@@ -1642,3 +1642,35 @@ class FinalChapterContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
         self.assertIn('if save_version > 22:', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class WorldAtlasIntegrationContracts(unittest.TestCase):
+    def test_world_atlas_art_is_preloaded_and_shown_on_map_page(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")', world)
+        self.assertIn('atlas_image.name = "DarkWorldAtlasImage"', world)
+        self.assertIn('atlas_image.texture = WORLD_ATLAS_TEXTURE', world)
+        self.assertIn('title.text = "ATLAS DO MUNDO"', world)
+
+    def test_atlas_asset_exists_and_is_not_an_empty_placeholder(self):
+        atlas = ROOT / "assets" / "maps" / "dark_world_atlas.jpg"
+        self.assertTrue(atlas.exists())
+        self.assertGreater(atlas.stat().st_size, 10000)
+
+
+class GuildExpeditionGroupContracts(unittest.TestCase):
+    def test_guild_company_is_created_and_persisted_without_replacing_existing_progress(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('var expedition_group_created := false', world)
+        self.assertIn('func _create_expedition_group() -> void:', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_created", expedition_group_created)', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', world)
+        self.assertIn('if save_version > 23:', world)
+        self.assertIn('func _add_expedition_member(member_name: String, member_role: String) -> void:', world)
+
+    def test_expedition_group_is_limited_to_four_and_prevents_duplicate_members(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('expedition_group_members.size() >= 4', world)
+        self.assertIn('to_lower() == candidate.to_lower()', world)
+        self.assertIn('menu_page == "guild"', world)
+        self.assertIn('MINHA COMPANHIA', world)
