@@ -1642,3 +1642,77 @@ class FinalChapterContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
         self.assertIn('if save_version > 22:', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class WorldAtlasIntegrationContracts(unittest.TestCase):
+    def test_world_atlas_art_is_preloaded_and_shown_on_map_page(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")', world)
+        self.assertIn('atlas_image.name = "DarkWorldAtlasImage"', world)
+        self.assertIn('atlas_image.texture = WORLD_ATLAS_TEXTURE', world)
+        self.assertIn('title.text = "ATLAS DO MUNDO"', world)
+
+    def test_atlas_asset_exists_and_is_not_an_empty_placeholder(self):
+        atlas = ROOT / "assets" / "maps" / "dark_world_atlas.jpg"
+        self.assertTrue(atlas.exists())
+        self.assertGreater(atlas.stat().st_size, 10000)
+
+
+class GuildExpeditionGroupContracts(unittest.TestCase):
+    def test_guild_company_is_created_and_persisted_without_replacing_existing_progress(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('var expedition_group_created := false', world)
+        self.assertIn('func _create_expedition_group() -> void:', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_created", expedition_group_created)', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', world)
+        self.assertIn('if save_version > 23:', world)
+        self.assertIn('func _add_expedition_member(member_name: String, member_role: String) -> void:', world)
+
+    def test_expedition_group_is_limited_to_four_and_prevents_duplicate_members(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('expedition_group_members.size() >= 4', world)
+        self.assertIn('to_lower() == candidate.to_lower()', world)
+        self.assertIn('menu_page == "guild"', world)
+        self.assertIn('MINHA COMPANHIA', world)
+
+
+class GuildNpcRecruitmentContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_existing_world_npcs_are_declared_as_recruitable_candidates_with_roles(self):
+        self.assertIn('const RECRUITABLE_NPCS: Array', self.world)
+        self.assertIn('"name": "Nara Herbalista"', self.world)
+        self.assertIn('"name": "Guardião do Rio"', self.world)
+        self.assertIn('"role": "Curandeiro"', self.world)
+        self.assertIn('"role": "Batedor"', self.world)
+        self.assertIn('"affinity_required": 3', self.world)
+        self.assertIn('"dialogue":', self.world)
+
+    def test_dialogue_registers_affinity_and_affinity_is_persisted(self):
+        self.assertIn('var npc_affinity: Dictionary = {}', self.world)
+        self.assertIn('func _register_npc_dialogue(npc_name: String) -> void:', self.world)
+        self.assertIn('_register_npc_dialogue("Nara Herbalista")', self.world)
+        self.assertIn('_register_npc_dialogue("Guardião do Rio")', self.world)
+        self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+        self.assertIn('cfg.get_value("guild", "npc_affinity", {})', self.world)
+
+    def test_recruitment_requires_created_group_free_slot_and_enough_affinity(self):
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+        self.assertIn('CRIE SUA COMPANHIA PRIMEIRO.', self.world)
+        self.assertIn('A COMPANHIA JÁ TEM QUATRO INTEGRANTES.', self.world)
+        self.assertIn('NÃO CONFIAMA O SUFICIENTE NA COMPANHIA', self.world)
+        self.assertIn('ESSE AVENTUREIRO JÁ ESTÁ NA COMPANHIA.', self.world)
+        self.assertIn('_recruit_world_npc.bind(candidate_name)', self.world)
+        self.assertIn('npc_recruit_button.disabled = current_affinity < required_affinity', self.world)
+
+    def test_guild_menu_shows_recruitment_section_and_keeps_existing_pages(self):
+        self.assertIn('GUILDA  •  MINHA COMPANHIA', self.world)
+        self.assertIn('RECRUTAMENTO NO MUNDO', self.world)
+        self.assertIn('NA COMPANHIA', self.world)
+
+    def test_existing_guild_systems_and_save_compatibility_are_preserved(self):
+        self.assertIn('var expedition_group_created := false', self.world)
+        self.assertIn('func _create_expedition_group() -> void:', self.world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
