@@ -44,6 +44,10 @@ const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.
 const HUD_STYLE = preload("res://scripts/hud_style.gd")
 const ASHEN_VILLAGE = preload("res://scripts/ashen_village.gd")
 const STORY_CUTSCENES = preload("res://scripts/story_cutscenes.gd")
+const RECRUITABLE_NPCS: Array = [
+	{"name": "Nara Herbalista", "role": "Curandeiro", "affinity_required": 3, "dialogue": "Nara: conheço cada erva do pântano. Prove que sua companhia tem bom coração e eu cuidarei dos seus ferimentos."},
+	{"name": "Guardião do Rio", "role": "Batedor", "affinity_required": 3, "dialogue": "Guardião: quem escuta o rio com respeito caminha seguro. Continue conversando comigo e eu guiarei sua expedição."}
+]
 var player: CharacterBody3D
 var low_memory_android := false
 var quest_stage := 0
@@ -123,6 +127,7 @@ var guild_contract_claimed := false
 var expedition_group_created := false
 var expedition_group_name := "Companhia dos Errantes"
 var expedition_group_members: Array = []
+var npc_affinity: Dictionary = {}
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -3384,6 +3389,26 @@ func _show_menu_page(page: String) -> void:
 				for member in expedition_group_members:
 					roster += "%s  •  %s\n" % [str(member.get("name", "Aventureiro")), str(member.get("role", "Aventureiro"))]
 				_menu_add_card(content, "INTEGRANTES", roster.strip_edges() if not roster.is_empty() else "Nenhum integrante registrado.")
+				_menu_add_section_label(content, "RECRUTAMENTO NO MUNDO", "Converse com aventureiros do mundo para ganhar afinidade antes de recrutá-los")
+				for candidate in RECRUITABLE_NPCS:
+					var candidate_name := str(candidate.get("name", ""))
+					var required_affinity := int(candidate.get("affinity_required", 3))
+					var current_affinity := int(npc_affinity.get(candidate_name, 0))
+					var candidate_in_group := false
+					for member in expedition_group_members:
+						if str(member.get("name", "")).to_lower() == candidate_name.to_lower():
+							candidate_in_group = true
+							break
+					if candidate_in_group:
+						_menu_add_card(content, "%s  •  NA COMPANHIA" % candidate_name.to_upper(), "%s  •  Afinidade: %d" % [str(candidate.get("role", "Aventureiro")), current_affinity])
+					else:
+						var candidate_hint := "Fale com esse aventureiro no mundo para ganhar afinidade."
+						if current_affinity >= required_affinity:
+							candidate_hint = "Pronto para se juntar à companhia."
+						_menu_add_card(content, candidate_name.to_upper(), "%s  •  Afinidade: %d/%d\n%s" % [str(candidate.get("role", "Aventureiro")), current_affinity, required_affinity, candidate_hint])
+						if expedition_group_members.size() < 4:
+							var npc_recruit_button := _menu_add_button(content, "RECRUTAR  •  %s" % candidate_name.to_upper(), _recruit_world_npc.bind(candidate_name), false)
+							npc_recruit_button.disabled = current_affinity < required_affinity
 				var group_name_input := LineEdit.new()
 				group_name_input.name = "ExpeditionGroupNameInput"
 				group_name_input.placeholder_text = "Nome da sua companhia"
@@ -3894,6 +3919,42 @@ func _add_expedition_member(member_name: String, member_role: String) -> void:
 	_save_game()
 	_show_menu_page("guild")
 	menu_feedback.text = "INTEGRANTE REGISTRADO. A COMPANHIA AGORA TEM %d/4 MEMBROS." % expedition_group_members.size()
+
+
+func _register_npc_dialogue(npc_name: String) -> void:
+	var current := maxi(0, int(npc_affinity.get(npc_name, 0)))
+	if current < 9:
+		npc_affinity[npc_name] = current + 1
+		_save_game()
+
+
+func _recruit_world_npc(npc_name: String) -> void:
+	if not expedition_group_created:
+		menu_feedback.text = "CRIE SUA COMPANHIA PRIMEIRO."
+		return
+	if expedition_group_members.size() >= 4:
+		menu_feedback.text = "A COMPANHIA JÁ TEM QUATRO INTEGRANTES."
+		return
+	var candidate_data := {}
+	for candidate in RECRUITABLE_NPCS:
+		if str(candidate.get("name", "")) == npc_name:
+			candidate_data = candidate
+			break
+	if candidate_data.is_empty():
+		menu_feedback.text = "ESSE AVENTUREIRO NÃO ESTÁ DISPONÍVEL PARA RECRUTAMENTO."
+		return
+	for member in expedition_group_members:
+		if str(member.get("name", "")).to_lower() == npc_name.to_lower():
+			menu_feedback.text = "ESSE AVENTUREIRO JÁ ESTÁ NA COMPANHIA."
+			return
+	var required_affinity := int(candidate_data.get("affinity_required", 3))
+	if int(npc_affinity.get(npc_name, 0)) < required_affinity:
+		menu_feedback.text = "%s AINDA NÃO CONFIAMA O SUFICIENTE NA COMPANHIA (%d/%d)." % [npc_name.to_upper(), int(npc_affinity.get(npc_name, 0)), required_affinity]
+		return
+	expedition_group_members.append({"name": npc_name, "role": str(candidate_data.get("role", "Aventureiro")), "origin": "npc"})
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "%s ENTROU NA COMPANHIA. A GUILDA REGISTROU O RECRUTAMENTO." % npc_name.to_upper()
 
 
 
@@ -4640,17 +4701,19 @@ func _interact() -> void:
 		return
 	var herbalist_npc := get_node_or_null("Nara Herbalista")
 	if herbalist_npc and player.global_position.distance_to(herbalist_npc.global_position) < 4.5:
+		_register_npc_dialogue("Nara Herbalista")
 		if shards >= 2:
 			shards -= 2
 			potions += 1
-			toast_label.text = "Nara: ervas frescas para sua jornada. Poção +1 • Fragmentos -2"
+			toast_label.text = "Nara: ervas frescas para sua jornada. Poção +1 • Fragmentos -2  •  Afinidade %d/3" % mini(int(npc_affinity.get("Nara Herbalista", 0)), 3)
 			_update_inventory()
 			_save_game()
 		else:
-			toast_label.text = "Nara: preciso de 2 Fragmentos Rubros por uma poção. Você tem %d." % shards
+			toast_label.text = "Nara: preciso de 2 Fragmentos Rubros por uma poção. Você tem %d. (Afinidade %d/3)" % [shards, mini(int(npc_affinity.get("Nara Herbalista", 0)), 3)]
 		return
 	var river_npc := get_node_or_null("Guardião do Rio")
 	if river_npc and player.global_position.distance_to(river_npc.global_position) < 4.5:
+		_register_npc_dialogue("Guardião do Rio")
 		if quest_stage == 9:
 			quest_stage = 10
 			river_knights_defeated = 0
@@ -4677,7 +4740,7 @@ func _interact() -> void:
 			_update_inventory()
 			_save_game()
 		else:
-			toast_label.text = "Guardião: escute a água. O Silêncio Cinzento ainda está se espalhando."
+			toast_label.text = "Guardião: escute a água. O Silêncio Cinzento ainda está se espalhando. (Afinidade %d/3)" % mini(int(npc_affinity.get("Guardião do Rio", 0)), 3)
 		_update_quest()
 		return
 	var npc := get_node_or_null("Mestre Azulan")
@@ -5138,6 +5201,7 @@ func _save_game() -> void:
 	cfg.set_value("guild", "expedition_group_created", expedition_group_created)
 	cfg.set_value("guild", "expedition_group_name", expedition_group_name)
 	cfg.set_value("guild", "expedition_group_members", expedition_group_members)
+	cfg.set_value("guild", "npc_affinity", npc_affinity)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5308,6 +5372,14 @@ func _load_save() -> void:
 			expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
 	if expedition_group_created and expedition_group_members.is_empty():
 		expedition_group_members = [{"name":"Tobi", "role":"Líder"}, {"name":"Breu", "role":"Companheiro"}]
+	npc_affinity.clear()
+	var saved_npc_affinity: Variant = cfg.get_value("guild", "npc_affinity", {})
+	if saved_npc_affinity is Dictionary:
+		for affinity_name in saved_npc_affinity.keys():
+			var affinity_key := str(affinity_name).strip_edges()
+			var affinity_value := clampi(int(saved_npc_affinity[affinity_name]), 0, 9)
+			if not affinity_key.is_empty() and affinity_value > 0:
+				npc_affinity[affinity_key] = affinity_value
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
