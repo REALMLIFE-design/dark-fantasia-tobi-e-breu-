@@ -1811,3 +1811,47 @@ class GuildCompanionCombatContracts(unittest.TestCase):
         self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
         self.assertIn('func _update_guild_companion_followers(delta: float) -> void:', self.world)
         self.assertIn('if save_version > 23:', self.world)
+
+
+class PrincessAzulanRelationshipContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_princess_npc_exists_in_the_castle_courtyard(self):
+        self.assertIn('_make_person("Princesa de Azulan", Vector3(247.0, 0.0, -286.0), false)', self.world)
+        self.assertIn('princess.set_meta("interact_name", "Princesa de Azulan")', self.world)
+        self.assertIn('princess_sign.text = "PRINCESA DE AZULAN"', self.world)
+        self.assertIn('"CoroaReal"', self.world)
+
+    def test_relationship_stages_progress_from_affinity_to_company_to_proposal(self):
+        self.assertIn('func _princess_interact() -> void:', self.world)
+        self.assertIn('func _princess_in_company() -> bool:', self.world)
+        self.assertIn('if princess_affinity < 5:', self.world)
+        self.assertIn('expedition_group_members.append({"name": "Princesa de Azulan", "role": "Guerreira Real", "origin": "npc"})', self.world)
+        self.assertIn('if princess_affinity < 8:', self.world)
+        self.assertIn('princess_pending_proposal = true', self.world)
+
+    def test_marriage_is_an_explicit_two_step_choice_with_rewards(self):
+        self.assertIn('if princess_pending_proposal:', self.world)
+        self.assertIn('princess_married = true', self.world)
+        self.assertIn('_grant_xp(120)', self.world)
+        self.assertIn('Anel de Fam\u00edlia forjado', self.world)
+        self.assertIn('"E: CONFIRMAR O PEDIDO \u00c0 PRINCESA" if princess_pending_proposal else "E: FALAR COM A PRINCESA DE AZULAN"', self.world)
+        self.assertIn('_princess_interact()', self.world)
+
+    def test_company_slot_and_marriage_ring_are_shown_in_guild_menu(self):
+        self.assertIn('sua companhia est\u00e1 completa', self.world)
+        self.assertIn('_sync_guild_companion_followers()', self.world)
+        self.assertIn('"ANEL DE FAM\u00cdLIA"', self.world)
+        self.assertIn('O anel do casamento entre Tobi e a Princesa de Azulan', self.world)
+
+    def test_relationship_state_is_persisted_and_existing_systems_are_preserved(self):
+        self.assertIn('var princess_affinity := 0', self.world)
+        self.assertIn('var princess_married := false', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_affinity", princess_affinity)', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_pending_proposal", princess_pending_proposal)', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_married", princess_married)', self.world)
+        self.assertIn('cfg.get_value("guild", "princess_married", false)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)

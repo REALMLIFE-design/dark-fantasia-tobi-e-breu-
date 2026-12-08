@@ -146,6 +146,9 @@ var guild_contract_hunt_count := 0
 var guild_contracts_claimed: Array[int] = []
 var guild_relic_reputation_granted := false
 var companion_action_cooldowns: Dictionary = {}
+var princess_affinity := 0
+var princess_pending_proposal := false
+var princess_married := false
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -2593,6 +2596,21 @@ func _build_npcs() -> void:
 	alchemy_sign.font_size = 34
 	alchemy_sign.modulate = Color("b8dfc0")
 	alchemy_bench.add_child(alchemy_sign)
+	# Visual provisório procedural da Princesa de Azulan no pátio do castelo; o modelo definitivo da elfa ainda será integrado.
+	var princess := _make_person("Princesa de Azulan", Vector3(247.0, 0.0, -286.0), false)
+	var princess_body := princess.get_node_or_null("Body") as MeshInstance3D
+	if princess_body:
+		princess_body.material_override = _painter_mat(Color("7c4a63"), 0.0, 0.8)
+	var princess_crown := _sphere(princess, "CoroaReal", Vector3(0.0, 2.35, 0.0), 0.2, Color("d8b355"), 2.2)
+	princess_crown.scale = Vector3(1.0, 0.6, 1.0)
+	princess.set_meta("interact_name", "Princesa de Azulan")
+	var princess_sign := Label3D.new()
+	princess_sign.text = "PRINCESA DE AZULAN"
+	princess_sign.position = Vector3(0.0, 3.3, 0.0)
+	princess_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	princess_sign.font_size = 40
+	princess_sign.modulate = Color("e3c1d4")
+	princess.add_child(princess_sign)
 
 func _build_enemies() -> void:
 	for i in range(6):
@@ -3469,6 +3487,8 @@ func _show_menu_page(page: String) -> void:
 					accept_button.disabled = guild_active_contract >= 0
 				if guild_active_contract >= 0:
 					_menu_add_button(content, "ABANDONAR CONTRATO ATIVO", _abandon_guild_contract, false)
+					if princess_married:
+						_menu_add_card(content, "ANEL DE FAMÍLIA", "O anel do casamento entre Tobi e a Princesa de Azulan — herdado pelas gerações da família.")
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -4130,6 +4150,51 @@ func _update_guild_companion_combat(delta: float) -> void:
 				companion_action_cooldowns[member_name] = 2.5
 
 
+func _princess_in_company() -> bool:
+	for member in expedition_group_members:
+		if str(member.get("name", "")).to_lower() == "princesa de azulan":
+			return true
+	return false
+
+
+func _princess_interact() -> void:
+	if princess_married:
+		toast_label.text = "Princesa de Azulan: Tobi, meu coração é seu — hoje e em todas as eras deste reino."
+		return
+	if princess_pending_proposal:
+		princess_pending_proposal = false
+		princess_married = true
+		_grant_xp(120)
+		shards += 5
+		potions += 3
+		_update_inventory()
+		toast_label.text = "CASAMENTO REAL! Tobi e a Princesa de Azulan uniram seus destinos. +120 XP • 5 Fragmentos • 3 Poções • Anel de Família forjado"
+		_save_game()
+		return
+	if princess_affinity < 5:
+		princess_affinity = mini(princess_affinity + 1, 5)
+		toast_label.text = "Princesa de Azulan: sua voz traz cor ao Silêncio, Tobi. Volte a me buscar. (Afinidade %d/5)" % princess_affinity
+		_save_game()
+		return
+	if not _princess_in_company():
+		if expedition_group_members.size() >= 4:
+			toast_label.text = "Princesa de Azulan: sua companhia está completa. Quando houver um lugar, eu marcharei com vocês."
+			return
+		expedition_group_members.append({"name": "Princesa de Azulan", "role": "Guerreira Real", "origin": "npc"})
+		_sync_guild_companion_followers()
+		_save_game()
+		toast_label.text = "A PRINCESA DE AZULAN ENTROU NA COMPANHIA! Ela luta ao lado de Tobi como Guerreira Real."
+		return
+	if princess_affinity < 8:
+		princess_affinity = mini(princess_affinity + 1, 8)
+		toast_label.text = "Princesa de Azulan: cada batalha ao seu lado me faz acreditar num mundo além do Silêncio. (Afinidade %d/8)" % princess_affinity
+		_save_game()
+		return
+	princess_pending_proposal = true
+	toast_label.text = "Princesa de Azulan: Tobi... fale novamente para confirmar o pedido de casamento."
+	_save_game()
+
+
 func _register_npc_dialogue(npc_name: String) -> void:
 	var current := maxi(0, int(npc_affinity.get(npc_name, 0)))
 	if current < 9:
@@ -4331,6 +4396,8 @@ func _process(delta: float) -> void:
 	var river_distance := player.global_position.distance_to(river_npc.global_position) if river_npc else 999.0
 	var herbalist_npc := get_node_or_null("Nara Herbalista")
 	var herbalist_distance := player.global_position.distance_to(herbalist_npc.global_position) if herbalist_npc else 999.0
+	var princess_npc := get_node_or_null("Princesa de Azulan")
+	var princess_distance := player.global_position.distance_to(princess_npc.global_position) if princess_npc else 999.0
 	var alchemy_bench := get_node_or_null("BancadaDeAlquimia")
 	var alchemy_distance := player.global_position.distance_to(alchemy_bench.global_position) if alchemy_bench else 999.0
 	var river_puzzle := get_node_or_null("RiverShrinePuzzle")
@@ -4371,6 +4438,7 @@ func _process(delta: float) -> void:
 	elif nearest < 4.0: prompt_label.text = "E: FALAR COM AZULAN  •  U: FORJAR ESPADA"
 	elif alchemy_distance < 4.0: prompt_label.text = "E: PREPARAR POÇÃO  •  2 ERVAS + 1 ESSÊNCIA"
 	elif herbalist_distance < 4.5: prompt_label.text = "E: FALAR COM NARA  •  POÇÃO: 2 FRAGMENTOS"
+	elif princess_distance < 4.5: prompt_label.text = "E: CONFIRMAR O PEDIDO À PRINCESA" if princess_pending_proposal else "E: FALAR COM A PRINCESA DE AZULAN"
 	elif river_distance < 4.5: prompt_label.text = "E: FALAR COM O GUARDIÃO DO RIO"
 	elif chest_distance < 3.2: prompt_label.text = "E: ABRIR BAÚ DO RIO PRATEADO"
 	elif lantern_distance < 3.5: prompt_label.text = "E: ACENDER LANTERNA DO BOSQUE (%d/3)" % whisper_lantern_ids.size()
@@ -4978,6 +5046,10 @@ func _interact() -> void:
 			toast_label.text = "Guardião: escute a água. O Silêncio Cinzento ainda está se espalhando. (Afinidade %d/3)" % mini(int(npc_affinity.get("Guardião do Rio", 0)), 3)
 		_update_quest()
 		return
+	var princess_npc := get_node_or_null("Princesa de Azulan")
+	if princess_npc and player.global_position.distance_to(princess_npc.global_position) < 4.5:
+		_princess_interact()
+		return
 	var npc := get_node_or_null("Mestre Azulan")
 	if npc and player.global_position.distance_to(npc.global_position) < 4.5:
 		if quest_stage == 0:
@@ -5444,6 +5516,9 @@ func _save_game() -> void:
 	cfg.set_value("guild", "guild_contract_hunt_count", guild_contract_hunt_count)
 	cfg.set_value("guild", "guild_contracts_claimed", guild_contracts_claimed)
 	cfg.set_value("guild", "guild_relic_reputation_granted", guild_relic_reputation_granted)
+	cfg.set_value("guild", "princess_affinity", princess_affinity)
+	cfg.set_value("guild", "princess_pending_proposal", princess_pending_proposal)
+	cfg.set_value("guild", "princess_married", princess_married)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5634,6 +5709,9 @@ func _load_save() -> void:
 		if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
 			guild_contracts_claimed.append(claimed_contract_id)
 	guild_relic_reputation_granted = bool(cfg.get_value("guild", "guild_relic_reputation_granted", false))
+	princess_affinity = clampi(int(cfg.get_value("guild", "princess_affinity", 0)), 0, 8)
+	princess_pending_proposal = bool(cfg.get_value("guild", "princess_pending_proposal", false))
+	princess_married = bool(cfg.get_value("guild", "princess_married", false))
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
