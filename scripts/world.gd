@@ -37,12 +37,29 @@ const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const PAINTER_SHADER = preload("res://scripts/painter_material.gdshader")
 const SURFACE_ALBEDO_ATLAS = preload("res://assets/textures/surface_albedo_atlas.png")
 const SURFACE_ROUGHNESS_ATLAS = preload("res://assets/textures/surface_roughness_atlas.png")
+const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")
 const PLUGIN_ASSET_LOADER = preload("res://scripts/plugin_asset_loader.gd")
 const DARK_FANTASY_PROP_PACK = preload("res://scripts/dark_fantasy_prop_pack.gd")
 const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.gd")
 const HUD_STYLE = preload("res://scripts/hud_style.gd")
 const ASHEN_VILLAGE = preload("res://scripts/ashen_village.gd")
 const STORY_CUTSCENES = preload("res://scripts/story_cutscenes.gd")
+const GUILD_CONTRACTS: Array = [
+	{"id": 0, "kind": "CACA", "title": "Contrato de Caça", "desc": "Abata 8 criaturas corrompidas em qualquer região.", "goal": 8, "reward_shards": 4, "reward_essence": 1, "reward_potions": 1, "reputation": 8},
+	{"id": 1, "kind": "COLETA", "title": "Contrato de Coleta", "desc": "Entregue 5 Ervas do Pântano ao quadro da Guilda.", "goal": 5, "herb_cost": 5, "reward_shards": 3, "reward_essence": 0, "reward_potions": 2, "reputation": 8},
+	{"id": 2, "kind": "EXPLORACAO", "title": "Contrato de Exploração", "desc": "Desperte as 3 Pedras-Âncora antigas do interior.", "goal": 3, "reward_shards": 5, "reward_essence": 2, "reward_potions": 0, "reputation": 10}
+]
+const GUILD_RANKS: Array = [
+	{"name": "Batedor de Novato", "min_reputation": 0},
+	{"name": "Vigia Confirmado", "min_reputation": 10},
+	{"name": "Guarda-Relíquias", "min_reputation": 25},
+	{"name": "Lâmina da Guilda", "min_reputation": 50},
+	{"name": "Campeão dos Vigias", "min_reputation": 90}
+]
+const RECRUITABLE_NPCS: Array = [
+	{"name": "Nara Herbalista", "role": "Curandeiro", "affinity_required": 3, "dialogue": "Nara: conheço cada erva do pântano. Prove que sua companhia tem bom coração e eu cuidarei dos seus ferimentos."},
+	{"name": "Guardião do Rio", "role": "Batedor", "affinity_required": 3, "dialogue": "Guardião: quem escuta o rio com respeito caminha seguro. Continue conversando comigo e eu guiarei sua expedição."}
+]
 var player: CharacterBody3D
 var low_memory_android := false
 var quest_stage := 0
@@ -119,6 +136,15 @@ var river_puzzle_ring_steps: Array[int] = [0, 0, 0]
 var guild_relic_ids: Array[int] = []
 var guild_contract_started := false
 var guild_contract_claimed := false
+var expedition_group_created := false
+var expedition_group_name := "Companhia dos Errantes"
+var expedition_group_members: Array = []
+var npc_affinity: Dictionary = {}
+var guild_reputation := 0
+var guild_active_contract := -1
+var guild_contract_hunt_count := 0
+var guild_contracts_claimed: Array[int] = []
+var guild_relic_reputation_granted := false
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -238,6 +264,7 @@ func _ready() -> void:
 	player.camera_sensitivity = camera_sensitivity_setting
 	player.hp = clampi(saved_player_hp, 1, player.max_hp)
 	player.global_position = checkpoint_position
+	_sync_guild_companion_followers()
 	_build_hud()
 	if quest_stage == 12:
 		boss_hud_panel.visible = true
@@ -3365,7 +3392,82 @@ func _show_menu_page(page: String) -> void:
 			subtitle.text = "Escolha uma parte da sua aventura."
 			_menu_add_button(content, "PERSONAGEM  •  ITENS E TÉCNICAS", _show_menu_page.bind("character"), true)
 			_menu_add_button(content, "MUNDO  •  DIÁRIO E ATLAS", _show_menu_page.bind("world"))
+			_menu_add_button(content, "GUILDA  •  MINHA COMPANHIA", _show_menu_page.bind("guild"))
 			_menu_add_button(content, "RETOMAR A AVENTURA", _close_menu)
+		"guild":
+			title.text = "GUILDA DOS VIGIAS"
+			subtitle.text = "Você é um aventureiro da guilda. Organize sua própria companhia de expedição."
+			_menu_add_section_label(content, "SUA COMPANHIA", "Lidere um grupo de até quatro aventureiros")
+			if not expedition_group_created:
+				_menu_add_card(content, "AINDA SEM COMPANHIA", "A guilda reconhece seu trabalho, mas você ainda não registrou um grupo próprio. Crie uma companhia para liderar expedições.")
+				_menu_add_button(content, "CRIAR MINHA COMPANHIA", _create_expedition_group, true)
+			else:
+				_menu_add_card(content, "GRUPO REGISTRADO", expedition_group_name + "\nLíder: Tobi  •  Integrantes: %d/4\nBreu acompanha a jornada." % expedition_group_members.size())
+				var roster := ""
+				for member in expedition_group_members:
+					roster += "%s  •  %s\n" % [str(member.get("name", "Aventureiro")), str(member.get("role", "Aventureiro"))]
+				_menu_add_card(content, "INTEGRANTES", roster.strip_edges() if not roster.is_empty() else "Nenhum integrante registrado.")
+				_menu_add_section_label(content, "RECRUTAMENTO NO MUNDO", "Converse com aventureiros do mundo para ganhar afinidade antes de recrutá-los")
+				for candidate in RECRUITABLE_NPCS:
+					var candidate_name := str(candidate.get("name", ""))
+					var required_affinity := int(candidate.get("affinity_required", 3))
+					var current_affinity := int(npc_affinity.get(candidate_name, 0))
+					var candidate_in_group := false
+					for member in expedition_group_members:
+						if str(member.get("name", "")).to_lower() == candidate_name.to_lower():
+							candidate_in_group = true
+							break
+					if candidate_in_group:
+						_menu_add_card(content, "%s  •  NA COMPANHIA" % candidate_name.to_upper(), "%s  •  Afinidade: %d" % [str(candidate.get("role", "Aventureiro")), current_affinity])
+					else:
+						var candidate_hint := "Fale com esse aventureiro no mundo para ganhar afinidade."
+						if current_affinity >= required_affinity:
+							candidate_hint = "Pronto para se juntar à companhia."
+						_menu_add_card(content, candidate_name.to_upper(), "%s  •  Afinidade: %d/%d\n%s" % [str(candidate.get("role", "Aventureiro")), current_affinity, required_affinity, candidate_hint])
+						if expedition_group_members.size() < 4:
+							var npc_recruit_button := _menu_add_button(content, "RECRUTAR  •  %s" % candidate_name.to_upper(), _recruit_world_npc.bind(candidate_name), false)
+							npc_recruit_button.disabled = current_affinity < required_affinity
+				var group_name_input := LineEdit.new()
+				group_name_input.name = "ExpeditionGroupNameInput"
+				group_name_input.placeholder_text = "Nome da sua companhia"
+				group_name_input.text = expedition_group_name
+				group_name_input.custom_minimum_size = Vector2(0, 48)
+				content.add_child(group_name_input)
+				_menu_add_button(content, "SALVAR NOME DA COMPANHIA", _save_expedition_group_name.bind(group_name_input), false)
+				if expedition_group_members.size() < 4:
+					var recruit_name := LineEdit.new()
+					recruit_name.name = "ExpeditionRecruitNameInput"
+					recruit_name.placeholder_text = "Nome do aventureiro recrutado"
+					recruit_name.custom_minimum_size = Vector2(0, 48)
+					content.add_child(recruit_name)
+					var role_select := OptionButton.new()
+					role_select.add_item("Guerreiro")
+					role_select.add_item("Batedor")
+					role_select.add_item("Curandeiro")
+					role_select.add_item("Arcanista")
+					role_select.custom_minimum_size = Vector2(0, 44)
+					content.add_child(role_select)
+					var recruit_button := _menu_add_button(content, "REGISTRAR INTEGRANTE", func(): _add_expedition_member(recruit_name.text, role_select.get_item_text(role_select.selected)))
+					if expedition_group_members.size() >= 4:
+						recruit_button.disabled = true
+				_menu_add_card(content, "ORDENS DA GUILDA", "Expedições de exploração, contratos de caça, recuperação de relíquias e proteção de povoados serão organizados por esta companhia.")
+				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size()])
+				_menu_add_section_label(content, "CONTRATOS DA GUILDA", "Aceite um contrato por vez e conclua no quadro da Guilda")
+				for contract in GUILD_CONTRACTS:
+					var contract_id := int(contract.get("id", -1))
+					var contract_title := str(contract.get("title", "Contrato"))
+					var contract_status := "DISPONÍVEL"
+					if guild_contracts_claimed.has(contract_id):
+						contract_status = "CONCLUÍDO"
+					elif guild_active_contract == contract_id:
+						contract_status = "ATIVA  •  %s" % _guild_contract_progress_text(contract_id)
+					_menu_add_card(content, "%s  •  %s" % [contract_title.to_upper(), contract_status], "%s\nRecompensa: +%d reputação  •  Fragmentos +%d  •  Essências +%d  •  Poções +%d" % [str(contract.get("desc", "")), int(contract.get("reputation", 0)), int(contract.get("reward_shards", 0)), int(contract.get("reward_essence", 0)), int(contract.get("reward_potions", 0))])
+					if guild_contracts_claimed.has(contract_id) or guild_active_contract == contract_id:
+						continue
+					var accept_button := _menu_add_button(content, "ACEITAR  •  %s" % contract_title.to_upper(), _accept_guild_contract.bind(contract_id), false)
+					accept_button.disabled = guild_active_contract >= 0
+				if guild_active_contract >= 0:
+					_menu_add_button(content, "ABANDONAR CONTRATO ATIVO", _abandon_guild_contract, false)
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -3453,10 +3555,31 @@ func _show_menu_page(page: String) -> void:
 				_menu_add_card(content, "ESTADO DO CONTRATO", "Concluído" if guild_contract_claimed else "Em andamento")
 		"map":
 			title.text = "ATLAS DO MUNDO"
-			subtitle.text = "Regiões e marcos conhecidos de Tobi e Breu."
+			subtitle.text = "Uma visão das terras conhecidas de Tobi e Breu."
+			_menu_add_section_label(content, "CARTOGRAFIA", "Mapa-múndi ilustrado • versão de exploração")
+			var atlas_frame := PanelContainer.new()
+			atlas_frame.name = "DarkWorldAtlasFrame"
+			atlas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var atlas_style := _hud_button_style(Color("101814"), Color("806342"), 8)
+			atlas_style.set_border_width_all(1)
+			atlas_style.content_margin_left = 5.0
+			atlas_style.content_margin_right = 5.0
+			atlas_style.content_margin_top = 5.0
+			atlas_style.content_margin_bottom = 5.0
+			atlas_frame.add_theme_stylebox_override("panel", atlas_style)
+			content.add_child(atlas_frame)
+			var atlas_image := TextureRect.new()
+			atlas_image.name = "DarkWorldAtlasImage"
+			atlas_image.texture = WORLD_ATLAS_TEXTURE
+			atlas_image.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			atlas_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			atlas_image.custom_minimum_size = Vector2(0, 210)
+			atlas_image.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			atlas_image.mouse_filter = Control.MOUSE_FILTER_PASS
+			atlas_frame.add_child(atlas_image)
 			_menu_add_card(content, "REGIÕES NATURAIS", "CLAREIRA INICIAL  •  (0, 0)\nPÂNTANO DOS RATOS  •  (0, -91)\nRIO PRATEADO  •  (55, -127)\nBOSQUE DOS SUSSURROS  •  (96, -145)\nFLORESTA ANCESTRAL  •  (-158, -104)\nMONTANHA GELADA  •  (-166, -260)\nDESFILADEIRO RUBRO  •  (166, -260)\nRUÍNAS ANTIGAS  •  (164, -65)\nPLANÍCIE DOURADA  •  (0, 246)\nCUME DAS NUVENS  •  (0, -325)\nTEMPLO DO CORAÇÃO  •  (165, -330)")
 			_menu_add_card(content, "CIVILIZAÇÃO & EXPLORAÇÃO", "VILA DO CARVALHO  •  CIDADE DE PEDRA\nGUILDA DOS VIGIAS  •  CAVERNA DO ECO\nMASMORRA DAS CINZAS  •  CASTELO DO SILÊNCIO")
-			_menu_add_card(content, "LEGENDA", "As coordenadas são aproximadas e usam a Clareira Inicial como referência. O atlas não teletransporta o personagem.")
+			_menu_add_card(content, "LEGENDA", "Arte cartográfica conceitual. Os nomes e coordenadas abaixo preservam os marcos já registrados no jogo. O atlas não teletransporta o personagem.")
 		"settings":
 			title.text = "CONFIGURAÇÕES"
 			subtitle.text = "Ajuste a câmera e consulte os controles."
@@ -3775,7 +3898,7 @@ func _menu_back() -> void:
 		return
 	if menu_page == "hub":
 		_show_menu_page("pause")
-	elif menu_page == "character" or menu_page == "world":
+	elif menu_page == "character" or menu_page == "world" or menu_page == "guild":
 		_show_menu_page("hub")
 	elif menu_page == "inventory" or menu_page == "equipment" or menu_page == "skills":
 		_show_menu_page("character")
@@ -3783,6 +3906,202 @@ func _menu_back() -> void:
 		_show_menu_page("world" if game_started else "main")
 	else:
 		_show_menu_page("pause" if game_started else "main")
+
+
+func _create_expedition_group() -> void:
+	if expedition_group_created:
+		menu_feedback.text = "SUA COMPANHIA JÁ ESTÁ REGISTRADA."
+		return
+	expedition_group_created = true
+	expedition_group_name = "Companhia dos Errantes"
+	expedition_group_members = [
+		{"name": "Tobi", "role": "Líder"},
+		{"name": "Breu", "role": "Companheiro"}
+	]
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "COMPANHIA REGISTRADA NA GUILDA DOS VIGIAS."
+
+
+func _save_expedition_group_name(name_input: LineEdit) -> void:
+	var candidate := name_input.text.strip_edges()
+	if candidate.is_empty() or candidate.length() > 32:
+		menu_feedback.text = "ESCOLHA UM NOME DE 1 A 32 CARACTERES."
+		return
+	expedition_group_name = candidate
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "NOME DA COMPANHIA ATUALIZADO."
+
+
+func _add_expedition_member(member_name: String, member_role: String) -> void:
+	var candidate := member_name.strip_edges()
+	if not expedition_group_created:
+		menu_feedback.text = "CRIE SUA COMPANHIA PRIMEIRO."
+		return
+	if candidate.is_empty() or candidate.length() > 24:
+		menu_feedback.text = "O NOME DO INTEGRANTE DEVE TER DE 1 A 24 CARACTERES."
+		return
+	if expedition_group_members.size() >= 4:
+		menu_feedback.text = "A COMPANHIA JÁ TEM QUATRO INTEGRANTES."
+		return
+	for member in expedition_group_members:
+		if str(member.get("name", "")).to_lower() == candidate.to_lower():
+			menu_feedback.text = "ESSE AVENTUREIRO JÁ ESTÁ NA COMPANHIA."
+			return
+	expedition_group_members.append({"name": candidate, "role": member_role})
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "INTEGRANTE REGISTRADO. A COMPANHIA AGORA TEM %d/4 MEMBROS." % expedition_group_members.size()
+
+
+func _sync_guild_companion_followers() -> void:
+	if not is_instance_valid(player):
+		return
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) != "npc":
+			continue
+		var member_name := str(member.get("name", ""))
+		if member_name.is_empty():
+			continue
+		var companion_name := "GuildCompanion_" + member_name.replace(" ", "_")
+		if get_node_or_null(companion_name) != null:
+			continue
+		var companion := _make_person(companion_name, player.global_position + Vector3(2.0, 0.0, 2.0), false)
+		companion.name = companion_name
+		companion.set_meta("interact_name", member_name)
+		companion.set_meta("guild_companion", true)
+		var companion_sign := Label3D.new()
+		companion_sign.text = "%s  •  COMPANHIA" % member_name.to_upper()
+		companion_sign.position = Vector3(0.0, 3.2, 0.0)
+		companion_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		companion_sign.font_size = 34
+		companion_sign.modulate = Color("d9c9a8")
+		companion.add_child(companion_sign)
+
+
+func _update_guild_companion_followers(delta: float) -> void:
+	if not game_started:
+		return
+	var follower_slot := 0
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) != "npc":
+			continue
+		var companion := get_node_or_null("GuildCompanion_" + str(member.get("name", "")).replace(" ", "_"))
+		if companion:
+			var side := 1.0 if follower_slot % 2 == 0 else -1.0
+			var follow_target := player.global_position + Vector3(1.8 * side, 0.0, 2.2)
+			companion.global_position = companion.global_position.lerp(follow_target, clampf(delta * 3.0, 0.0, 1.0))
+		follower_slot += 1
+
+
+func _guild_contract_by_id(contract_id: int) -> Dictionary:
+	for contract in GUILD_CONTRACTS:
+		if int(contract.get("id", -1)) == contract_id:
+			return contract
+	return {}
+
+
+func _guild_rank_name() -> String:
+	var rank_name := str(GUILD_RANKS[0].get("name", "Batedor de Novato"))
+	for rank in GUILD_RANKS:
+		if guild_reputation >= int(rank.get("min_reputation", 0)):
+			rank_name = str(rank.get("name", rank_name))
+	return rank_name
+
+
+func _guild_contract_progress_text(contract_id: int) -> String:
+	var contract := _guild_contract_by_id(contract_id)
+	if contract.is_empty():
+		return ""
+	match str(contract.get("kind", "")):
+		"CACA":
+			return "Abates %d/%d" % [guild_contract_hunt_count, int(contract.get("goal", 0))]
+		"COLETA":
+			return "Ervas %d/%d" % [swamp_herbs, int(contract.get("goal", 0))]
+		"EXPLORACAO":
+			return "Pedras-Âncora %d/%d" % [ancient_waystone_ids.size(), int(contract.get("goal", 0))]
+	return ""
+
+
+func _guild_contract_ready(contract_id: int) -> bool:
+	var contract := _guild_contract_by_id(contract_id)
+	if contract.is_empty():
+		return false
+	match str(contract.get("kind", "")):
+		"CACA":
+			return guild_contract_hunt_count >= int(contract.get("goal", 0))
+		"COLETA":
+			return swamp_herbs >= int(contract.get("goal", 0))
+		"EXPLORACAO":
+			return ancient_waystone_ids.size() >= int(contract.get("goal", 0))
+	return false
+
+
+func _accept_guild_contract(contract_id: int) -> void:
+	if guild_active_contract >= 0:
+		menu_feedback.text = "CONCLUA OU ABANDONE O CONTRATO ATIVO PRIMEIRO."
+		return
+	if _guild_contract_by_id(contract_id).is_empty():
+		menu_feedback.text = "CONTRATO DESCONHECIDO."
+		return
+	if guild_contracts_claimed.has(contract_id):
+		menu_feedback.text = "ESSE CONTRATO JÁ FOI CONCLUÍDO."
+		return
+	guild_active_contract = contract_id
+	guild_contract_hunt_count = 0
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "CONTRATO ACEITO. CONCLUA NO QUADRO DA GUILDA PARA RECEBER A RECOMPENSA."
+
+
+func _abandon_guild_contract() -> void:
+	if guild_active_contract < 0:
+		menu_feedback.text = "NENHUM CONTRATO ATIVO."
+		return
+	guild_active_contract = -1
+	guild_contract_hunt_count = 0
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "CONTRATO ABANDONADO. A GUILDA NÃO COBRA A MULTA DESTA VEZ."
+
+
+func _register_npc_dialogue(npc_name: String) -> void:
+	var current := maxi(0, int(npc_affinity.get(npc_name, 0)))
+	if current < 9:
+		npc_affinity[npc_name] = current + 1
+		_save_game()
+
+
+func _recruit_world_npc(npc_name: String) -> void:
+	if not expedition_group_created:
+		menu_feedback.text = "CRIE SUA COMPANHIA PRIMEIRO."
+		return
+	if expedition_group_members.size() >= 4:
+		menu_feedback.text = "A COMPANHIA JÁ TEM QUATRO INTEGRANTES."
+		return
+	var candidate_data := {}
+	for candidate in RECRUITABLE_NPCS:
+		if str(candidate.get("name", "")) == npc_name:
+			candidate_data = candidate
+			break
+	if candidate_data.is_empty():
+		menu_feedback.text = "ESSE AVENTUREIRO NÃO ESTÁ DISPONÍVEL PARA RECRUTAMENTO."
+		return
+	for member in expedition_group_members:
+		if str(member.get("name", "")).to_lower() == npc_name.to_lower():
+			menu_feedback.text = "ESSE AVENTUREIRO JÁ ESTÁ NA COMPANHIA."
+			return
+	var required_affinity := int(candidate_data.get("affinity_required", 3))
+	if int(npc_affinity.get(npc_name, 0)) < required_affinity:
+		menu_feedback.text = "%s AINDA NÃO CONFIAMA O SUFICIENTE NA COMPANHIA (%d/%d)." % [npc_name.to_upper(), int(npc_affinity.get(npc_name, 0)), required_affinity]
+		return
+	expedition_group_members.append({"name": npc_name, "role": str(candidate_data.get("role", "Aventureiro")), "origin": "npc"})
+	_sync_guild_companion_followers()
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "%s ENTROU NA COMPANHIA. A GUILDA REGISTROU O RECRUTAMENTO." % npc_name.to_upper()
+
 
 
 func _save_from_menu() -> void:
@@ -3927,6 +4246,7 @@ func _process(delta: float) -> void:
 			if final_boss and boss_health_bar:
 				boss_health_bar.value = maxf(0.0, float(final_boss.get("hp")))
 	if not is_instance_valid(player): return
+	_update_guild_companion_followers(delta)
 	# Modelos opcionais entram somente quando o jogador alcança a área correspondente.
 	# A carga em thread mantém a exploração jogável enquanto GLBs e texturas são preparados.
 	if not low_memory_android and not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < 90.0:
@@ -4375,9 +4695,32 @@ func _interact() -> void:
 			dark_essence += 5
 			potions += 3
 			toast_label.text = "CONTRATO DA GUILDA CONCLUÍDO! +240 XP • 8 Fragmentos • 5 Essências • 3 Poções"
+			if not guild_relic_reputation_granted:
+				guild_relic_reputation_granted = true
+				guild_reputation += 12
 			_update_inventory()
 		else:
 			toast_label.text = "Guilda: selos recuperados %d/3. Explore as regiões marcadas no mapa." % guild_relic_ids.size()
+		_save_game()
+		return
+	if guild_active_contract >= 0:
+		var active_contract := _guild_contract_by_id(guild_active_contract)
+		if _guild_contract_ready(guild_active_contract):
+			var reputation_reward := int(active_contract.get("reputation", 0))
+			shards += int(active_contract.get("reward_shards", 0))
+			dark_essence += int(active_contract.get("reward_essence", 0))
+			potions += int(active_contract.get("reward_potions", 0))
+			guild_reputation += reputation_reward
+			guild_contracts_claimed.append(guild_active_contract)
+			if str(active_contract.get("kind", "")) == "COLETA":
+				swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))
+			_grant_xp(60)
+			guild_active_contract = -1
+			guild_contract_hunt_count = 0
+			toast_label.text = "CONTRATO CONCLUÍDO! +%d reputação  •  Patente: %s  •  +60 XP" % [reputation_reward, _guild_rank_name()]
+			_update_inventory()
+		else:
+			toast_label.text = "Guilda: %s em andamento  •  %s" % [str(active_contract.get("title", "Contrato")), _guild_contract_progress_text(guild_active_contract)]
 		_save_game()
 		return
 	for relic_id in range(3):
@@ -4528,17 +4871,19 @@ func _interact() -> void:
 		return
 	var herbalist_npc := get_node_or_null("Nara Herbalista")
 	if herbalist_npc and player.global_position.distance_to(herbalist_npc.global_position) < 4.5:
+		_register_npc_dialogue("Nara Herbalista")
 		if shards >= 2:
 			shards -= 2
 			potions += 1
-			toast_label.text = "Nara: ervas frescas para sua jornada. Poção +1 • Fragmentos -2"
+			toast_label.text = "Nara: ervas frescas para sua jornada. Poção +1 • Fragmentos -2  •  Afinidade %d/3" % mini(int(npc_affinity.get("Nara Herbalista", 0)), 3)
 			_update_inventory()
 			_save_game()
 		else:
-			toast_label.text = "Nara: preciso de 2 Fragmentos Rubros por uma poção. Você tem %d." % shards
+			toast_label.text = "Nara: preciso de 2 Fragmentos Rubros por uma poção. Você tem %d. (Afinidade %d/3)" % [shards, mini(int(npc_affinity.get("Nara Herbalista", 0)), 3)]
 		return
 	var river_npc := get_node_or_null("Guardião do Rio")
 	if river_npc and player.global_position.distance_to(river_npc.global_position) < 4.5:
+		_register_npc_dialogue("Guardião do Rio")
 		if quest_stage == 9:
 			quest_stage = 10
 			river_knights_defeated = 0
@@ -4565,7 +4910,7 @@ func _interact() -> void:
 			_update_inventory()
 			_save_game()
 		else:
-			toast_label.text = "Guardião: escute a água. O Silêncio Cinzento ainda está se espalhando."
+			toast_label.text = "Guardião: escute a água. O Silêncio Cinzento ainda está se espalhando. (Afinidade %d/3)" % mini(int(npc_affinity.get("Guardião do Rio", 0)), 3)
 		_update_quest()
 		return
 	var npc := get_node_or_null("Mestre Azulan")
@@ -4712,6 +5057,8 @@ func _upgrade_armor() -> void:
 
 
 func enemy_defeated(kind: int = 0) -> void:
+	if guild_active_contract == 0:
+		guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))
 	if quest_stage == 21 and kind == 11:
 		quest_stage = 22
 		final_boss_hp = 0
@@ -5022,7 +5369,16 @@ func _use_potion() -> void:
 
 func _save_game() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("meta", "save_version", 22)
+	cfg.set_value("meta", "save_version", 23)
+	cfg.set_value("guild", "expedition_group_created", expedition_group_created)
+	cfg.set_value("guild", "expedition_group_name", expedition_group_name)
+	cfg.set_value("guild", "expedition_group_members", expedition_group_members)
+	cfg.set_value("guild", "npc_affinity", npc_affinity)
+	cfg.set_value("guild", "guild_reputation", guild_reputation)
+	cfg.set_value("guild", "guild_active_contract", guild_active_contract)
+	cfg.set_value("guild", "guild_contract_hunt_count", guild_contract_hunt_count)
+	cfg.set_value("guild", "guild_contracts_claimed", guild_contracts_claimed)
+	cfg.set_value("guild", "guild_relic_reputation_granted", guild_relic_reputation_granted)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5110,7 +5466,7 @@ func _load_save() -> void:
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
 	var save_version := int(cfg.get_value("meta", "save_version", 1))
 	# Version 1 saves remain compatible; unknown future versions are not loaded.
-	if save_version > 22:
+	if save_version > 23:
 		return
 	day_clock = fposmod(float(cfg.get_value("progress", "day_clock", 0.0)), TAU)
 	weather_clock = fposmod(float(cfg.get_value("progress", "weather_clock", 0.0)), 240.0)
@@ -5178,6 +5534,41 @@ func _load_save() -> void:
 	guild_relic_ids.sort()
 	guild_contract_started = bool(cfg.get_value("progress", "guild_contract_started", false))
 	guild_contract_claimed = bool(cfg.get_value("progress", "guild_contract_claimed", false))
+	expedition_group_created = bool(cfg.get_value("guild", "expedition_group_created", false))
+	expedition_group_name = str(cfg.get_value("guild", "expedition_group_name", "Companhia dos Errantes")).strip_edges()
+	if expedition_group_name.is_empty():
+		expedition_group_name = "Companhia dos Errantes"
+	expedition_group_members.clear()
+	var saved_group_members: Array = cfg.get_value("guild", "expedition_group_members", [])
+	for saved_member in saved_group_members:
+		if expedition_group_members.size() >= 4 or not (saved_member is Dictionary):
+			continue
+		var member_name := str(saved_member.get("name", "")).strip_edges()
+		var member_role := str(saved_member.get("role", "Aventureiro")).strip_edges()
+		if not member_name.is_empty() and member_name.length() <= 24:
+			expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
+	if expedition_group_created and expedition_group_members.is_empty():
+		expedition_group_members = [{"name":"Tobi", "role":"Líder"}, {"name":"Breu", "role":"Companheiro"}]
+	npc_affinity.clear()
+	var saved_npc_affinity: Variant = cfg.get_value("guild", "npc_affinity", {})
+	if saved_npc_affinity is Dictionary:
+		for affinity_name in saved_npc_affinity.keys():
+			var affinity_key := str(affinity_name).strip_edges()
+			var affinity_value := clampi(int(saved_npc_affinity[affinity_name]), 0, 9)
+			if not affinity_key.is_empty() and affinity_value > 0:
+				npc_affinity[affinity_key] = affinity_value
+	guild_reputation = maxi(0, int(cfg.get_value("guild", "guild_reputation", 0)))
+	guild_active_contract = int(cfg.get_value("guild", "guild_active_contract", -1))
+	if _guild_contract_by_id(guild_active_contract).is_empty():
+		guild_active_contract = -1
+	guild_contract_hunt_count = clampi(int(cfg.get_value("guild", "guild_contract_hunt_count", 0)), 0, 8)
+	guild_contracts_claimed.clear()
+	var saved_claimed_contracts: Array = cfg.get_value("guild", "guild_contracts_claimed", [])
+	for saved_claimed_contract in saved_claimed_contracts:
+		var claimed_contract_id := int(saved_claimed_contract)
+		if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
+			guild_contracts_claimed.append(claimed_contract_id)
+	guild_relic_reputation_granted = bool(cfg.get_value("guild", "guild_relic_reputation_granted", false))
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
