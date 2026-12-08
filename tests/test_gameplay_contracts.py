@@ -1787,3 +1787,27 @@ class GuildContractReputationContracts(unittest.TestCase):
         self.assertIn('guild_contract_started', self.world)
         self.assertIn('Guilda: recupere os três selos perdidos', self.world)
         self.assertIn('if save_version > 23:', self.world)
+
+
+class GuildCompanionCombatContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_companions_act_in_battle_with_role_specific_behavior(self):
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('_update_guild_companion_combat(delta)', self.world)
+        self.assertIn('companion_role == "Curandeiro" and player.hp < player.max_hp', self.world)
+        self.assertIn('combat_target.take_damage(10)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 6.0', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.5', self.world)
+
+    def test_combat_targets_are_validated_and_feedback_is_visual(self):
+        self.assertIn('func _nearest_live_enemy_to(from_position: Vector3, radius: float) -> Node3D:', self.world)
+        self.assertIn('if bool(enemy.get("dead")):', self.world)
+        self.assertIn('func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:', self.world)
+        self.assertIn('flash_tween.tween_callback(flash.queue_free)', self.world)
+
+    def test_existing_followers_and_save_systems_are_preserved(self):
+        self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
+        self.assertIn('func _update_guild_companion_followers(delta: float) -> void:', self.world)
+        self.assertIn('if save_version > 23:', self.world)

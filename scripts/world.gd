@@ -145,6 +145,7 @@ var guild_active_contract := -1
 var guild_contract_hunt_count := 0
 var guild_contracts_claimed: Array[int] = []
 var guild_relic_reputation_granted := false
+var companion_action_cooldowns: Dictionary = {}
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -4066,6 +4067,69 @@ func _abandon_guild_contract() -> void:
 	menu_feedback.text = "CONTRATO ABANDONADO. A GUILDA NÃO COBRA A MULTA DESTA VEZ."
 
 
+func _nearest_live_enemy_to(from_position: Vector3, radius: float) -> Node3D:
+	var nearest: Node3D = null
+	var nearest_distance := radius
+	for enemy in enemies:
+		if enemy == null or not is_instance_valid(enemy):
+			continue
+		if bool(enemy.get("dead")):
+			continue
+		var enemy_distance := from_position.distance_to(enemy.global_position)
+		if enemy_distance < nearest_distance:
+			nearest_distance = enemy_distance
+			nearest = enemy
+	return nearest
+
+
+func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:
+	var flash := MeshInstance3D.new()
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.22
+	flash_mesh.height = 0.44
+	flash.mesh = flash_mesh
+	var flash_material := StandardMaterial3D.new()
+	flash_material.albedo_color = fx_color
+	flash_material.emission_enabled = true
+	flash_material.emission = fx_color
+	flash_material.emission_energy_multiplier = 2.0
+	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash.material_override = flash_material
+	add_child(flash)
+	flash.global_position = fx_position
+	var flash_tween := create_tween()
+	flash_tween.tween_property(flash, "scale", Vector3.ONE * 0.15, 0.3)
+	flash_tween.tween_callback(flash.queue_free)
+
+
+func _update_guild_companion_combat(delta: float) -> void:
+	if not game_started or not is_instance_valid(player):
+		return
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) != "npc":
+			continue
+		var member_name := str(member.get("name", ""))
+		var companion := get_node_or_null("GuildCompanion_" + member_name.replace(" ", "_"))
+		if companion == null:
+			continue
+		var companion_role := str(member.get("role", ""))
+		var action_cooldown := maxf(0.0, float(companion_action_cooldowns.get(member_name, 0.0)) - delta)
+		companion_action_cooldowns[member_name] = action_cooldown
+		if action_cooldown > 0.0:
+			continue
+		if companion_role == "Curandeiro" and player.hp < player.max_hp:
+			player.hp = mini(player.max_hp, player.hp + 12)
+			player_health_changed(player.hp, player.max_hp)
+			_spawn_companion_flash(companion.global_position + Vector3(0.0, 2.2, 0.0), Color("9fd8a8"))
+			companion_action_cooldowns[member_name] = 6.0
+		elif companion_role != "Curandeiro":
+			var combat_target := _nearest_live_enemy_to(companion.global_position, 7.0)
+			if combat_target:
+				combat_target.take_damage(10)
+				_spawn_companion_flash(combat_target.global_position + Vector3(0.0, 1.5, 0.0), Color("d8b77c"))
+				companion_action_cooldowns[member_name] = 2.5
+
+
 func _register_npc_dialogue(npc_name: String) -> void:
 	var current := maxi(0, int(npc_affinity.get(npc_name, 0)))
 	if current < 9:
@@ -4247,6 +4311,7 @@ func _process(delta: float) -> void:
 				boss_health_bar.value = maxf(0.0, float(final_boss.get("hp")))
 	if not is_instance_valid(player): return
 	_update_guild_companion_followers(delta)
+	_update_guild_companion_combat(delta)
 	# Modelos opcionais entram somente quando o jogador alcança a área correspondente.
 	# A carga em thread mantém a exploração jogável enquanto GLBs e texturas são preparados.
 	if not low_memory_android and not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < 90.0:
