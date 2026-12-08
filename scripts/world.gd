@@ -44,6 +44,18 @@ const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.
 const HUD_STYLE = preload("res://scripts/hud_style.gd")
 const ASHEN_VILLAGE = preload("res://scripts/ashen_village.gd")
 const STORY_CUTSCENES = preload("res://scripts/story_cutscenes.gd")
+const GUILD_CONTRACTS: Array = [
+	{"id": 0, "kind": "CACA", "title": "Contrato de Caça", "desc": "Abata 8 criaturas corrompidas em qualquer região.", "goal": 8, "reward_shards": 4, "reward_essence": 1, "reward_potions": 1, "reputation": 8},
+	{"id": 1, "kind": "COLETA", "title": "Contrato de Coleta", "desc": "Entregue 5 Ervas do Pântano ao quadro da Guilda.", "goal": 5, "herb_cost": 5, "reward_shards": 3, "reward_essence": 0, "reward_potions": 2, "reputation": 8},
+	{"id": 2, "kind": "EXPLORACAO", "title": "Contrato de Exploração", "desc": "Desperte as 3 Pedras-Âncora antigas do interior.", "goal": 3, "reward_shards": 5, "reward_essence": 2, "reward_potions": 0, "reputation": 10}
+]
+const GUILD_RANKS: Array = [
+	{"name": "Batedor de Novato", "min_reputation": 0},
+	{"name": "Vigia Confirmado", "min_reputation": 10},
+	{"name": "Guarda-Relíquias", "min_reputation": 25},
+	{"name": "Lâmina da Guilda", "min_reputation": 50},
+	{"name": "Campeão dos Vigias", "min_reputation": 90}
+]
 const RECRUITABLE_NPCS: Array = [
 	{"name": "Nara Herbalista", "role": "Curandeiro", "affinity_required": 3, "dialogue": "Nara: conheço cada erva do pântano. Prove que sua companhia tem bom coração e eu cuidarei dos seus ferimentos."},
 	{"name": "Guardião do Rio", "role": "Batedor", "affinity_required": 3, "dialogue": "Guardião: quem escuta o rio com respeito caminha seguro. Continue conversando comigo e eu guiarei sua expedição."}
@@ -128,6 +140,11 @@ var expedition_group_created := false
 var expedition_group_name := "Companhia dos Errantes"
 var expedition_group_members: Array = []
 var npc_affinity: Dictionary = {}
+var guild_reputation := 0
+var guild_active_contract := -1
+var guild_contract_hunt_count := 0
+var guild_contracts_claimed: Array[int] = []
+var guild_relic_reputation_granted := false
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -3434,7 +3451,23 @@ func _show_menu_page(page: String) -> void:
 					if expedition_group_members.size() >= 4:
 						recruit_button.disabled = true
 				_menu_add_card(content, "ORDENS DA GUILDA", "Expedições de exploração, contratos de caça, recuperação de relíquias e proteção de povoados serão organizados por esta companhia.")
-				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Reputação e patentes serão vinculadas à conclusão de contratos da guilda nas próximas etapas. Nenhuma recompensa fictícia foi concedida.")
+				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size()])
+				_menu_add_section_label(content, "CONTRATOS DA GUILDA", "Aceite um contrato por vez e conclua no quadro da Guilda")
+				for contract in GUILD_CONTRACTS:
+					var contract_id := int(contract.get("id", -1))
+					var contract_title := str(contract.get("title", "Contrato"))
+					var contract_status := "DISPONÍVEL"
+					if guild_contracts_claimed.has(contract_id):
+						contract_status = "CONCLUÍDO"
+					elif guild_active_contract == contract_id:
+						contract_status = "ATIVA  •  %s" % _guild_contract_progress_text(contract_id)
+					_menu_add_card(content, "%s  •  %s" % [contract_title.to_upper(), contract_status], "%s\nRecompensa: +%d reputação  •  Fragmentos +%d  •  Essências +%d  •  Poções +%d" % [str(contract.get("desc", "")), int(contract.get("reputation", 0)), int(contract.get("reward_shards", 0)), int(contract.get("reward_essence", 0)), int(contract.get("reward_potions", 0))])
+					if guild_contracts_claimed.has(contract_id) or guild_active_contract == contract_id:
+						continue
+					var accept_button := _menu_add_button(content, "ACEITAR  •  %s" % contract_title.to_upper(), _accept_guild_contract.bind(contract_id), false)
+					accept_button.disabled = guild_active_contract >= 0
+				if guild_active_contract >= 0:
+					_menu_add_button(content, "ABANDONAR CONTRATO ATIVO", _abandon_guild_contract, false)
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -3960,6 +3993,77 @@ func _update_guild_companion_followers(delta: float) -> void:
 			var follow_target := player.global_position + Vector3(1.8 * side, 0.0, 2.2)
 			companion.global_position = companion.global_position.lerp(follow_target, clampf(delta * 3.0, 0.0, 1.0))
 		follower_slot += 1
+
+
+func _guild_contract_by_id(contract_id: int) -> Dictionary:
+	for contract in GUILD_CONTRACTS:
+		if int(contract.get("id", -1)) == contract_id:
+			return contract
+	return {}
+
+
+func _guild_rank_name() -> String:
+	var rank_name := str(GUILD_RANKS[0].get("name", "Batedor de Novato"))
+	for rank in GUILD_RANKS:
+		if guild_reputation >= int(rank.get("min_reputation", 0)):
+			rank_name = str(rank.get("name", rank_name))
+	return rank_name
+
+
+func _guild_contract_progress_text(contract_id: int) -> String:
+	var contract := _guild_contract_by_id(contract_id)
+	if contract.is_empty():
+		return ""
+	match str(contract.get("kind", "")):
+		"CACA":
+			return "Abates %d/%d" % [guild_contract_hunt_count, int(contract.get("goal", 0))]
+		"COLETA":
+			return "Ervas %d/%d" % [swamp_herbs, int(contract.get("goal", 0))]
+		"EXPLORACAO":
+			return "Pedras-Âncora %d/%d" % [ancient_waystone_ids.size(), int(contract.get("goal", 0))]
+	return ""
+
+
+func _guild_contract_ready(contract_id: int) -> bool:
+	var contract := _guild_contract_by_id(contract_id)
+	if contract.is_empty():
+		return false
+	match str(contract.get("kind", "")):
+		"CACA":
+			return guild_contract_hunt_count >= int(contract.get("goal", 0))
+		"COLETA":
+			return swamp_herbs >= int(contract.get("goal", 0))
+		"EXPLORACAO":
+			return ancient_waystone_ids.size() >= int(contract.get("goal", 0))
+	return false
+
+
+func _accept_guild_contract(contract_id: int) -> void:
+	if guild_active_contract >= 0:
+		menu_feedback.text = "CONCLUA OU ABANDONE O CONTRATO ATIVO PRIMEIRO."
+		return
+	if _guild_contract_by_id(contract_id).is_empty():
+		menu_feedback.text = "CONTRATO DESCONHECIDO."
+		return
+	if guild_contracts_claimed.has(contract_id):
+		menu_feedback.text = "ESSE CONTRATO JÁ FOI CONCLUÍDO."
+		return
+	guild_active_contract = contract_id
+	guild_contract_hunt_count = 0
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "CONTRATO ACEITO. CONCLUA NO QUADRO DA GUILDA PARA RECEBER A RECOMPENSA."
+
+
+func _abandon_guild_contract() -> void:
+	if guild_active_contract < 0:
+		menu_feedback.text = "NENHUM CONTRATO ATIVO."
+		return
+	guild_active_contract = -1
+	guild_contract_hunt_count = 0
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "CONTRATO ABANDONADO. A GUILDA NÃO COBRA A MULTA DESTA VEZ."
 
 
 func _register_npc_dialogue(npc_name: String) -> void:
@@ -4591,9 +4695,32 @@ func _interact() -> void:
 			dark_essence += 5
 			potions += 3
 			toast_label.text = "CONTRATO DA GUILDA CONCLUÍDO! +240 XP • 8 Fragmentos • 5 Essências • 3 Poções"
+			if not guild_relic_reputation_granted:
+				guild_relic_reputation_granted = true
+				guild_reputation += 12
 			_update_inventory()
 		else:
 			toast_label.text = "Guilda: selos recuperados %d/3. Explore as regiões marcadas no mapa." % guild_relic_ids.size()
+		_save_game()
+		return
+	if guild_active_contract >= 0:
+		var active_contract := _guild_contract_by_id(guild_active_contract)
+		if _guild_contract_ready(guild_active_contract):
+			var reputation_reward := int(active_contract.get("reputation", 0))
+			shards += int(active_contract.get("reward_shards", 0))
+			dark_essence += int(active_contract.get("reward_essence", 0))
+			potions += int(active_contract.get("reward_potions", 0))
+			guild_reputation += reputation_reward
+			guild_contracts_claimed.append(guild_active_contract)
+			if str(active_contract.get("kind", "")) == "COLETA":
+				swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))
+			_grant_xp(60)
+			guild_active_contract = -1
+			guild_contract_hunt_count = 0
+			toast_label.text = "CONTRATO CONCLUÍDO! +%d reputação  •  Patente: %s  •  +60 XP" % [reputation_reward, _guild_rank_name()]
+			_update_inventory()
+		else:
+			toast_label.text = "Guilda: %s em andamento  •  %s" % [str(active_contract.get("title", "Contrato")), _guild_contract_progress_text(guild_active_contract)]
 		_save_game()
 		return
 	for relic_id in range(3):
@@ -4930,6 +5057,8 @@ func _upgrade_armor() -> void:
 
 
 func enemy_defeated(kind: int = 0) -> void:
+	if guild_active_contract == 0:
+		guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))
 	if quest_stage == 21 and kind == 11:
 		quest_stage = 22
 		final_boss_hp = 0
@@ -5245,6 +5374,11 @@ func _save_game() -> void:
 	cfg.set_value("guild", "expedition_group_name", expedition_group_name)
 	cfg.set_value("guild", "expedition_group_members", expedition_group_members)
 	cfg.set_value("guild", "npc_affinity", npc_affinity)
+	cfg.set_value("guild", "guild_reputation", guild_reputation)
+	cfg.set_value("guild", "guild_active_contract", guild_active_contract)
+	cfg.set_value("guild", "guild_contract_hunt_count", guild_contract_hunt_count)
+	cfg.set_value("guild", "guild_contracts_claimed", guild_contracts_claimed)
+	cfg.set_value("guild", "guild_relic_reputation_granted", guild_relic_reputation_granted)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5423,6 +5557,18 @@ func _load_save() -> void:
 			var affinity_value := clampi(int(saved_npc_affinity[affinity_name]), 0, 9)
 			if not affinity_key.is_empty() and affinity_value > 0:
 				npc_affinity[affinity_key] = affinity_value
+	guild_reputation = maxi(0, int(cfg.get_value("guild", "guild_reputation", 0)))
+	guild_active_contract = int(cfg.get_value("guild", "guild_active_contract", -1))
+	if _guild_contract_by_id(guild_active_contract).is_empty():
+		guild_active_contract = -1
+	guild_contract_hunt_count = clampi(int(cfg.get_value("guild", "guild_contract_hunt_count", 0)), 0, 8)
+	guild_contracts_claimed.clear()
+	var saved_claimed_contracts: Array = cfg.get_value("guild", "guild_contracts_claimed", [])
+	for saved_claimed_contract in saved_claimed_contracts:
+		var claimed_contract_id := int(saved_claimed_contract)
+		if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
+			guild_contracts_claimed.append(claimed_contract_id)
+	guild_relic_reputation_granted = bool(cfg.get_value("guild", "guild_relic_reputation_granted", false))
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])

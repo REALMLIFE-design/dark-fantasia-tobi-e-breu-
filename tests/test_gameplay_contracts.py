@@ -106,17 +106,17 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn("weather_clock = fposmod(weather_clock + delta, 240.0)", self.world)
         self.assertIn('cfg.set_value("progress", "weather_clock", weather_clock)', self.world)
         self.assertIn('weather_clock = fposmod(float(cfg.get_value("progress", "weather_clock", 0.0)), 240.0)', self.world)
-        self.assertIn('"save_version", 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
 
     def test_day_night_clock_is_persisted_and_migrates_old_saves(self):
         self.assertIn('cfg.set_value("progress", "day_clock", day_clock)', self.world)
         self.assertIn('day_clock = fposmod(float(cfg.get_value("progress", "day_clock", 0.0)), TAU)', self.world)
-        self.assertIn('"save_version", 22', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
+        self.assertIn('save_version > 23', self.world)
 
     def test_save_is_versioned_and_old_saves_supported(self):
-        self.assertIn('"save_version", 22', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
+        self.assertIn('save_version > 23', self.world)
         self.assertIn('get_value("meta", "save_version", 1)', self.world)
 
     def test_swamp_quest_has_three_persistent_totems(self):
@@ -372,8 +372,8 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('enemy_kind == 5 and int(get_parent().get("quest_stage")) != 10', self.enemy)
 
     def test_chapter_two_progress_and_counter_are_persisted(self):
-        self.assertIn('"save_version", 22', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
+        self.assertIn('save_version > 23', self.world)
         self.assertIn('"river_knights_defeated", river_knights_defeated', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
 
@@ -489,7 +489,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('river_relic_ids.append(i)', self.world)
         self.assertIn('cfg.set_value(\"progress\", \"river_relic_ids\", river_relic_ids)', self.world)
         self.assertIn('cfg.get_value(\"progress\", \"river_relic_ids\", [])', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('save_version > 23', self.world)
 
     def test_silver_river_has_a_landmark_gate_and_navigation_props(self):
         river = self.world[self.world.index('func _build_river_region'):self.world.index('func _make_person')]
@@ -641,7 +641,10 @@ class ProceduralTextureContracts(unittest.TestCase):
         self.assertTrue((ROOT / 'assets/textures/surface_roughness_atlas.png').is_file())
         self.assertIn('surface_albedo_atlas', shader)
         self.assertIn('surface_roughness_atlas', shader)
-        from PIL import Image
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not available in this environment")
         with Image.open(ROOT / 'assets/textures/surface_albedo_atlas.png') as albedo:
             albedo_size = albedo.size
         with Image.open(ROOT / 'assets/textures/surface_roughness_atlas.png') as roughness:
@@ -837,7 +840,7 @@ class AncientWaystoneContracts(unittest.TestCase):
         self.assertIn("AS TRÊS PEDRAS-ÂNCORA DESPERTARAM!", world)
         self.assertIn('cfg.set_value("progress", "ancient_waystone_ids", ancient_waystone_ids)', world)
         self.assertIn('cfg.get_value("progress", "ancient_waystone_ids", [])', world)
-        self.assertIn('cfg.set_value("meta", "save_version", 22)', world)
+        self.assertIn('cfg.set_value("meta", "save_version", 23)', world)
 
 
     def test_android_auto_update_bootstrap_is_registered(self):
@@ -1639,8 +1642,8 @@ class FinalChapterContracts(unittest.TestCase):
         self.assertIn('quest_stage = 22', self.world)
 
     def test_existing_saves_migrate_to_the_extended_quest_range(self):
-        self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
-        self.assertIn('if save_version > 22:', self.world)
+        self.assertIn('cfg.set_value("meta", "save_version", 23)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
 
 
@@ -1743,3 +1746,44 @@ class GuildCompanionFollowerContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('const RECRUITABLE_NPCS: Array', self.world)
+
+
+class GuildContractReputationContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_guild_contracts_and_ranks_are_declared_with_real_rewards(self):
+        self.assertIn('const GUILD_CONTRACTS: Array', self.world)
+        self.assertIn('"kind": "CACA"', self.world)
+        self.assertIn('"kind": "COLETA"', self.world)
+        self.assertIn('"kind": "EXPLORACAO"', self.world)
+        self.assertIn('const GUILD_RANKS: Array', self.world)
+        self.assertIn('"name": "Campeão dos Vigias"', self.world)
+        self.assertIn('"reputation":', self.world)
+
+    def test_contracts_are_accepted_in_menu_and_claimed_at_the_board(self):
+        self.assertIn('func _accept_guild_contract(contract_id: int) -> void:', self.world)
+        self.assertIn('func _abandon_guild_contract() -> void:', self.world)
+        self.assertIn('_accept_guild_contract.bind(contract_id)', self.world)
+        self.assertIn('ACEITAR  •  %s', self.world)
+        self.assertIn('ABANDONAR CONTRATO ATIVO', self.world)
+        self.assertIn('CONTRATO CONCLUÍDO! +%d reputação', self.world)
+        self.assertIn('if _guild_contract_ready(guild_active_contract):', self.world)
+
+    def test_hunt_contract_counts_defeats_and_collection_consumes_herbs(self):
+        self.assertIn('func enemy_defeated(kind: int = 0) -> void:', self.world)
+        self.assertIn('guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))', self.world)
+        self.assertIn('swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))', self.world)
+
+    def test_reputation_ranks_and_relic_contract_are_persisted(self):
+        self.assertIn('var guild_reputation := 0', self.world)
+        self.assertIn('func _guild_rank_name() -> String:', self.world)
+        self.assertIn('guild_relic_reputation_granted = true\n\t\t\t\tguild_reputation += 12', self.world)
+        self.assertIn('cfg.set_value("guild", "guild_reputation", guild_reputation)', self.world)
+        self.assertIn('cfg.set_value("guild", "guild_contracts_claimed", guild_contracts_claimed)', self.world)
+        self.assertIn('cfg.get_value("guild", "guild_active_contract", -1)', self.world)
+
+    def test_existing_relic_contract_and_save_version_are_preserved(self):
+        self.assertIn('guild_contract_started', self.world)
+        self.assertIn('Guilda: recupere os três selos perdidos', self.world)
+        self.assertIn('if save_version > 23:', self.world)
