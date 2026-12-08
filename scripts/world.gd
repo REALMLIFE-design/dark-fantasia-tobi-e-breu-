@@ -149,6 +149,7 @@ var companion_action_cooldowns: Dictionary = {}
 var princess_affinity := 0
 var princess_pending_proposal := false
 var princess_married := false
+var companion_stance := "protegendo"
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -3489,6 +3490,11 @@ func _show_menu_page(page: String) -> void:
 					_menu_add_button(content, "ABANDONAR CONTRATO ATIVO", _abandon_guild_contract, false)
 					if princess_married:
 						_menu_add_card(content, "ANEL DE FAMÍLIA", "O anel do casamento entre Tobi e a Princesa de Azulan — herdado pelas gerações da família.")
+					_menu_add_section_label(content, "MODO DE BATALHA DA COMPANHIA", "Agressivo: aliados golpeiam mais longe, mais forte e mais rápido. Proteção: cuidado padrão do Curandeiro.")
+					var aggressive_stance_button := _menu_add_button(content, "MODO AGRESSIVO", _set_companion_stance.bind("agressivo"), false)
+					aggressive_stance_button.disabled = companion_stance == "agressivo"
+					var protecting_stance_button := _menu_add_button(content, "MODO PROTEÇÃO", _set_companion_stance.bind("protegendo"), false)
+					protecting_stance_button.disabled = companion_stance == "protegendo"
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -4138,16 +4144,25 @@ func _update_guild_companion_combat(delta: float) -> void:
 		if action_cooldown > 0.0:
 			continue
 		if companion_role == "Curandeiro" and player.hp < player.max_hp:
-			player.hp = mini(player.max_hp, player.hp + 12)
+			if companion_stance == "agressivo":
+				player.hp = mini(player.max_hp, player.hp + 16)
+				companion_action_cooldowns[member_name] = 4.5
+			else:
+				player.hp = mini(player.max_hp, player.hp + 12)
+				companion_action_cooldowns[member_name] = 6.0
 			player_health_changed(player.hp, player.max_hp)
 			_spawn_companion_flash(companion.global_position + Vector3(0.0, 2.2, 0.0), Color("9fd8a8"))
-			companion_action_cooldowns[member_name] = 6.0
 		elif companion_role != "Curandeiro":
-			var combat_target := _nearest_live_enemy_to(companion.global_position, 7.0)
+			var stance_radius := 10.0 if companion_stance == "agressivo" else 7.0
+			var combat_target := _nearest_live_enemy_to(companion.global_position, stance_radius)
 			if combat_target:
-				combat_target.take_damage(10)
+				if companion_stance == "agressivo":
+					combat_target.take_damage(12)
+					companion_action_cooldowns[member_name] = 2.0
+				else:
+					combat_target.take_damage(10)
+					companion_action_cooldowns[member_name] = 2.5
 				_spawn_companion_flash(combat_target.global_position + Vector3(0.0, 1.5, 0.0), Color("d8b77c"))
-				companion_action_cooldowns[member_name] = 2.5
 
 
 func _princess_in_company() -> bool:
@@ -4193,6 +4208,15 @@ func _princess_interact() -> void:
 	princess_pending_proposal = true
 	toast_label.text = "Princesa de Azulan: Tobi... fale novamente para confirmar o pedido de casamento."
 	_save_game()
+
+
+func _set_companion_stance(new_stance: String) -> void:
+	if new_stance != "agressivo" and new_stance != "protegendo":
+		return
+	companion_stance = new_stance
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "MODO DE BATALHA DA COMPANHIA: %s" % new_stance.to_upper()
 
 
 func _register_npc_dialogue(npc_name: String) -> void:
@@ -5519,6 +5543,7 @@ func _save_game() -> void:
 	cfg.set_value("guild", "princess_affinity", princess_affinity)
 	cfg.set_value("guild", "princess_pending_proposal", princess_pending_proposal)
 	cfg.set_value("guild", "princess_married", princess_married)
+	cfg.set_value("guild", "companion_stance", companion_stance)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5712,6 +5737,8 @@ func _load_save() -> void:
 	princess_affinity = clampi(int(cfg.get_value("guild", "princess_affinity", 0)), 0, 8)
 	princess_pending_proposal = bool(cfg.get_value("guild", "princess_pending_proposal", false))
 	princess_married = bool(cfg.get_value("guild", "princess_married", false))
+	var saved_companion_stance := str(cfg.get_value("guild", "companion_stance", "protegendo"))
+	companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
