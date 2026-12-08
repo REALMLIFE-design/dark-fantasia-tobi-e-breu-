@@ -2612,6 +2612,21 @@ func _build_npcs() -> void:
 	princess_sign.font_size = 40
 	princess_sign.modulate = Color("e3c1d4")
 	princess.add_child(princess_sign)
+	# Mercado da Vila do Moinho: compra ervas e orelhas e vende poções, dando uso econômico ao que se coleta.
+	var merchant := _make_person("Mercador Otílio", Vector3(-236.0, 0.0, 116.0), false)
+	var merchant_body := merchant.get_node_or_null("Body") as MeshInstance3D
+	if merchant_body:
+		merchant_body.material_override = _painter_mat(Color("8a6d3f"), 0.0, 0.8)
+	merchant.set_meta("interact_name", "Mercador Otílio")
+	_box(merchant, "MerchantCrate", Vector3(0.55, 0.35, 0.4), Vector3(0.7, 0.7, 0.7), Color("6d5233"))
+	_box(merchant, "MerchantAwning", Vector3(0.0, 2.55, 0.55), Vector3(2.2, 0.14, 1.6), Color("7a4a38"))
+	var merchant_sign := Label3D.new()
+	merchant_sign.text = "MERCADO DO MOINHO"
+	merchant_sign.position = Vector3(0.0, 3.3, 0.0)
+	merchant_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	merchant_sign.font_size = 40
+	merchant_sign.modulate = Color("e8d5a3")
+	merchant.add_child(merchant_sign)
 
 func _build_enemies() -> void:
 	for i in range(6):
@@ -4210,6 +4225,28 @@ func _princess_interact() -> void:
 	_save_game()
 
 
+func _merchant_interact() -> void:
+	var herbs_sold := swamp_herbs
+	var ears_sold := goblin_ears
+	if herbs_sold > 0 or ears_sold > 0:
+		var earnings := herbs_sold * 1 + ears_sold * 2
+		swamp_herbs = 0
+		goblin_ears = 0
+		shards += earnings
+		_update_inventory()
+		_save_game()
+		toast_label.text = "Otílio: negócio justo é negócio feliz! Vendi %d ervas e %d orelhas. +%d Fragmentos Rubros" % [herbs_sold, ears_sold, earnings]
+		return
+	if shards >= 3:
+		shards -= 3
+		potions += 1
+		_update_inventory()
+		_save_game()
+		toast_label.text = "Otílio: poção fresca, feita com ervas da vila do moinho. Poção +1 • Fragmentos -3"
+		return
+	toast_label.text = "Otílio: traga Ervas do Pântano (1 fragmento cada) ou Orelhas de Goblin (2 cada) — ou volte com 3 Fragmentos por uma poção."
+
+
 func _set_companion_stance(new_stance: String) -> void:
 	if new_stance != "agressivo" and new_stance != "protegendo":
 		return
@@ -4422,6 +4459,8 @@ func _process(delta: float) -> void:
 	var herbalist_distance := player.global_position.distance_to(herbalist_npc.global_position) if herbalist_npc else 999.0
 	var princess_npc := get_node_or_null("Princesa de Azulan")
 	var princess_distance := player.global_position.distance_to(princess_npc.global_position) if princess_npc else 999.0
+	var merchant_npc := get_node_or_null("Mercador Otílio")
+	var merchant_distance := player.global_position.distance_to(merchant_npc.global_position) if merchant_npc else 999.0
 	var alchemy_bench := get_node_or_null("BancadaDeAlquimia")
 	var alchemy_distance := player.global_position.distance_to(alchemy_bench.global_position) if alchemy_bench else 999.0
 	var river_puzzle := get_node_or_null("RiverShrinePuzzle")
@@ -4463,6 +4502,7 @@ func _process(delta: float) -> void:
 	elif alchemy_distance < 4.0: prompt_label.text = "E: PREPARAR POÇÃO  •  2 ERVAS + 1 ESSÊNCIA"
 	elif herbalist_distance < 4.5: prompt_label.text = "E: FALAR COM NARA  •  POÇÃO: 2 FRAGMENTOS"
 	elif princess_distance < 4.5: prompt_label.text = "E: CONFIRMAR O PEDIDO À PRINCESA" if princess_pending_proposal else "E: FALAR COM A PRINCESA DE AZULAN"
+	elif merchant_distance < 4.5: prompt_label.text = "E: NEGOCIAR COM O MERCADOR OTÍLIO"
 	elif river_distance < 4.5: prompt_label.text = "E: FALAR COM O GUARDIÃO DO RIO"
 	elif chest_distance < 3.2: prompt_label.text = "E: ABRIR BAÚ DO RIO PRATEADO"
 	elif lantern_distance < 3.5: prompt_label.text = "E: ACENDER LANTERNA DO BOSQUE (%d/3)" % whisper_lantern_ids.size()
@@ -5073,6 +5113,10 @@ func _interact() -> void:
 	var princess_npc := get_node_or_null("Princesa de Azulan")
 	if princess_npc and player.global_position.distance_to(princess_npc.global_position) < 4.5:
 		_princess_interact()
+		return
+	var merchant_npc := get_node_or_null("Mercador Otílio")
+	if merchant_npc and player.global_position.distance_to(merchant_npc.global_position) < 4.5:
+		_merchant_interact()
 		return
 	var npc := get_node_or_null("Mestre Azulan")
 	if npc and player.global_position.distance_to(npc.global_position) < 4.5:

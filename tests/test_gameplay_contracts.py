@@ -1890,3 +1890,37 @@ class GuildCompanionStanceContracts(unittest.TestCase):
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
         self.assertIn('func _princess_interact() -> void:', self.world)
+
+
+class VillageMarketTradeContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_merchant_npc_exists_in_the_mill_village(self):
+        self.assertIn('_make_person("Mercador Ot\u00edlio", Vector3(-236.0, 0.0, 116.0), false)', self.world)
+        self.assertIn('merchant.set_meta("interact_name", "Mercador Ot\u00edlio")', self.world)
+        self.assertIn('merchant_sign.text = "MERCADO DO MOINHO"', self.world)
+        self.assertIn('"MerchantCrate"', self.world)
+        self.assertIn('"MerchantAwning"', self.world)
+
+    def test_merchant_buys_herbs_and_ears_for_shards(self):
+        self.assertIn('func _merchant_interact() -> void:', self.world)
+        self.assertIn('var earnings := herbs_sold * 1 + ears_sold * 2', self.world)
+        self.assertIn('swamp_herbs = 0', self.world)
+        self.assertIn('goblin_ears = 0', self.world)
+        self.assertIn('shards += earnings', self.world)
+        self.assertIn('_merchant_interact()', self.world)
+        self.assertIn('"E: NEGOCIAR COM O MERCADOR OT\u00cdLIO"', self.world)
+
+    def test_merchant_sells_potions_for_shards_and_explains_prices(self):
+        self.assertIn('if shards >= 3:', self.world)
+        self.assertIn('shards -= 3', self.world)
+        self.assertIn('potions += 1', self.world)
+        self.assertIn('Ervas do P\u00e2ntano (1 fragmento cada)', self.world)
+
+    def test_market_preserves_existing_systems_and_save_version(self):
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _princess_interact() -> void:', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('E: FALAR COM NARA', self.world)
+        self.assertIn('cfg.set_value("guild", "companion_stance", companion_stance)', self.world)
