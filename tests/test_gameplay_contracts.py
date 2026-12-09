@@ -1716,3 +1716,30 @@ class GuildNpcRecruitmentContracts(unittest.TestCase):
         self.assertIn('func _create_expedition_group() -> void:', self.world)
         self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', self.world)
         self.assertIn('if save_version > 23:', self.world)
+
+
+class GuildCompanionFollowerContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_recruited_npcs_spawn_as_world_companions_from_existing_group_members(self):
+        self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
+        self.assertIn('companion.set_meta("guild_companion", true)', self.world)
+        self.assertIn('GuildCompanion_', self.world)
+        self.assertIn('player.global_position = checkpoint_position', self.world)
+        self.assertIn('\t_sync_guild_companion_followers()', self.world)
+        self.assertIn('_sync_guild_companion_followers()\n\t_save_game()', self.world)
+
+    def test_companions_follow_the_player_without_replacing_existing_systems(self):
+        self.assertIn('func _update_guild_companion_followers(delta: float) -> void:', self.world)
+        self.assertIn('_update_guild_companion_followers(delta)', self.world)
+        self.assertIn('companion.global_position.lerp(follow_target', self.world)
+        self.assertIn('if not game_started:', self.world)
+        self.assertIn('func _make_person(label: String, pos: Vector3, is_master := false) -> Node3D:', self.world)
+
+    def test_recruitment_flow_keeps_validations_and_save_compatibility(self):
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+        self.assertIn('func _register_npc_dialogue(npc_name: String) -> void:', self.world)
+        self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('const RECRUITABLE_NPCS: Array', self.world)

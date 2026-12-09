@@ -247,6 +247,7 @@ func _ready() -> void:
 	player.camera_sensitivity = camera_sensitivity_setting
 	player.hp = clampi(saved_player_hp, 1, player.max_hp)
 	player.global_position = checkpoint_position
+	_sync_guild_companion_followers()
 	_build_hud()
 	if quest_stage == 12:
 		boss_hud_panel.visible = true
@@ -3921,6 +3922,46 @@ func _add_expedition_member(member_name: String, member_role: String) -> void:
 	menu_feedback.text = "INTEGRANTE REGISTRADO. A COMPANHIA AGORA TEM %d/4 MEMBROS." % expedition_group_members.size()
 
 
+func _sync_guild_companion_followers() -> void:
+	if not is_instance_valid(player):
+		return
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) != "npc":
+			continue
+		var member_name := str(member.get("name", ""))
+		if member_name.is_empty():
+			continue
+		var companion_name := "GuildCompanion_" + member_name.replace(" ", "_")
+		if get_node_or_null(companion_name) != null:
+			continue
+		var companion := _make_person(companion_name, player.global_position + Vector3(2.0, 0.0, 2.0), false)
+		companion.name = companion_name
+		companion.set_meta("interact_name", member_name)
+		companion.set_meta("guild_companion", true)
+		var companion_sign := Label3D.new()
+		companion_sign.text = "%s  •  COMPANHIA" % member_name.to_upper()
+		companion_sign.position = Vector3(0.0, 3.2, 0.0)
+		companion_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		companion_sign.font_size = 34
+		companion_sign.modulate = Color("d9c9a8")
+		companion.add_child(companion_sign)
+
+
+func _update_guild_companion_followers(delta: float) -> void:
+	if not game_started:
+		return
+	var follower_slot := 0
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) != "npc":
+			continue
+		var companion := get_node_or_null("GuildCompanion_" + str(member.get("name", "")).replace(" ", "_"))
+		if companion:
+			var side := 1.0 if follower_slot % 2 == 0 else -1.0
+			var follow_target := player.global_position + Vector3(1.8 * side, 0.0, 2.2)
+			companion.global_position = companion.global_position.lerp(follow_target, clampf(delta * 3.0, 0.0, 1.0))
+		follower_slot += 1
+
+
 func _register_npc_dialogue(npc_name: String) -> void:
 	var current := maxi(0, int(npc_affinity.get(npc_name, 0)))
 	if current < 9:
@@ -3952,6 +3993,7 @@ func _recruit_world_npc(npc_name: String) -> void:
 		menu_feedback.text = "%s AINDA NÃO CONFIAMA O SUFICIENTE NA COMPANHIA (%d/%d)." % [npc_name.to_upper(), int(npc_affinity.get(npc_name, 0)), required_affinity]
 		return
 	expedition_group_members.append({"name": npc_name, "role": str(candidate_data.get("role", "Aventureiro")), "origin": "npc"})
+	_sync_guild_companion_followers()
 	_save_game()
 	_show_menu_page("guild")
 	menu_feedback.text = "%s ENTROU NA COMPANHIA. A GUILDA REGISTROU O RECRUTAMENTO." % npc_name.to_upper()
@@ -4100,6 +4142,7 @@ func _process(delta: float) -> void:
 			if final_boss and boss_health_bar:
 				boss_health_bar.value = maxf(0.0, float(final_boss.get("hp")))
 	if not is_instance_valid(player): return
+	_update_guild_companion_followers(delta)
 	# Modelos opcionais entram somente quando o jogador alcança a área correspondente.
 	# A carga em thread mantém a exploração jogável enquanto GLBs e texturas são preparados.
 	if not low_memory_android and not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < 90.0:
