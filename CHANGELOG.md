@@ -1,3 +1,13 @@
+## Trabalho interno — 2026-12-08 (sem nova versão pública): postura, quebráveis e Faro de Breu
+- Backup verificado antes de editar: branch remota `backup/pre-combat-tactics-2026-12-08` (c271821 da integração). Nada foi apagado.
+- Postura (poise): golpes, Pulso Sombrio e aparo acumulam dano de postura; ao zerar o inimigo fica atordoado (anel dourado provisório) e recebe +50% de dano. Respeita as travas de missão dos encontros; o chefe final não acumula postura.
+- Stamina só volta a regenerar 0,65 s depois de gastar (ataque, pulso, esquiva, guarda).
+- Barris e caixotes quebráveis (2 golpes, visual provisório sem textura, recompensa determinística, persistidos em `broken_prop_ids`).
+- Faro de Breu (tecla G / botão ≈ FAREJAR, recarga 18 s): marca tesouros, lanternas, relíquias e quebráveis num raio de 38 m por 8 s.
+- Save: nenhuma mudança de `save_version` (continua 22); a chave nova é opcional e saves antigos carregam normalmente.
+- Já existiam e NÃO foram duplicados: aparo/guarda (F) e esquiva perfeita.
+- 215 testes estáticos e validador aprovados. Sem compilação no Godot nem teste Android nesta sessão; as 14 posições dos quebráveis precisam de validação no editor.
+
 ## Refinamento interno de materiais — 20/11/2026 (não é release)
 - Projeção triplanar baseada na normal do mundo evita distorção de textura em paredes, penhascos, torres e rochas.
 - Caminho otimizado usa a projeção dominante em faces alinhadas; mistura triplanar completa fica para superfícies inclinadas.
