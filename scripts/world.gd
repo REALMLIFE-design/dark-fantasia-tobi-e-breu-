@@ -37,6 +37,7 @@ const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const PAINTER_SHADER = preload("res://scripts/painter_material.gdshader")
 const SURFACE_ALBEDO_ATLAS = preload("res://assets/textures/surface_albedo_atlas.png")
 const SURFACE_ROUGHNESS_ATLAS = preload("res://assets/textures/surface_roughness_atlas.png")
+const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")
 const PLUGIN_ASSET_LOADER = preload("res://scripts/plugin_asset_loader.gd")
 const DARK_FANTASY_PROP_PACK = preload("res://scripts/dark_fantasy_prop_pack.gd")
 const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.gd")
@@ -3453,10 +3454,31 @@ func _show_menu_page(page: String) -> void:
 				_menu_add_card(content, "ESTADO DO CONTRATO", "Concluído" if guild_contract_claimed else "Em andamento")
 		"map":
 			title.text = "ATLAS DO MUNDO"
-			subtitle.text = "Regiões e marcos conhecidos de Tobi e Breu."
+			subtitle.text = "Uma visão das terras conhecidas de Tobi e Breu."
+			_menu_add_section_label(content, "CARTOGRAFIA", "Mapa-múndi ilustrado • versão de exploração")
+			var atlas_frame := PanelContainer.new()
+			atlas_frame.name = "DarkWorldAtlasFrame"
+			atlas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var atlas_style := _hud_button_style(Color("101814"), Color("806342"), 8)
+			atlas_style.set_border_width_all(1)
+			atlas_style.content_margin_left = 5.0
+			atlas_style.content_margin_right = 5.0
+			atlas_style.content_margin_top = 5.0
+			atlas_style.content_margin_bottom = 5.0
+			atlas_frame.add_theme_stylebox_override("panel", atlas_style)
+			content.add_child(atlas_frame)
+			var atlas_image := TextureRect.new()
+			atlas_image.name = "DarkWorldAtlasImage"
+			atlas_image.texture = WORLD_ATLAS_TEXTURE
+			atlas_image.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+			atlas_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			atlas_image.custom_minimum_size = Vector2(0, 210)
+			atlas_image.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			atlas_image.mouse_filter = Control.MOUSE_FILTER_PASS
+			atlas_frame.add_child(atlas_image)
 			_menu_add_card(content, "REGIÕES NATURAIS", "CLAREIRA INICIAL  •  (0, 0)\nPÂNTANO DOS RATOS  •  (0, -91)\nRIO PRATEADO  •  (55, -127)\nBOSQUE DOS SUSSURROS  •  (96, -145)\nFLORESTA ANCESTRAL  •  (-158, -104)\nMONTANHA GELADA  •  (-166, -260)\nDESFILADEIRO RUBRO  •  (166, -260)\nRUÍNAS ANTIGAS  •  (164, -65)\nPLANÍCIE DOURADA  •  (0, 246)\nCUME DAS NUVENS  •  (0, -325)\nTEMPLO DO CORAÇÃO  •  (165, -330)")
 			_menu_add_card(content, "CIVILIZAÇÃO & EXPLORAÇÃO", "VILA DO CARVALHO  •  CIDADE DE PEDRA\nGUILDA DOS VIGIAS  •  CAVERNA DO ECO\nMASMORRA DAS CINZAS  •  CASTELO DO SILÊNCIO")
-			_menu_add_card(content, "LEGENDA", "As coordenadas são aproximadas e usam a Clareira Inicial como referência. O atlas não teletransporta o personagem.")
+			_menu_add_card(content, "LEGENDA", "Arte cartográfica conceitual. Os nomes e coordenadas abaixo preservam os marcos já registrados no jogo. O atlas não teletransporta o personagem.")
 		"settings":
 			title.text = "CONFIGURAÇÕES"
 			subtitle.text = "Ajuste a câmera e consulte os controles."
