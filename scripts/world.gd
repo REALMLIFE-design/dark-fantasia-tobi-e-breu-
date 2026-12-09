@@ -44,6 +44,18 @@ const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.
 const HUD_STYLE = preload("res://scripts/hud_style.gd")
 const ASHEN_VILLAGE = preload("res://scripts/ashen_village.gd")
 const STORY_CUTSCENES = preload("res://scripts/story_cutscenes.gd")
+const GUILD_CONTRACTS: Array = [
+	{"id": 0, "kind": "CACA", "title": "Contrato de Caça", "desc": "Abata 8 criaturas corrompidas em qualquer região.", "goal": 8, "reward_shards": 4, "reward_essence": 1, "reward_potions": 1, "reputation": 8},
+	{"id": 1, "kind": "COLETA", "title": "Contrato de Coleta", "desc": "Entregue 5 Ervas do Pântano ao quadro da Guilda.", "goal": 5, "herb_cost": 5, "reward_shards": 3, "reward_essence": 0, "reward_potions": 2, "reputation": 8},
+	{"id": 2, "kind": "EXPLORACAO", "title": "Contrato de Exploração", "desc": "Desperte as 3 Pedras-Âncora antigas do interior.", "goal": 3, "reward_shards": 5, "reward_essence": 2, "reward_potions": 0, "reputation": 10}
+]
+const GUILD_RANKS: Array = [
+	{"name": "Batedor de Novato", "min_reputation": 0},
+	{"name": "Vigia Confirmado", "min_reputation": 10},
+	{"name": "Guarda-Relíquias", "min_reputation": 25},
+	{"name": "Lâmina da Guilda", "min_reputation": 50},
+	{"name": "Campeão dos Vigias", "min_reputation": 90}
+]
 const RECRUITABLE_NPCS: Array = [
 	{"name": "Nara Herbalista", "role": "Curandeiro", "affinity_required": 3, "dialogue": "Nara: conheço cada erva do pântano. Prove que sua companhia tem bom coração e eu cuidarei dos seus ferimentos."},
 	{"name": "Guardião do Rio", "role": "Batedor", "affinity_required": 3, "dialogue": "Guardião: quem escuta o rio com respeito caminha seguro. Continue conversando comigo e eu guiarei sua expedição."}
@@ -128,6 +140,15 @@ var expedition_group_created := false
 var expedition_group_name := "Companhia dos Errantes"
 var expedition_group_members: Array = []
 var npc_affinity: Dictionary = {}
+var guild_reputation := 0
+var guild_active_contract := -1
+var guild_contract_hunt_count := 0
+var guild_contracts_claimed: Array[int] = []
+var guild_relic_reputation_granted := false
+var companion_action_cooldowns: Dictionary = {}
+var princess_affinity := 0
+var princess_pending_proposal := false
+var princess_married := false
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -2575,6 +2596,21 @@ func _build_npcs() -> void:
 	alchemy_sign.font_size = 34
 	alchemy_sign.modulate = Color("b8dfc0")
 	alchemy_bench.add_child(alchemy_sign)
+	# Visual provisório procedural da Princesa de Azulan no pátio do castelo; o modelo definitivo da elfa ainda será integrado.
+	var princess := _make_person("Princesa de Azulan", Vector3(247.0, 0.0, -286.0), false)
+	var princess_body := princess.get_node_or_null("Body") as MeshInstance3D
+	if princess_body:
+		princess_body.material_override = _painter_mat(Color("7c4a63"), 0.0, 0.8)
+	var princess_crown := _sphere(princess, "CoroaReal", Vector3(0.0, 2.35, 0.0), 0.2, Color("d8b355"), 2.2)
+	princess_crown.scale = Vector3(1.0, 0.6, 1.0)
+	princess.set_meta("interact_name", "Princesa de Azulan")
+	var princess_sign := Label3D.new()
+	princess_sign.text = "PRINCESA DE AZULAN"
+	princess_sign.position = Vector3(0.0, 3.3, 0.0)
+	princess_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	princess_sign.font_size = 40
+	princess_sign.modulate = Color("e3c1d4")
+	princess.add_child(princess_sign)
 
 func _build_enemies() -> void:
 	for i in range(6):
@@ -3434,7 +3470,25 @@ func _show_menu_page(page: String) -> void:
 					if expedition_group_members.size() >= 4:
 						recruit_button.disabled = true
 				_menu_add_card(content, "ORDENS DA GUILDA", "Expedições de exploração, contratos de caça, recuperação de relíquias e proteção de povoados serão organizados por esta companhia.")
-				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Reputação e patentes serão vinculadas à conclusão de contratos da guilda nas próximas etapas. Nenhuma recompensa fictícia foi concedida.")
+				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size()])
+				_menu_add_section_label(content, "CONTRATOS DA GUILDA", "Aceite um contrato por vez e conclua no quadro da Guilda")
+				for contract in GUILD_CONTRACTS:
+					var contract_id := int(contract.get("id", -1))
+					var contract_title := str(contract.get("title", "Contrato"))
+					var contract_status := "DISPONÍVEL"
+					if guild_contracts_claimed.has(contract_id):
+						contract_status = "CONCLUÍDO"
+					elif guild_active_contract == contract_id:
+						contract_status = "ATIVA  •  %s" % _guild_contract_progress_text(contract_id)
+					_menu_add_card(content, "%s  •  %s" % [contract_title.to_upper(), contract_status], "%s\nRecompensa: +%d reputação  •  Fragmentos +%d  •  Essências +%d  •  Poções +%d" % [str(contract.get("desc", "")), int(contract.get("reputation", 0)), int(contract.get("reward_shards", 0)), int(contract.get("reward_essence", 0)), int(contract.get("reward_potions", 0))])
+					if guild_contracts_claimed.has(contract_id) or guild_active_contract == contract_id:
+						continue
+					var accept_button := _menu_add_button(content, "ACEITAR  •  %s" % contract_title.to_upper(), _accept_guild_contract.bind(contract_id), false)
+					accept_button.disabled = guild_active_contract >= 0
+				if guild_active_contract >= 0:
+					_menu_add_button(content, "ABANDONAR CONTRATO ATIVO", _abandon_guild_contract, false)
+					if princess_married:
+						_menu_add_card(content, "ANEL DE FAMÍLIA", "O anel do casamento entre Tobi e a Princesa de Azulan — herdado pelas gerações da família.")
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -3962,6 +4016,185 @@ func _update_guild_companion_followers(delta: float) -> void:
 		follower_slot += 1
 
 
+func _guild_contract_by_id(contract_id: int) -> Dictionary:
+	for contract in GUILD_CONTRACTS:
+		if int(contract.get("id", -1)) == contract_id:
+			return contract
+	return {}
+
+
+func _guild_rank_name() -> String:
+	var rank_name := str(GUILD_RANKS[0].get("name", "Batedor de Novato"))
+	for rank in GUILD_RANKS:
+		if guild_reputation >= int(rank.get("min_reputation", 0)):
+			rank_name = str(rank.get("name", rank_name))
+	return rank_name
+
+
+func _guild_contract_progress_text(contract_id: int) -> String:
+	var contract := _guild_contract_by_id(contract_id)
+	if contract.is_empty():
+		return ""
+	match str(contract.get("kind", "")):
+		"CACA":
+			return "Abates %d/%d" % [guild_contract_hunt_count, int(contract.get("goal", 0))]
+		"COLETA":
+			return "Ervas %d/%d" % [swamp_herbs, int(contract.get("goal", 0))]
+		"EXPLORACAO":
+			return "Pedras-Âncora %d/%d" % [ancient_waystone_ids.size(), int(contract.get("goal", 0))]
+	return ""
+
+
+func _guild_contract_ready(contract_id: int) -> bool:
+	var contract := _guild_contract_by_id(contract_id)
+	if contract.is_empty():
+		return false
+	match str(contract.get("kind", "")):
+		"CACA":
+			return guild_contract_hunt_count >= int(contract.get("goal", 0))
+		"COLETA":
+			return swamp_herbs >= int(contract.get("goal", 0))
+		"EXPLORACAO":
+			return ancient_waystone_ids.size() >= int(contract.get("goal", 0))
+	return false
+
+
+func _accept_guild_contract(contract_id: int) -> void:
+	if guild_active_contract >= 0:
+		menu_feedback.text = "CONCLUA OU ABANDONE O CONTRATO ATIVO PRIMEIRO."
+		return
+	if _guild_contract_by_id(contract_id).is_empty():
+		menu_feedback.text = "CONTRATO DESCONHECIDO."
+		return
+	if guild_contracts_claimed.has(contract_id):
+		menu_feedback.text = "ESSE CONTRATO JÁ FOI CONCLUÍDO."
+		return
+	guild_active_contract = contract_id
+	guild_contract_hunt_count = 0
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "CONTRATO ACEITO. CONCLUA NO QUADRO DA GUILDA PARA RECEBER A RECOMPENSA."
+
+
+func _abandon_guild_contract() -> void:
+	if guild_active_contract < 0:
+		menu_feedback.text = "NENHUM CONTRATO ATIVO."
+		return
+	guild_active_contract = -1
+	guild_contract_hunt_count = 0
+	_save_game()
+	_show_menu_page("guild")
+	menu_feedback.text = "CONTRATO ABANDONADO. A GUILDA NÃO COBRA A MULTA DESTA VEZ."
+
+
+func _nearest_live_enemy_to(from_position: Vector3, radius: float) -> Node3D:
+	var nearest: Node3D = null
+	var nearest_distance := radius
+	for enemy in enemies:
+		if enemy == null or not is_instance_valid(enemy):
+			continue
+		if bool(enemy.get("dead")):
+			continue
+		var enemy_distance := from_position.distance_to(enemy.global_position)
+		if enemy_distance < nearest_distance:
+			nearest_distance = enemy_distance
+			nearest = enemy
+	return nearest
+
+
+func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:
+	var flash := MeshInstance3D.new()
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.22
+	flash_mesh.height = 0.44
+	flash.mesh = flash_mesh
+	var flash_material := StandardMaterial3D.new()
+	flash_material.albedo_color = fx_color
+	flash_material.emission_enabled = true
+	flash_material.emission = fx_color
+	flash_material.emission_energy_multiplier = 2.0
+	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash.material_override = flash_material
+	add_child(flash)
+	flash.global_position = fx_position
+	var flash_tween := create_tween()
+	flash_tween.tween_property(flash, "scale", Vector3.ONE * 0.15, 0.3)
+	flash_tween.tween_callback(flash.queue_free)
+
+
+func _update_guild_companion_combat(delta: float) -> void:
+	if not game_started or not is_instance_valid(player):
+		return
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) != "npc":
+			continue
+		var member_name := str(member.get("name", ""))
+		var companion := get_node_or_null("GuildCompanion_" + member_name.replace(" ", "_"))
+		if companion == null:
+			continue
+		var companion_role := str(member.get("role", ""))
+		var action_cooldown := maxf(0.0, float(companion_action_cooldowns.get(member_name, 0.0)) - delta)
+		companion_action_cooldowns[member_name] = action_cooldown
+		if action_cooldown > 0.0:
+			continue
+		if companion_role == "Curandeiro" and player.hp < player.max_hp:
+			player.hp = mini(player.max_hp, player.hp + 12)
+			player_health_changed(player.hp, player.max_hp)
+			_spawn_companion_flash(companion.global_position + Vector3(0.0, 2.2, 0.0), Color("9fd8a8"))
+			companion_action_cooldowns[member_name] = 6.0
+		elif companion_role != "Curandeiro":
+			var combat_target := _nearest_live_enemy_to(companion.global_position, 7.0)
+			if combat_target:
+				combat_target.take_damage(10)
+				_spawn_companion_flash(combat_target.global_position + Vector3(0.0, 1.5, 0.0), Color("d8b77c"))
+				companion_action_cooldowns[member_name] = 2.5
+
+
+func _princess_in_company() -> bool:
+	for member in expedition_group_members:
+		if str(member.get("name", "")).to_lower() == "princesa de azulan":
+			return true
+	return false
+
+
+func _princess_interact() -> void:
+	if princess_married:
+		toast_label.text = "Princesa de Azulan: Tobi, meu coração é seu — hoje e em todas as eras deste reino."
+		return
+	if princess_pending_proposal:
+		princess_pending_proposal = false
+		princess_married = true
+		_grant_xp(120)
+		shards += 5
+		potions += 3
+		_update_inventory()
+		toast_label.text = "CASAMENTO REAL! Tobi e a Princesa de Azulan uniram seus destinos. +120 XP • 5 Fragmentos • 3 Poções • Anel de Família forjado"
+		_save_game()
+		return
+	if princess_affinity < 5:
+		princess_affinity = mini(princess_affinity + 1, 5)
+		toast_label.text = "Princesa de Azulan: sua voz traz cor ao Silêncio, Tobi. Volte a me buscar. (Afinidade %d/5)" % princess_affinity
+		_save_game()
+		return
+	if not _princess_in_company():
+		if expedition_group_members.size() >= 4:
+			toast_label.text = "Princesa de Azulan: sua companhia está completa. Quando houver um lugar, eu marcharei com vocês."
+			return
+		expedition_group_members.append({"name": "Princesa de Azulan", "role": "Guerreira Real", "origin": "npc"})
+		_sync_guild_companion_followers()
+		_save_game()
+		toast_label.text = "A PRINCESA DE AZULAN ENTROU NA COMPANHIA! Ela luta ao lado de Tobi como Guerreira Real."
+		return
+	if princess_affinity < 8:
+		princess_affinity = mini(princess_affinity + 1, 8)
+		toast_label.text = "Princesa de Azulan: cada batalha ao seu lado me faz acreditar num mundo além do Silêncio. (Afinidade %d/8)" % princess_affinity
+		_save_game()
+		return
+	princess_pending_proposal = true
+	toast_label.text = "Princesa de Azulan: Tobi... fale novamente para confirmar o pedido de casamento."
+	_save_game()
+
+
 func _register_npc_dialogue(npc_name: String) -> void:
 	var current := maxi(0, int(npc_affinity.get(npc_name, 0)))
 	if current < 9:
@@ -4143,6 +4376,7 @@ func _process(delta: float) -> void:
 				boss_health_bar.value = maxf(0.0, float(final_boss.get("hp")))
 	if not is_instance_valid(player): return
 	_update_guild_companion_followers(delta)
+	_update_guild_companion_combat(delta)
 	# Modelos opcionais entram somente quando o jogador alcança a área correspondente.
 	# A carga em thread mantém a exploração jogável enquanto GLBs e texturas são preparados.
 	if not low_memory_android and not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < 90.0:
@@ -4162,6 +4396,8 @@ func _process(delta: float) -> void:
 	var river_distance := player.global_position.distance_to(river_npc.global_position) if river_npc else 999.0
 	var herbalist_npc := get_node_or_null("Nara Herbalista")
 	var herbalist_distance := player.global_position.distance_to(herbalist_npc.global_position) if herbalist_npc else 999.0
+	var princess_npc := get_node_or_null("Princesa de Azulan")
+	var princess_distance := player.global_position.distance_to(princess_npc.global_position) if princess_npc else 999.0
 	var alchemy_bench := get_node_or_null("BancadaDeAlquimia")
 	var alchemy_distance := player.global_position.distance_to(alchemy_bench.global_position) if alchemy_bench else 999.0
 	var river_puzzle := get_node_or_null("RiverShrinePuzzle")
@@ -4202,6 +4438,7 @@ func _process(delta: float) -> void:
 	elif nearest < 4.0: prompt_label.text = "E: FALAR COM AZULAN  •  U: FORJAR ESPADA"
 	elif alchemy_distance < 4.0: prompt_label.text = "E: PREPARAR POÇÃO  •  2 ERVAS + 1 ESSÊNCIA"
 	elif herbalist_distance < 4.5: prompt_label.text = "E: FALAR COM NARA  •  POÇÃO: 2 FRAGMENTOS"
+	elif princess_distance < 4.5: prompt_label.text = "E: CONFIRMAR O PEDIDO À PRINCESA" if princess_pending_proposal else "E: FALAR COM A PRINCESA DE AZULAN"
 	elif river_distance < 4.5: prompt_label.text = "E: FALAR COM O GUARDIÃO DO RIO"
 	elif chest_distance < 3.2: prompt_label.text = "E: ABRIR BAÚ DO RIO PRATEADO"
 	elif lantern_distance < 3.5: prompt_label.text = "E: ACENDER LANTERNA DO BOSQUE (%d/3)" % whisper_lantern_ids.size()
@@ -4591,9 +4828,32 @@ func _interact() -> void:
 			dark_essence += 5
 			potions += 3
 			toast_label.text = "CONTRATO DA GUILDA CONCLUÍDO! +240 XP • 8 Fragmentos • 5 Essências • 3 Poções"
+			if not guild_relic_reputation_granted:
+				guild_relic_reputation_granted = true
+				guild_reputation += 12
 			_update_inventory()
 		else:
 			toast_label.text = "Guilda: selos recuperados %d/3. Explore as regiões marcadas no mapa." % guild_relic_ids.size()
+		_save_game()
+		return
+	if guild_active_contract >= 0:
+		var active_contract := _guild_contract_by_id(guild_active_contract)
+		if _guild_contract_ready(guild_active_contract):
+			var reputation_reward := int(active_contract.get("reputation", 0))
+			shards += int(active_contract.get("reward_shards", 0))
+			dark_essence += int(active_contract.get("reward_essence", 0))
+			potions += int(active_contract.get("reward_potions", 0))
+			guild_reputation += reputation_reward
+			guild_contracts_claimed.append(guild_active_contract)
+			if str(active_contract.get("kind", "")) == "COLETA":
+				swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))
+			_grant_xp(60)
+			guild_active_contract = -1
+			guild_contract_hunt_count = 0
+			toast_label.text = "CONTRATO CONCLUÍDO! +%d reputação  •  Patente: %s  •  +60 XP" % [reputation_reward, _guild_rank_name()]
+			_update_inventory()
+		else:
+			toast_label.text = "Guilda: %s em andamento  •  %s" % [str(active_contract.get("title", "Contrato")), _guild_contract_progress_text(guild_active_contract)]
 		_save_game()
 		return
 	for relic_id in range(3):
@@ -4786,6 +5046,10 @@ func _interact() -> void:
 			toast_label.text = "Guardião: escute a água. O Silêncio Cinzento ainda está se espalhando. (Afinidade %d/3)" % mini(int(npc_affinity.get("Guardião do Rio", 0)), 3)
 		_update_quest()
 		return
+	var princess_npc := get_node_or_null("Princesa de Azulan")
+	if princess_npc and player.global_position.distance_to(princess_npc.global_position) < 4.5:
+		_princess_interact()
+		return
 	var npc := get_node_or_null("Mestre Azulan")
 	if npc and player.global_position.distance_to(npc.global_position) < 4.5:
 		if quest_stage == 0:
@@ -4930,6 +5194,8 @@ func _upgrade_armor() -> void:
 
 
 func enemy_defeated(kind: int = 0) -> void:
+	if guild_active_contract == 0:
+		guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))
 	if quest_stage == 21 and kind == 11:
 		quest_stage = 22
 		final_boss_hp = 0
@@ -5245,6 +5511,14 @@ func _save_game() -> void:
 	cfg.set_value("guild", "expedition_group_name", expedition_group_name)
 	cfg.set_value("guild", "expedition_group_members", expedition_group_members)
 	cfg.set_value("guild", "npc_affinity", npc_affinity)
+	cfg.set_value("guild", "guild_reputation", guild_reputation)
+	cfg.set_value("guild", "guild_active_contract", guild_active_contract)
+	cfg.set_value("guild", "guild_contract_hunt_count", guild_contract_hunt_count)
+	cfg.set_value("guild", "guild_contracts_claimed", guild_contracts_claimed)
+	cfg.set_value("guild", "guild_relic_reputation_granted", guild_relic_reputation_granted)
+	cfg.set_value("guild", "princess_affinity", princess_affinity)
+	cfg.set_value("guild", "princess_pending_proposal", princess_pending_proposal)
+	cfg.set_value("guild", "princess_married", princess_married)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5423,6 +5697,21 @@ func _load_save() -> void:
 			var affinity_value := clampi(int(saved_npc_affinity[affinity_name]), 0, 9)
 			if not affinity_key.is_empty() and affinity_value > 0:
 				npc_affinity[affinity_key] = affinity_value
+	guild_reputation = maxi(0, int(cfg.get_value("guild", "guild_reputation", 0)))
+	guild_active_contract = int(cfg.get_value("guild", "guild_active_contract", -1))
+	if _guild_contract_by_id(guild_active_contract).is_empty():
+		guild_active_contract = -1
+	guild_contract_hunt_count = clampi(int(cfg.get_value("guild", "guild_contract_hunt_count", 0)), 0, 8)
+	guild_contracts_claimed.clear()
+	var saved_claimed_contracts: Array = cfg.get_value("guild", "guild_contracts_claimed", [])
+	for saved_claimed_contract in saved_claimed_contracts:
+		var claimed_contract_id := int(saved_claimed_contract)
+		if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
+			guild_contracts_claimed.append(claimed_contract_id)
+	guild_relic_reputation_granted = bool(cfg.get_value("guild", "guild_relic_reputation_granted", false))
+	princess_affinity = clampi(int(cfg.get_value("guild", "princess_affinity", 0)), 0, 8)
+	princess_pending_proposal = bool(cfg.get_value("guild", "princess_pending_proposal", false))
+	princess_married = bool(cfg.get_value("guild", "princess_married", false))
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
