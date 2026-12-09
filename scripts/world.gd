@@ -150,6 +150,10 @@ var guild_active_contract := -1
 var guild_contract_hunt_count := 0
 var guild_contracts_claimed: Array[int] = []
 var guild_relic_reputation_granted := false
+const NPC_AFFINITY_GIFTS: Array = [
+	{"name": "Nara Herbalista", "item": "erva", "label": "Erva do Pântano"},
+	{"name": "Guardião do Rio", "item": "orelha", "label": "Orelha de Goblin"}
+]
 var companion_action_cooldowns: Dictionary = {}
 var tactical_command_cooldown := 0.0
 var princess_affinity := 0
@@ -3524,6 +3528,10 @@ func _show_menu_page(page: String) -> void:
 						if expedition_group_members.size() < 4:
 							var npc_recruit_button := _menu_add_button(content, "RECRUTAR  •  %s" % candidate_name.to_upper(), _recruit_world_npc.bind(candidate_name), false)
 							npc_recruit_button.disabled = current_affinity < required_affinity
+						for gift_data in NPC_AFFINITY_GIFTS:
+							if str(gift_data.get("name", "")) == candidate_name and not candidate_in_group:
+								_menu_add_button(content, "OFERECER  •  %s" % str(gift_data.get("label", "Presente")).to_upper(), _offer_npc_affinity_gift.bind(candidate_name, str(gift_data.get("item", ""))), false)
+								break
 				var group_name_input := LineEdit.new()
 				group_name_input.name = "ExpeditionGroupNameInput"
 				group_name_input.placeholder_text = "Nome da sua companhia"
@@ -4581,6 +4589,30 @@ func _set_companion_stance(new_stance: String) -> void:
 	_save_game()
 	_show_menu_page("guild")
 	menu_feedback.text = "MODO DE BATALHA DA COMPANHIA: %s" % new_stance.to_upper()
+
+
+func _offer_npc_affinity_gift(npc_name: String, gift_item: String) -> void:
+	var gift_label := ""
+	var gift_available := false
+	if gift_item == "erva":
+		gift_label = "Erva do Pântano"
+		gift_available = swamp_herbs > 0
+	elif gift_item == "orelha":
+		gift_label = "Orelha de Goblin"
+		gift_available = goblin_ears > 0
+	if not gift_available:
+		menu_feedback.text = "VOCÊ NÃO TEM %s PARA OFERECER A %s." % [gift_label.to_upper(), npc_name.to_upper()]
+		return
+	var affinity_before_gift := maxi(0, int(npc_affinity.get(npc_name, 0)))
+	if gift_item == "erva":
+		swamp_herbs = maxi(0, swamp_herbs - 1)
+	else:
+		goblin_ears = maxi(0, goblin_ears - 1)
+	npc_affinity[npc_name] = mini(affinity_before_gift + 2, 9)
+	_update_inventory()
+	_save_game()
+	menu_feedback.text = "%s ACEITOU O PRESENTE (%s)! Afinidade %d/9 (+2)." % [npc_name, gift_label, int(npc_affinity.get(npc_name, 0))]
+	_show_menu_page("guild")
 
 
 func _register_npc_dialogue(npc_name: String) -> void:

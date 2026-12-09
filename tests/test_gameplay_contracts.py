@@ -2240,3 +2240,41 @@ class CameraFrustumCullingContracts(unittest.TestCase):
         self.assertIn('for cull_npc_name in CAMERA_CULL_NPC_NAMES:\n\t\t_apply_camera_cull_to_node(get_node_or_null(cull_npc_name), active_camera)', self.world)
         self.assertIn('var enemies: Array[Node3D] = []', self.world)
         self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+
+
+class NpcAffinityGiftContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_affinity_gift_mapping_declares_items_for_recruitable_npcs(self):
+        self.assertIn('const NPC_AFFINITY_GIFTS: Array = [', self.world)
+        self.assertIn('{"name": "Nara Herbalista", "item": "erva", "label": "Erva do P\u00e2ntano"}', self.world)
+        self.assertIn('{"name": "Guardi\u00e3o do Rio", "item": "orelha", "label": "Orelha de Goblin"}', self.world)
+
+    def test_gift_handler_validates_item_availability_and_spends_it(self):
+        self.assertIn('func _offer_npc_affinity_gift(npc_name: String, gift_item: String) -> void:', self.world)
+        self.assertIn('gift_available = swamp_herbs > 0', self.world)
+        self.assertIn('gift_available = goblin_ears > 0', self.world)
+        self.assertIn('VOC\u00ca N\u00c3O TEM %s PARA OFERECER A %s.', self.world)
+        self.assertIn('swamp_herbs = maxi(0, swamp_herbs - 1)', self.world)
+        self.assertIn('goblin_ears = maxi(0, goblin_ears - 1)', self.world)
+
+    def test_gift_grants_two_affinity_capped_and_persists(self):
+        self.assertIn('var affinity_before_gift := maxi(0, int(npc_affinity.get(npc_name, 0)))', self.world)
+        self.assertIn('npc_affinity[npc_name] = mini(affinity_before_gift + 2, 9)', self.world)
+        self.assertIn('_update_inventory()', self.world)
+        self.assertIn('_save_game()', self.world)
+        self.assertIn('%s ACEITOU O PRESENTE (%s)! Afinidade %d/9 (+2).', self.world)
+
+    def test_gift_buttons_are_offered_in_recruitment_menu(self):
+        self.assertIn('for gift_data in NPC_AFFINITY_GIFTS:', self.world)
+        self.assertIn('_offer_npc_affinity_gift.bind(candidate_name, str(gift_data.get("item", "")))', self.world)
+        self.assertIn('"OFERECER  \u2022  %s" % str(gift_data.get("label", "Presente")).to_upper()', self.world)
+        self.assertIn('and not candidate_in_group:', self.world)
+
+    def test_existing_recruitment_and_dialogue_systems_are_preserved(self):
+        self.assertIn('func _register_npc_dialogue(npc_name: String) -> void:', self.world)
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+        self.assertIn('npc_recruit_button.disabled = current_affinity < required_affinity', self.world)
+        self.assertIn('const RECRUITABLE_NPCS: Array = [', self.world)
+        self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
