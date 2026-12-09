@@ -20,7 +20,7 @@ Data: 2026-12-09
 - Contratos automatizados do workflow Android foram alinhados ao workflow atual. O teste de dimensões PNG passou a ler IHDR com Python padrão e deixou de depender de Pillow.
 - A primeira compilação Android no GitHub Actions ficou parada instalando o template Gradle. Como o projeto usa o APK padrão do Godot e não depende de plugins Android, o workflow foi simplificado para exportar pelo template pré-compilado, sem a instalação Gradle.
 - O primeiro log real do Godot 4.3 revelou erros GDScript existentes (`ConeMesh`, tipos inferidos e variáveis usadas antes de declaração); foram corrigidos. A validação seguinte passou pela análise dos scripts, mas apontou opções Min/Target SDK que só podem ser usadas com Gradle. Essas opções foram removidas do preset para o exportador APK padrão.
-- A compilação GitHub Actions nº 1299 passou e gerou APK ARM64 de depuração. O arquivo ZIP do artefato foi validado e o APK contém `AndroidManifest.xml`, bibliotecas `arm64-v8a` e dados das cenas.
+- A compilação GitHub Actions nº 1304 passou: importação Godot e abertura das cenas frontend e jogo em OpenGL virtual sem erros. O APK ARM64 de depuração foi gerado e contém `AndroidManifest.xml`, biblioteca `arm64-v8a` e dados das cenas.
 - Durante uma atualização do relatório, o arquivo foi brevemente recriado; a versão anterior está preservada em `../dark-world-backups/20261209T190414Z/before-final-report/`. Nenhum arquivo original do jogo foi apagado.
 
 ## Problemas e pendências
@@ -38,7 +38,7 @@ Data: 2026-12-09
 - Depois das correções: `python3 -m unittest discover -s tests -v` — **77 testes passaram**.
 - `python3 tools/validate_project.py` — passou; ele não compila GDScript nem carrega cenas.
 - `git diff --check` — passou.
-- Godot 4.3 headless, no workflow Actions nº 1299 — exportação Android concluída; artefato `TobiEBreu-APK` com 24.993.671 bytes. APK extraído com 25.236.641 bytes; SHA-256 `6651bfe67c0becc05f442753b452991f570f96e876a17c7affa72f1145823d86`. ZIP interno íntegro e manifesto e bibliotecas ARM64 presentes.
+- GitHub Actions nº 1304 — importação Godot concluída; cenas `frontend.tscn` e `main.tscn` iniciaram em OpenGL virtual por 120 quadros cada sem mensagens de erro; exportação Android concluída. Artefato `TobiEBreu-APK`: 24.993.646 bytes; APK: 25.236.625 bytes; SHA-256 `78b56a40db8e489165c7df6796adf56d285dc53420c9a031f7ac9e4a7215998f`. ZIP íntegro, manifesto presente e `lib/arm64-v8a/libgodot_android.so` incluída.
 - Execução em aparelho e interação real de toque não foram testadas.
 - Varredura estática de caminhos `res://` — nenhuma referência obrigatória ausente. O GLB opcional da Árvore Anciã segue coberto por fallback.
 - A existência e a assinatura das APIs `ConfirmationDialog`, `DirAccess` e `FileAccess.get_sha256` foram conferidas na [documentação Godot 4.3 de ConfirmationDialog](https://docs.godotengine.org/en/4.3/classes/class_confirmationdialog.html), [DirAccess](https://docs.godotengine.org/en/4.3/classes/class_diraccess.html) e [FileAccess](https://docs.godotengine.org/en/4.3/classes/class_fileaccess.html). Isso não substitui executar o projeto no motor.
