@@ -20,12 +20,13 @@ Data: 2026-12-09
 - Contratos automatizados do workflow Android foram alinhados ao workflow atual. O teste de dimensões PNG passou a ler IHDR com Python padrão e deixou de depender de Pillow.
 - A primeira compilação Android no GitHub Actions ficou parada instalando o template Gradle. Como o projeto usa o APK padrão do Godot e não depende de plugins Android, o workflow foi simplificado para exportar pelo template pré-compilado, sem a instalação Gradle.
 - O primeiro log real do Godot 4.3 revelou erros GDScript existentes (`ConeMesh`, tipos inferidos e variáveis usadas antes de declaração); foram corrigidos. A validação seguinte passou pela análise dos scripts, mas apontou opções Min/Target SDK que só podem ser usadas com Gradle. Essas opções foram removidas do preset para o exportador APK padrão.
+- A compilação GitHub Actions nº 1299 passou e gerou APK ARM64 de depuração. O arquivo ZIP do artefato foi validado e o APK contém `AndroidManifest.xml`, bibliotecas `arm64-v8a` e dados das cenas.
 - Durante uma atualização do relatório, o arquivo foi brevemente recriado; a versão anterior está preservada em `../dark-world-backups/20261209T190414Z/before-final-report/`. Nenhum arquivo original do jogo foi apagado.
 
 ## Problemas e pendências
 
 - Não há executável Godot 4.3, Java, Android SDK ou `adb` neste ambiente. A sintaxe GDScript, abertura de cenas, compilação do shader e execução Android não foram verificadas no motor.
-- A última tentativa de APK falhou na validação do preset Android; a correção para usar o template APK pré-compilado está neste commit e aguarda nova execução do GitHub Actions. O APK só será considerado pronto após a execução terminar e o artefato ser conferido.
+- O APK de depuração foi gerado e validado como arquivo. Ainda falta instalá-lo e testar o jogo em um aparelho Android; este ambiente não tem dispositivo conectado.
 - Ataques usam distância/direção sem checagem de linha de visão; impactos através de obstáculos continuam possíveis e precisam de teste no jogo.
 - A IA dos inimigos usa perseguição direta, sem pathfinding. Animações e modelos são majoritariamente procedurais; GLBs externos seguem ausentes, incluindo `ancient_tree.glb`, que tem fallback procedural.
 - Login Google e multiplayer continuam placeholders. Controles, HUD e desempenho precisam de teste em Android físico; não houve ajuste visual ou perfil de desempenho nesta etapa.
@@ -37,6 +38,8 @@ Data: 2026-12-09
 - Depois das correções: `python3 -m unittest discover -s tests -v` — **77 testes passaram**.
 - `python3 tools/validate_project.py` — passou; ele não compila GDScript nem carrega cenas.
 - `git diff --check` — passou.
+- Godot 4.3 headless, no workflow Actions nº 1299 — exportação Android concluída; artefato `TobiEBreu-APK` com 24.993.671 bytes. APK extraído com 25.236.641 bytes; SHA-256 `6651bfe67c0becc05f442753b452991f570f96e876a17c7affa72f1145823d86`. ZIP interno íntegro e manifesto e bibliotecas ARM64 presentes.
+- Execução em aparelho e interação real de toque não foram testadas.
 - Varredura estática de caminhos `res://` — nenhuma referência obrigatória ausente. O GLB opcional da Árvore Anciã segue coberto por fallback.
 - A existência e a assinatura das APIs `ConfirmationDialog`, `DirAccess` e `FileAccess.get_sha256` foram conferidas na [documentação Godot 4.3 de ConfirmationDialog](https://docs.godotengine.org/en/4.3/classes/class_confirmationdialog.html), [DirAccess](https://docs.godotengine.org/en/4.3/classes/class_diraccess.html) e [FileAccess](https://docs.godotengine.org/en/4.3/classes/class_fileaccess.html). Isso não substitui executar o projeto no motor.
 
