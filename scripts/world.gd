@@ -864,27 +864,33 @@ func _build_environment() -> void:
 	# drivers. Use a dark clear color there so the world never disappears.
 	e.background_mode = Environment.BG_COLOR if low_memory_android else Environment.BG_SKY
 	e.background_color = Color("263b50")
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("263b50")
-	sky_mat.sky_horizon_color = Color("b99a9a")
-	sky_mat.ground_bottom_color = Color("172321")
-	sky_mat.ground_horizon_color = Color("64736b")
-	sky_mat.sun_angle_max = 18.0
-	sky_mat.sun_curve = 0.12
-	sky.sky_material = sky_mat
-	e.sky = sky
+	# Alguns drivers GLES de Android pintam o céu procedural de branco sólido.
+	# No perfil móvel nem criamos o recurso Sky: o fundo fica o cor escura acima.
+	if not low_memory_android:
+		var sky := Sky.new()
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color("263b50")
+		sky_mat.sky_horizon_color = Color("b99a9a")
+		sky_mat.ground_bottom_color = Color("172321")
+		sky_mat.ground_horizon_color = Color("64736b")
+		sky_mat.sun_angle_max = 18.0
+		sky_mat.sun_curve = 0.12
+		sky.sky_material = sky_mat
+		e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("9a9bb0")
 	e.ambient_light_energy = 0.72
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.04
-	e.tonemap_white = 1.12
-	e.adjustment_enabled = true
-	e.adjustment_brightness = 1.025
-	e.adjustment_contrast = 1.045
-	e.adjustment_saturation = 1.10
+	# Filme/ajustes ficam só no desktop: no Compatibility de Android podem
+	# estourar o branco e apagar completamente a cena 3D.
+	if not low_memory_android:
+		e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		e.tonemap_exposure = 1.04
+		e.tonemap_white = 1.12
+		e.adjustment_enabled = true
+		e.adjustment_brightness = 1.025
+		e.adjustment_contrast = 1.045
+		e.adjustment_saturation = 1.10
 	e.glow_enabled = not low_memory_android
 	e.glow_intensity = 0.28
 	e.glow_strength = 0.62
@@ -892,10 +898,11 @@ func _build_environment() -> void:
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	e.glow_hdr_threshold = 1.35
 	e.glow_hdr_scale = 1.35
-	e.fog_enabled = true
-	e.fog_light_color = Color("8c9b9b")
-	e.fog_density = 0.009
-	e.fog_sun_scatter = 0.18
+	e.fog_enabled = not low_memory_android
+	if e.fog_enabled:
+		e.fog_light_color = Color("8c9b9b")
+		e.fog_density = 0.009
+		e.fog_sun_scatter = 0.18
 	world_environment.environment = e
 	add_child(world_environment)
 	sun_light = DirectionalLight3D.new()
@@ -2882,14 +2889,16 @@ func _build_hud() -> void:
 	ui_root.z_index = 1
 	hud.add_child(ui_root)
 
-	var quest_panel_style := _hud_panel_texture_style(Color("fff0d7"))
-	var status_panel_style := _hud_panel_texture_style(Color("d7e8df"))
-	var progress_panel_style := _hud_panel_texture_style(Color("f2dfbd"))
+	# Interface limpa e arredondada: vidro escuro, borda dourada fina e cantos
+	# suaves. Sem molduras de madeira/pedra nos botões nem nos painéis.
+	var quest_panel_style := HUD_STYLE.panel_box(0.88, 14, 1)
+	var status_panel_style := HUD_STYLE.panel_box(0.88, 14, 1)
+	var progress_panel_style := HUD_STYLE.panel_box(0.84, 12, 1)
 	progress_panel_style.content_margin_top = 4.0
 	progress_panel_style.content_margin_bottom = 4.0
-	var button_normal := _ui_button_texture_style(Color("e8d2aa"))
-	var button_hover := _ui_button_texture_style(Color("fff0d7"))
-	var button_pressed := _ui_button_texture_style(Color("c9a36c"))
+	var button_normal := HUD_STYLE.round_button_box(Color(0.055, 0.075, 0.085, 0.80), HUD_STYLE.GOLD, 18)
+	var button_hover := HUD_STYLE.round_button_box(Color(0.10, 0.14, 0.15, 0.92), HUD_STYLE.GOLD_BRIGHT, 18)
+	var button_pressed := HUD_STYLE.round_button_box(Color(0.16, 0.13, 0.09, 0.96), HUD_STYLE.GOLD_BRIGHT, 18)
 	ui_theme.set_stylebox("normal", "Button", button_normal)
 	ui_theme.set_stylebox("hover", "Button", button_hover)
 	ui_theme.set_stylebox("pressed", "Button", button_pressed)
@@ -3176,8 +3185,8 @@ func _build_hud() -> void:
 	pause_btn.position = Vector2(-34, -4)
 	pause_btn.size = Vector2(48, 48)
 	pause_btn.add_theme_font_size_override("font_size", 19)
-	pause_btn.add_theme_stylebox_override("normal", _ui_button_texture_style(Color("c6a46b")))
-	pause_btn.add_theme_stylebox_override("hover", _ui_button_texture_style(Color("f0d49b")))
+	pause_btn.add_theme_stylebox_override("normal", HUD_STYLE.round_button_box(Color(0.055, 0.075, 0.085, 0.82), HUD_STYLE.GOLD, 999))
+	pause_btn.add_theme_stylebox_override("hover", HUD_STYLE.round_button_box(Color(0.10, 0.14, 0.15, 0.92), HUD_STYLE.GOLD_BRIGHT, 999))
 	pause_btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	pause_btn.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_btn.pressed.connect(_open_menu.bind("pause"))
@@ -3931,14 +3940,14 @@ func _menu_add_button(parent: Control, caption: String, callback: Callable, prim
 	button.add_theme_font_size_override("font_size", 16 if primary else 14)
 	button.add_theme_color_override("font_color", Color("f0dfbf") if primary else Color("c5cfc2"))
 	button.add_theme_color_override("font_hover_color", Color("fff0cf"))
-	var fill := Color(0.13, 0.085, 0.045, 0.99) if primary else Color(0.055, 0.075, 0.067, 0.98)
-	var edge := Color("d8b77c") if primary else Color("8c7956")
-	var normal_style := _ui_button_texture_style(edge)
+	var fill := Color(0.10, 0.085, 0.065, 0.88) if primary else Color(0.045, 0.065, 0.07, 0.84)
+	var edge := HUD_STYLE.GOLD if primary else Color("6f8a88")
+	var normal_style := HUD_STYLE.round_button_box(fill, edge, 16)
 	button.add_theme_stylebox_override("normal", normal_style)
-	button.add_theme_stylebox_override("hover", _ui_button_texture_style(edge.lightened(1.22)))
-	button.add_theme_stylebox_override("pressed", _ui_button_texture_style(Color("f0d49b")))
-	button.add_theme_stylebox_override("focus", _ui_button_texture_style(Color("e8c987")))
-	button.add_theme_stylebox_override("disabled", _ui_button_texture_style(Color("59645b")))
+	button.add_theme_stylebox_override("hover", HUD_STYLE.round_button_box(fill.lightened(0.10), edge.lightened(0.22), 16))
+	button.add_theme_stylebox_override("pressed", HUD_STYLE.round_button_box(Color(0.16, 0.13, 0.09, 0.96), HUD_STYLE.GOLD_BRIGHT, 16))
+	button.add_theme_stylebox_override("focus", HUD_STYLE.round_button_box(fill, edge, 16))
+	button.add_theme_stylebox_override("disabled", HUD_STYLE.round_button_box(Color(0.05, 0.06, 0.065, 0.6), Color(0.35, 0.38, 0.36, 0.5), 16))
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.process_mode = Node.PROCESS_MODE_ALWAYS
 	button.pressed.connect(callback)

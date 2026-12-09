@@ -308,15 +308,16 @@ func _add_menu_button(parent: VBoxContainer, heading: String, detail: String, ac
 	button.add_theme_color_override("font_hover_color", Color("ffffff"))
 	button.add_theme_color_override("font_pressed_color", Color("d8b77c"))
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.12, 0.22, 0.27, 0.82) if primary else Color(0.07, 0.13, 0.17, 0.72)
-	normal.border_color = Color("c49b60") if primary else Color("55777a")
+	normal.bg_color = Color(0.08, 0.14, 0.17, 0.82) if primary else Color(0.045, 0.075, 0.09, 0.72)
+	normal.border_color = Color("d6b77c") if primary else Color("6f8a88")
 	normal.set_border_width_all(1)
-	normal.border_width_left = 4 if primary else 2
-	normal.content_margin_left = 18
-	normal.content_margin_right = 12
-	normal.content_margin_top = 9
-	normal.content_margin_bottom = 9
-	normal.set_corner_radius_all(2)
+	normal.content_margin_left = 20
+	normal.content_margin_right = 14
+	normal.content_margin_top = 11
+	normal.content_margin_bottom = 11
+	normal.set_corner_radius_all(16)
+	normal.corner_detail = 6
+	normal.anti_aliasing = true
 	button.add_theme_stylebox_override("normal", normal)
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color(0.19, 0.32, 0.36, 0.96)
