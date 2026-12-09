@@ -33,6 +33,12 @@ var boss_enraged := false
 var boss_core_material: StandardMaterial3D
 var crab_lunge_velocity := Vector3.ZERO
 var crab_lunge_timer := 0.0
+# Postura (poise): golpes acumulam dano de postura; ao zerar, o inimigo fica atordoado e vulnerável.
+var poise := 40.0
+var max_poise := 40.0
+var poise_regen_delay := 0.0
+var stagger_timer := 0.0
+var stagger_marker: MeshInstance3D
 var crab_claws: Array[Node3D] = []
 var ice_wings: Array[Node3D] = []
 
@@ -96,7 +102,10 @@ func _ready() -> void:
 	var capsule := CapsuleShape3D.new(); capsule.radius = 0.42; capsule.height = 1.5
 	var col := CollisionShape3D.new(); col.shape = capsule; col.position.y = 0.75; add_child(col)
 	visual = Node3D.new(); add_child(visual)
+	max_poise = {0: 40.0, 1: 70.0, 2: 30.0, 3: 160.0, 4: 180.0, 5: 90.0, 6: 320.0, 7: 60.0, 8: 80.0, 10: 70.0, 11: 400.0}.get(enemy_kind, 40.0)
+	poise = max_poise
 	_create_attack_telegraph()
+	_create_stagger_marker()
 	# Materiais cacheados depois da montagem visual completa.
 	var body := CapsuleMesh.new(); body.radius = 0.36; body.height = 0.88
 	var body_color := Color("68744b") if enemy_kind == 0 else (Color("6c5268") if enemy_kind == 1 else (Color("7e7047") if enemy_kind == 2 else (Color("542f3d") if enemy_kind == 3 else (Color("365c52") if enemy_kind == 4 else (Color("477b88") if enemy_kind == 5 else (Color("456a5f") if enemy_kind == 6 else (Color("536d82") if enemy_kind == 7 else Color("536f78"))))))))
@@ -555,6 +564,61 @@ func _resolve_attack() -> void:
 				var push_direction := flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD
 				target.apply_boss_slam_knockback(push_direction, 11.5 if boss_enraged else 9.0)
 
+# --- Postura e atordoamento ---
+
+func _encounter_locked() -> bool:
+	# Espelha as travas de missão do _physics_process/take_damage (mesmos estágios).
+	var stage := int(get_parent().get("quest_stage"))
+	match enemy_kind:
+		3: return stage < 3
+		4: return stage < 6
+		5: return stage != 10
+		6: return stage != 12
+		11: return stage != 21
+		7, 8: return stage < 9
+	return false
+
+func add_poise_damage(amount: float) -> void:
+	# Chefe final (tipo 11) é invulnerável por script de missão; não acumula postura aqui.
+	if dead or stagger_timer > 0.0 or _encounter_locked(): return
+	poise = maxf(0.0, poise - amount)
+	poise_regen_delay = 3.0
+	if poise <= 0.0:
+		_enter_stagger(1.1 if enemy_kind >= 3 else 1.6)
+
+func _enter_stagger(duration: float) -> void:
+	stagger_timer = duration
+	attack_windup_timer = 0.0
+	attack_pose = 0.0
+	boss_slam_active = false
+	crab_lunge_timer = 0.0
+	attack_timer = maxf(attack_timer, duration + 0.35)
+	if is_instance_valid(attack_telegraph): attack_telegraph.visible = false
+	if is_instance_valid(stagger_marker): stagger_marker.visible = true
+	var world := get_parent()
+	if world and world.has_method("enemy_staggered"): world.enemy_staggered(enemy_kind)
+
+func _create_stagger_marker() -> void:
+	# Marcador provisório (sem textura): anel dourado emissivo girando sobre a cabeça.
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.30
+	ring.outer_radius = 0.40
+	ring.rings = 8
+	ring.ring_segments = 16
+	stagger_marker = MeshInstance3D.new()
+	stagger_marker.name = "StaggerMarker"
+	stagger_marker.mesh = ring
+	stagger_marker.position = Vector3(0.0, 2.95, 0.0)
+	stagger_marker.visible = false
+	var marker_material := StandardMaterial3D.new()
+	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker_material.albedo_color = Color(1.0, 0.82, 0.25)
+	marker_material.emission_enabled = true
+	marker_material.emission = Color(1.0, 0.7, 0.1)
+	marker_material.emission_energy_multiplier = 1.6
+	stagger_marker.material_override = marker_material
+	add_child(stagger_marker)
+
 func _physics_process(delta: float) -> void:
 	if dead:
 		attack_telegraph.visible = false
@@ -586,6 +650,15 @@ func _physics_process(delta: float) -> void:
 	_update_hit_flash_materials()
 	hit_recoil = maxf(0.0, hit_recoil - delta)
 	attack_impact_flash = maxf(0.0, attack_impact_flash - delta)
+	poise_regen_delay = maxf(0.0, poise_regen_delay - delta)
+	if poise_regen_delay <= 0.0 and stagger_timer <= 0.0:
+		poise = minf(max_poise, poise + max_poise * 0.25 * delta)
+	if stagger_timer > 0.0:
+		stagger_timer = maxf(0.0, stagger_timer - delta)
+		if is_instance_valid(stagger_marker): stagger_marker.rotation.y += delta * 4.0
+		if stagger_timer <= 0.0:
+			poise = max_poise
+			if is_instance_valid(stagger_marker): stagger_marker.visible = false
 	if not is_instance_valid(target): target = get_tree().get_first_node_in_group("player")
 	var winding_up := attack_windup_timer > 0.0
 	if winding_up:
@@ -600,6 +673,9 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
 		if attack_windup_timer <= 0.0:
 			_resolve_attack()
+	elif stagger_timer > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, 16.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 16.0 * delta)
 	elif is_instance_valid(target):
 		var d := target.global_position - global_position
 		d.y = 0.0
@@ -668,6 +744,13 @@ func _physics_process(delta: float) -> void:
 		left_arm.rotation.x = 0.55
 		right_arm.rotation.x = -0.55
 		head_pivot.rotation.x = -0.18
+	if stagger_timer > 0.0:
+		head_pivot.rotation.x = 0.35
+		left_arm.rotation.x = 0.7
+		right_arm.rotation.x = 0.7
+		visual.rotation.x = lerpf(visual.rotation.x, 0.18, minf(1.0, delta * 10.0))
+	else:
+		visual.rotation.x = lerpf(visual.rotation.x, 0.0, minf(1.0, delta * 8.0))
 	visual.scale = visual.scale.lerp(base_visual_scale * (Vector3(1.12, 0.88, 1.12) if hit_recoil > 0.0 else Vector3.ONE), minf(1.0, delta * 12.0))
 
 func take_damage(amount: int) -> void:
@@ -679,6 +762,8 @@ func take_damage(amount: int) -> void:
 	if enemy_kind == 11 and int(get_parent().get("quest_stage")) != 21: return
 	if enemy_kind == 7 and int(get_parent().get("quest_stage")) < 9: return
 	if enemy_kind == 8 and int(get_parent().get("quest_stage")) < 9: return
+	if stagger_timer > 0.0:
+		amount = int(round(float(amount) * 1.5))
 	hp -= amount
 	_spawn_damage_number(amount)
 	hit_flash = 0.14
