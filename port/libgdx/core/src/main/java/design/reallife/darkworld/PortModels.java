@@ -9,7 +9,8 @@ import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.collision.BoundingBox;
-import net.mgsx.gltf.loaders.shared.GltfModelLoader;
+import net.mgsx.gltf.loaders.glb.GLBLoader;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
 
 /**
  * Utilitários de modelo do porte: carrega GLB do jogo original com
@@ -21,7 +22,8 @@ public final class PortModels {
 
     public static Model loadOrBox(String path, ModelBuilder builder, Color color, float fallbackSize) {
         try {
-            return new GltfModelLoader().loadModel(Gdx.files.internal(path));
+            SceneAsset asset = new GLBLoader().load(Gdx.files.internal(path));
+            return asset.scene.model;
         } catch (Exception e) {
             Gdx.app.error("PortModels", "Falha ao carregar " + path + "; usando bloco provisório", e);
             return builder.createBox(fallbackSize, fallbackSize, fallbackSize,

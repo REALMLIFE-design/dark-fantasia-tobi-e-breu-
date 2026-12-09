@@ -2515,7 +2515,7 @@ class PortModelsSliceContracts(unittest.TestCase):
     def test_port_model_loader_with_safe_fallback(self):
         loader = (self.port / "PortModels.java").read_text(encoding="utf-8")
         self.assertIn('public static Model loadOrBox(String path, ModelBuilder builder, Color color, float fallbackSize)', loader)
-        self.assertIn('new GltfModelLoader().loadModel(Gdx.files.internal(path))', loader)
+        self.assertIn('new GLBLoader().load(Gdx.files.internal(path))', loader)
         self.assertIn('usando bloco provisório', loader)
         self.assertIn('public static void normalizeToHeight(ModelInstance instance, float targetHeight)', loader)
 
