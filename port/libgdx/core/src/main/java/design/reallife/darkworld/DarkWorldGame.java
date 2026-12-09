@@ -45,6 +45,9 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final float WAVE_ENEMY_HP_BONUS = 15f;
     private static final int WAVE_ENEMY_DAMAGE_BONUS = 2;
     private static final float WAVE_RESPAWN_DELAY = 4f;
+    private static final int POTION_COST = 5;
+    private static final int POTION_HEAL = 30;
+    private static final int MAX_POTIONS = 3;
     private static final float[][] ENEMY_SPAWN_SPOTS = {{10f, 6f}, {-14f, 8f}, {6f, -16f}, {-9f, -11f}, {18f, -4f}, {-20f, -3f}};
     private static final String[] ENEMY_TYPES = {"Goblin", "Corrompido", "Goblin", "Corrompido", "Guardião", "Corrompido"};
 
@@ -66,6 +69,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private int heroLevel = 1;
     private int waveCount = 0;
     private int soulFragments = 0;
+    private int potionCount = 0;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -140,6 +144,10 @@ public class DarkWorldGame extends ApplicationAdapter {
     }
 
     private void handleTap(float screenX, float screenY) {
+        if (screenX > Gdx.graphics.getWidth() - 260f && screenY > Gdx.graphics.getHeight() - 260f) {
+            usePotion();
+            return;
+        }
         if (hero.fallen) {
             hero.respawn();
             hudMessage = "Tobi renasceu! A lenda continua.";
@@ -177,6 +185,29 @@ public class DarkWorldGame extends ApplicationAdapter {
         } else {
             hudMessage = "Golpe de espada! Vida do inimigo: " + (int) target.hp + "/" + (int) target.maxHp;
         }
+    }
+
+    private void usePotion() {
+        if (hero.fallen) {
+            return;
+        }
+        if (hero.hp >= hero.maxHp && potionCount >= MAX_POTIONS) {
+            hudMessage = "Vida cheia e mochila de poções cheia!";
+            return;
+        }
+        if (potionCount <= 0) {
+            if (soulFragments < POTION_COST) {
+                hudMessage = "Poção custa " + POTION_COST + " fragmentos — você tem " + soulFragments + ".";
+                return;
+            }
+            soulFragments -= POTION_COST;
+            potionCount++;
+            hudMessage = "Poção comprada por " + POTION_COST + " fragmentos!";
+        }
+        potionCount--;
+        hero.hp = Math.min(hero.maxHp, hero.hp + POTION_HEAL);
+        hudMessage = "Tobi bebeu a poção! Vida: " + hero.hp + "/" + hero.maxHp;
+        saveProgress();
     }
 
     private PortEnemy nearestEnemyAt(Vector3 worldPoint, float radius) {
@@ -308,6 +339,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("hero_max_hp", hero.maxHp);
         save.putInteger("wave_count", waveCount);
         save.putInteger("soul_fragments", soulFragments);
+        save.putInteger("potion_count", potionCount);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -341,6 +373,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero.hp = Math.min(hero.hp, hero.maxHp);
         waveCount = Math.max(0, save.getInteger("wave_count", 0));
         soulFragments = Math.max(0, save.getInteger("soul_fragments", 0));
+        potionCount = Math.max(0, Math.min(MAX_POTIONS, save.getInteger("potion_count", 0)));
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
@@ -440,6 +473,8 @@ public class DarkWorldGame extends ApplicationAdapter {
             hudFont.draw(hudBatch, "(", joystickOrigin.x + joystickDirection.x - 12f,
                 Gdx.graphics.getHeight() - joystickOrigin.y + joystickDirection.y + 12f);
         }
+        hudFont.draw(hudBatch, "POÇÃO x" + potionCount + " (" + POTION_COST + " fragmentos)",
+            Gdx.graphics.getWidth() - 240f, 40f);
         hudFont.draw(hudBatch, "DARK WORLD \u2022 polegar esquerdo: andar \u2022 toque direito: golpear",
             24f, 24f);
         hudBatch.end();
