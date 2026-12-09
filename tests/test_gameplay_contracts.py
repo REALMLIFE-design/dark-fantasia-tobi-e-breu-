@@ -93,6 +93,10 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('Input.is_action_just_pressed("dodge")', self.player)
         self.assertIn('func do_dodge()', self.player)
 
+    def test_game_camera_is_activated_after_entering_scene_tree(self):
+        self.assertIn('camera_pivot.add_child(camera)\n\t# Make the camera current after it enters the tree.', self.player)
+        self.assertIn('camera.make_current()', self.player)
+
     def test_keyboard_potion_is_wired(self):
         self.assertIn('Input.is_action_just_pressed("potion")', self.world)
         self.assertIn('func _use_potion()', self.world)

@@ -70,9 +70,11 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position = Vector3(0,2.4,6.5)
 	camera.rotation_degrees.x = -13
-	camera.current = true
 	camera.fov = 72
 	camera_pivot.add_child(camera)
+	# Make the camera current after it enters the tree. Setting `current` while
+	# it is still detached can leave Android with no active 3D camera (white view).
+	camera.make_current()
 
 
 func _try_attach_meshy_hero() -> void:
