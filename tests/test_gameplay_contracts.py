@@ -1834,7 +1834,7 @@ class GuildCompanionCombatContracts(unittest.TestCase):
 
     def test_combat_targets_are_validated_and_feedback_is_visual(self):
         self.assertIn('func _nearest_live_enemy_to(from_position: Vector3, radius: float) -> Node3D:', self.world)
-        self.assertIn('if bool(enemy.get("dead")):', self.world)
+        self.assertIn('if enemy.get("dead") == true:', self.world)
         self.assertIn('func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:', self.world)
         self.assertIn('flash_tween.tween_callback(flash.queue_free)', self.world)
 
@@ -2260,7 +2260,7 @@ class CameraFrustumCullingContracts(unittest.TestCase):
         self.assertIn('active_camera.is_position_in_frustum(cull_node.global_position + Vector3(0.0, 2.6, 0.0))', self.world)
 
     def test_camera_culling_respects_game_logic_and_dead_nodes(self):
-        self.assertIn('if bool(cull_node.get("dead")):', self.world)
+        self.assertIn('if cull_node.get("dead") == true:', self.world)
         self.assertIn('if cull_node.has_meta("camera_cull_hidden"):', self.world)
         self.assertIn('if not cull_node.has_meta("camera_cull_hidden") and cull_node.visible:', self.world)
         self.assertIn('cull_node.remove_meta("camera_cull_hidden")', self.world)
