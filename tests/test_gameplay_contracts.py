@@ -2191,3 +2191,33 @@ class NpcAffinityGiftContracts(unittest.TestCase):
         self.assertIn('npc_recruit_button.disabled = current_affinity < required_affinity', self.world)
         self.assertIn('const RECRUITABLE_NPCS: Array = [', self.world)
         self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+
+
+class EnginePortKickoffContracts(unittest.TestCase):
+    def setUp(self):
+        self.root = ROOT
+
+    def test_port_plan_document_exists_with_phases(self):
+        plan = (self.root / "docs" / "PLANO-PORTE-OUTRO-MOTOR-PTBR.md").read_text(encoding="utf-8")
+        self.assertIn('port/duplicate-baseline-2026-12-09', plan)
+        self.assertIn('Fase 2', plan)
+        self.assertIn('libGDX', plan)
+
+    def test_libgdx_project_skeleton_declares_core_and_android(self):
+        settings = (self.root / "port" / "libgdx" / "settings.gradle").read_text(encoding="utf-8")
+        self.assertIn("include ':core', ':android'", settings)
+        android_gradle = (self.root / "port" / "libgdx" / "android" / "build.gradle").read_text(encoding="utf-8")
+        self.assertIn("com.badlogicgames.gdx:gdx-backend-android", android_gradle)
+        self.assertIn("natives-arm64-v8a", android_gradle)
+
+    def test_libgdx_vertical_slice_has_touch_controlled_hero(self):
+        game = (self.root / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld" / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('class DarkWorldGame extends ApplicationAdapter', game)
+        self.assertIn('setMoveTargetFromScreen', game)
+        self.assertIn('PerspectiveCamera', game)
+
+    def test_port_apk_workflow_builds_and_uploads_debug_apk(self):
+        workflow = (self.root / ".github" / "workflows" / "port-libgdx-apk.yml").read_text(encoding="utf-8")
+        self.assertIn("assembleDebug", workflow)
+        self.assertIn("dark-world-port-debug-apk", workflow)
+        self.assertIn("port/**", workflow)
