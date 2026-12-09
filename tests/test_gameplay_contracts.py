@@ -373,6 +373,8 @@ class AndroidBuildContracts(unittest.TestCase):
         self.assertIn('export_path="build/TobiEBreu.apk"', preset)
         self.assertIn('architectures/arm64-v8a=true', preset)
         self.assertIn('package/unique_name="com.tobiebreu.darkworld3d"', preset)
+        self.assertNotIn('gradle_build/min_sdk=', preset)
+        self.assertNotIn('gradle_build/target_sdk=', preset)
 
     def test_github_actions_build_can_be_started_manually_and_uploads_apk(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
