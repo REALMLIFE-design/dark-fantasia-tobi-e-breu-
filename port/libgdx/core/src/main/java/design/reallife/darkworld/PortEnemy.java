@@ -63,14 +63,14 @@ public class PortEnemy {
     }
 
     public PortEnemy(Model external, float x, float z, String enemyName, float targetHeight,
-                     float enemyChaseSpeed, float baseHp, int baseDamage) {
+                     float enemyChaseSpeed, float baseHp, int typeBaseDamage) {
         name = enemyName;
         chaseSpeed = enemyChaseSpeed;
         baseMaxHp = baseHp;
-        baseDamage = baseDamage;
+        baseDamage = typeBaseDamage;
         hp = baseHp;
         maxHp = baseHp;
-        damage = baseDamage;
+        damage = typeBaseDamage;
         baseColor = new Color(Color.WHITE);
         baseY = 0f;
         ownsModel = false;
