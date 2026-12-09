@@ -376,9 +376,13 @@ func _print_render_diag() -> void:
 		if node.mesh is PlaneMesh and (node.mesh as PlaneMesh).size.x >= 300.0:
 			ground_info = "pos=%s visible=%s in_tree=%s" % [node.global_position, node.visible, node.is_visible_in_tree()]
 			break
+	var cam_flags := "none"
+	if is_instance_valid(cam):
+		cam_flags = "cull=%d near=%.2f far=%.2f env=%s" % [cam.cull_mask, cam.near, cam.far,
+			is_instance_valid(cam.environment)]
 	print("TOBI_BREU_RENDER_DIAG camera=", is_instance_valid(cam), " pos=", cam_pos,
 		" rot=", cam_rot, " meshes=", mesh_count, " visible=", visible_count,
-		" ground=", ground_info, " low_memory=", low_memory_android,
+		" ground=", ground_info, " ", cam_flags, " low_memory=", low_memory_android,
 		" game_started=", game_started)
 
 
@@ -905,7 +909,9 @@ func _build_environment() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("9a9bb0")
 	e.ambient_light_energy = 0.72
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	# Reflexo de fundo embolasa o shader do Compatibility renderer no Android;
+	# sem céu procedural ele não agrega nada ao visual.
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if low_memory_android else Environment.REFLECTION_SOURCE_BG
 	# Filme/ajustes ficam só no desktop: no Compatibility de Android podem
 	# estourar o branco e apagar completamente a cena 3D.
 	if not low_memory_android:
