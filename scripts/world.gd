@@ -3085,10 +3085,11 @@ func _build_hud() -> void:
 	prompt_label.anchor_left = 0.5
 	prompt_label.anchor_right = 0.5
 	prompt_label.anchor_top = 0.78
-	prompt_label.position = Vector2(-210, 0)
-	prompt_label.size = Vector2(420, 48)
+	prompt_label.position = Vector2(-160, 0)
+	prompt_label.size = Vector2(320, 42)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 14)
+	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt_label.add_theme_font_size_override("font_size", 12)
 	prompt_label.add_theme_color_override("font_color", Color("f0d39a"))
 	ui_root.add_child(prompt_label)
 	toast_label = Label.new()

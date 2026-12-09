@@ -35,6 +35,11 @@ class AndroidMultitouchControlTests(unittest.TestCase):
         self.assertIn('as TouchActionControl', self.world)
         self.assertIn('button.set_display_text(touch_labels[action])', self.world)
 
+    def test_gameplay_hint_stays_clear_of_left_hud_panel(self):
+        self.assertIn('prompt_label.position = Vector2(-160, 0)', self.world)
+        self.assertIn('prompt_label.size = Vector2(320, 42)', self.world)
+        self.assertIn('prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART', self.world)
+
 
 if __name__ == "__main__":
     unittest.main()
