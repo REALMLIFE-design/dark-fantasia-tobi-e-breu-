@@ -2238,7 +2238,8 @@ class PortCombatSliceContracts(unittest.TestCase):
         enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
         self.assertIn('class PortEnemy', enemy)
         self.assertIn('private static final float AGGRO_RADIUS = 18f;', enemy)
-        self.assertIn('hero.takeDamage(8);', enemy)
+        self.assertIn('hero.takeDamage(damage);', enemy)
+        self.assertIn('public int damage = 8;', enemy)
         self.assertIn('dead = true;', enemy)
 
     def test_port_game_integrates_sword_combat_and_hud(self):
@@ -2348,10 +2349,31 @@ class PortEnemyWaveSliceContracts(unittest.TestCase):
         self.assertIn('private static final float WAVE_RESPAWN_DELAY = 4f;', game)
         self.assertIn('private static final float[][] ENEMY_SPAWN_SPOTS', game)
         self.assertIn('private void updateWaveRespawn(float delta)', game)
-        self.assertIn('enemies.get(i).revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);', game)
+        self.assertIn('enemy.revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);', game)
         self.assertIn('Mapa limpo! Pr\u00f3xima onda chegando...', game)
 
     def test_port_wave_count_is_persisted(self):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('save.putInteger("wave_count", waveCount);', game)
         self.assertIn('save.getInteger("wave_count", 0)', game)
+
+
+class PortWaveDifficultySliceContracts(unittest.TestCase):
+    """Contratos da fatia de dificuldade por onda do porte libGDX (fase 9)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_enemies_scale_with_wave_count(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private static final float WAVE_ENEMY_HP_BONUS = 15f;', game)
+        self.assertIn('private static final int WAVE_ENEMY_DAMAGE_BONUS = 2;', game)
+        self.assertIn('enemy.maxHp = 60f + WAVE_ENEMY_HP_BONUS * waveCount;', game)
+        self.assertIn('enemy.damage = 8 + WAVE_ENEMY_DAMAGE_BONUS * waveCount;', game)
+
+    def test_port_enemy_uses_scaling_damage(self):
+        enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
+        self.assertIn('public int damage = 8;', enemy)
+        self.assertIn('hero.takeDamage(damage);', enemy)
+        self.assertIn('public void revive(float x, float z)', enemy)
+        self.assertIn('hp = maxHp;', enemy)

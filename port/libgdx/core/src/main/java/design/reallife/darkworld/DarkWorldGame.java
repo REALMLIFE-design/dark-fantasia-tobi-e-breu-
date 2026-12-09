@@ -42,6 +42,8 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final float JOYSTICK_DEADZONE = 12f;
     private static final int DEFEATS_PER_LEVEL = 5;
     private static final int LEVEL_HP_BONUS = 20;
+    private static final float WAVE_ENEMY_HP_BONUS = 15f;
+    private static final int WAVE_ENEMY_DAMAGE_BONUS = 2;
     private static final float WAVE_RESPAWN_DELAY = 4f;
     private static final float[][] ENEMY_SPAWN_SPOTS = {{10f, 6f}, {-14f, 8f}, {6f, -16f}, {-9f, -11f}, {18f, -4f}, {-20f, -3f}};
 
@@ -211,7 +213,10 @@ public class DarkWorldGame extends ApplicationAdapter {
         waveRespawnTimer = -1f;
         waveCount++;
         for (int i = 0; i < enemies.size; i++) {
-            enemies.get(i).revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
+            PortEnemy enemy = enemies.get(i);
+            enemy.maxHp = 60f + WAVE_ENEMY_HP_BONUS * waveCount;
+            enemy.damage = 8 + WAVE_ENEMY_DAMAGE_BONUS * waveCount;
+            enemy.revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
         }
         hudMessage = "ONDA " + (waveCount + 1) + " CHEGOU! Inimigos mais fortes estão por vir.";
         saveProgress();
