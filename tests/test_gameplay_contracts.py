@@ -1855,3 +1855,38 @@ class PrincessAzulanRelationshipContracts(unittest.TestCase):
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
         self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+
+
+class GuildCompanionStanceContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_stance_toggles_between_aggressive_and_protection_in_menu(self):
+        self.assertIn('var companion_stance := "protegendo"', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('_set_companion_stance.bind("agressivo")', self.world)
+        self.assertIn('_set_companion_stance.bind("protegendo")', self.world)
+        self.assertIn('MODO DE BATALHA DA COMPANHIA', self.world)
+        self.assertIn('"MODO AGRESSIVO"', self.world)
+        self.assertIn('"MODO PROTE\u00c7\u00c3O"', self.world)
+        self.assertIn('aggressive_stance_button.disabled = companion_stance == "agressivo"', self.world)
+        self.assertIn('protecting_stance_button.disabled = companion_stance == "protegendo"', self.world)
+
+    def test_stance_changes_combat_behavior_while_preserving_default(self):
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 16)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 4.5', self.world)
+        self.assertIn('var stance_radius := 10.0 if companion_stance == "agressivo" else 7.0', self.world)
+        self.assertIn('combat_target.take_damage(12)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.0', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 12)', self.world)
+        self.assertIn('combat_target.take_damage(10)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 6.0', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.5', self.world)
+
+    def test_stance_is_persisted_and_existing_systems_are_preserved(self):
+        self.assertIn('cfg.set_value("guild", "companion_stance", companion_stance)', self.world)
+        self.assertIn('cfg.get_value("guild", "companion_stance", "protegendo")', self.world)
+        self.assertIn('companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('func _princess_interact() -> void:', self.world)
