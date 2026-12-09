@@ -3158,7 +3158,7 @@ func _build_hud() -> void:
 		action_btn.position = Vector2(-25, -25)
 		action_btn.size = Vector2(50, 50)
 		action_btn.add_theme_font_size_override("font_size", 19)
-		action_btn.tooltip_text = {"attack":"Ataque","jump":"Pular","interact":"Interagir","dodge":"Esquivar","potion":"Poção","upgrade":"Forjar","inventory":"Mochila","shadow":"Pulso sombrio","guard":"Aparar (janela de 0,38 s)"}[data.a]
+		action_btn.tooltip_text = {"attack":"Ataque","jump":"Pular","interact":"Interagir","dodge":"Esquivar","potion":"Poção","upgrade":"Forjar","inventory":"Mochila","shadow":"Pulso sombrio","guard":"Aparar (janela de 0,38 s)","sniff":"Faro de Breu"}[data.a]
 		var action_fill := Color(0.055, 0.071, 0.064, 0.97)
 		var action_accent := Color("9a8058")
 		if data.a == "attack":
@@ -3227,7 +3227,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		return
 	var mobile := OS.has_feature("mobile") or viewport_size.x < 900.0
 	var joystick := ui_root.get_node_or_null("VirtualJoystick") as Control
-	var touch_actions := ["attack", "jump", "interact", "dodge", "potion", "upgrade", "inventory", "shadow", "guard"]
+	var touch_actions := ["attack", "jump", "interact", "dodge", "potion", "upgrade", "inventory", "shadow", "guard", "sniff"]
 	if not mobile:
 		if joystick:
 			joystick.visible = false
@@ -3263,7 +3263,8 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 			"shadow": [Vector2(0.88, 0.59), 54.0],
 			"upgrade": [Vector2(0.68, 0.96), 50.0],
 			"inventory": [Vector2(0.88, 0.96), 50.0],
-			"guard": [Vector2(0.78, 0.48), 52.0]
+			"guard": [Vector2(0.78, 0.48), 52.0],
+			"sniff": [Vector2(0.48, 0.86), 48.0]
 		}
 	else:
 		action_layout = {
@@ -3275,7 +3276,8 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 			"shadow": [Vector2(0.82, 0.675), 56.0],
 			"upgrade": [Vector2(0.66, 0.68), 52.0],
 			"inventory": [Vector2(0.66, 0.82), 52.0],
-			"guard": [Vector2(0.75, 0.60), 54.0]
+			"guard": [Vector2(0.75, 0.60), 54.0],
+			"sniff": [Vector2(0.56, 0.91), 50.0]
 		}
 	for action in action_layout:
 		var button := ui_root.get_node_or_null("TouchAction_" + action) as Button
@@ -3290,7 +3292,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		var touch_labels := {
 			"attack":"⚔\nATACAR", "jump":"↟\nPULAR", "interact":"E\nUSAR",
 			"dodge":"◇\nROLAR", "potion":"✚\nCURA", "shadow":"✦\nBREU",
-			"upgrade":"⚒\nFORJAR", "inventory":"▣\nMOCHILA", "guard":"◉\nDEF"
+			"upgrade":"⚒\nFORJAR", "inventory":"▣\nMOCHILA", "guard":"◉\nDEF", "sniff":"≈\nFARO"
 		}
 		button.text = touch_labels[action]
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
