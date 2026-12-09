@@ -2113,3 +2113,43 @@ class CompanyBondMilestoneRewardContracts(unittest.TestCase):
         self.assertIn('Marcos do v\u00ednculo: %d/3 resgatados', self.world)
         self.assertIn('_company_bond_level(), company_battle_xp, _company_bond_rewards_claimed()]', self.world)
         self.assertIn('V\u00ednculo de batalha: N\u00edvel %d  \u2022  %d/60 XP', self.world)
+
+
+class CameraFrustumCullingContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_camera_culling_state_and_tuning_exist(self):
+        self.assertIn('var camera_cull_enabled := true', self.world)
+        self.assertIn('var camera_cull_accum := 0.0', self.world)
+        self.assertIn('const CAMERA_CULL_INTERVAL := 0.25', self.world)
+        self.assertIn('const CAMERA_CULL_MAX_DISTANCE := 120.0', self.world)
+        self.assertIn('const CAMERA_CULL_NPC_NAMES: Array[String]', self.world)
+        self.assertIn('"Princesa de Azulan"', self.world)
+        self.assertIn('"Mercador Otílio"', self.world)
+
+    def test_camera_culling_runs_throttled_from_world_process(self):
+        self.assertIn('func _update_camera_culling(delta: float) -> void:', self.world)
+        self.assertIn('if not camera_cull_enabled or not game_started:', self.world)
+        self.assertIn('if camera_cull_accum < CAMERA_CULL_INTERVAL:', self.world)
+        self.assertIn('var active_camera := get_viewport().get_camera_3d()', self.world)
+        self.assertIn('_update_guild_companion_followers(delta)\n\t_update_guild_companion_combat(delta)\n\t_update_camera_culling(delta)', self.world)
+
+    def test_camera_culling_checks_frustum_and_max_distance(self):
+        self.assertIn('func _apply_camera_cull_to_node(cull_node: Node3D, active_camera: Camera3D) -> void:', self.world)
+        self.assertIn('if cull_node.global_position.distance_to(active_camera.global_position) > CAMERA_CULL_MAX_DISTANCE:', self.world)
+        self.assertIn('active_camera.is_position_in_frustum(cull_node.global_position + Vector3(0.0, 1.0, 0.0))', self.world)
+        self.assertIn('active_camera.is_position_in_frustum(cull_node.global_position + Vector3(0.0, 2.6, 0.0))', self.world)
+
+    def test_camera_culling_respects_game_logic_and_dead_nodes(self):
+        self.assertIn('if bool(cull_node.get("dead")):', self.world)
+        self.assertIn('if cull_node.has_meta("camera_cull_hidden"):', self.world)
+        self.assertIn('if not cull_node.has_meta("camera_cull_hidden") and cull_node.visible:', self.world)
+        self.assertIn('cull_node.remove_meta("camera_cull_hidden")', self.world)
+        self.assertIn('cull_node.set_meta("camera_cull_hidden", true)', self.world)
+
+    def test_camera_culling_only_iterates_enemies_and_named_npcs(self):
+        self.assertIn('for enemy in enemies:\n\t\t_apply_camera_cull_to_node(enemy, active_camera)', self.world)
+        self.assertIn('for cull_npc_name in CAMERA_CULL_NPC_NAMES:\n\t\t_apply_camera_cull_to_node(get_node_or_null(cull_npc_name), active_camera)', self.world)
+        self.assertIn('var enemies: Array[Node3D] = []', self.world)
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
