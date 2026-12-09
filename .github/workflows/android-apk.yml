@@ -64,7 +64,8 @@ jobs:
       - name: Baixar Godot e templates
         run: |
           mkdir -p /tmp/godot
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          GODOT_TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$GODOT_TEMPLATES_DIR" /tmp/godot-template-package
 
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O /tmp/godot.zip
 
@@ -72,7 +73,16 @@ jobs:
 
           unzip -q /tmp/godot.zip -d /tmp/godot
 
-          unzip -q /tmp/templates.tpz -d "$HOME/.local/share/godot/export_templates/4.3.stable"
+          unzip -q /tmp/templates.tpz -d /tmp/godot-template-package
+
+          ANDROID_TEMPLATE_DIR=$(find /tmp/godot-template-package -type f -name android_debug.apk -print -quit | xargs -r dirname)
+          if [ -z "$ANDROID_TEMPLATE_DIR" ]; then
+            echo "ERRO: android_debug.apk não encontrado no pacote de templates"
+            exit 1
+          fi
+          cp -a "$ANDROID_TEMPLATE_DIR"/. "$GODOT_TEMPLATES_DIR"/
+          test -f "$GODOT_TEMPLATES_DIR/android_debug.apk"
+          test -f "$GODOT_TEMPLATES_DIR/android_release.apk"
 
           GODOT_BIN=$(find /tmp/godot -type f -name 'Godot_v4.3-stable_linux.x86_64' -print -quit)
 
