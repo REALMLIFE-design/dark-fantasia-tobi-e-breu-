@@ -2877,6 +2877,8 @@ func _build_hud() -> void:
 	var quest_panel_style := _hud_panel_texture_style(Color("fff0d7"))
 	var status_panel_style := _hud_panel_texture_style(Color("d7e8df"))
 	var progress_panel_style := _hud_panel_texture_style(Color("f2dfbd"))
+	progress_panel_style.content_margin_top = 4.0
+	progress_panel_style.content_margin_bottom = 4.0
 	var button_normal := _ui_button_texture_style(Color("e8d2aa"))
 	var button_hover := _ui_button_texture_style(Color("fff0d7"))
 	var button_pressed := _ui_button_texture_style(Color("c9a36c"))
@@ -2989,7 +2991,7 @@ func _build_hud() -> void:
 	xp_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_XP_TEXTURE))
 	progress_box.add_child(xp_bar)
 	inventory_label = Label.new()
-	inventory_label.text = "POÇÕES %d   •   FRAGMENTOS %d   •   ESPADA +%d" % [potions, shards, weapon_level]
+	inventory_label.text = "POÇÕES %d  •  FRAG. %d  •  ESPADA +%d" % [potions, shards, weapon_level]
 	inventory_label.add_theme_font_size_override("font_size", 9)
 	inventory_label.add_theme_color_override("font_color", Color("b9c1b5"))
 	progress_box.add_child(inventory_label)
@@ -3023,7 +3025,7 @@ func _build_hud() -> void:
 
 	combo_label = Label.new()
 	combo_label.name = "ComboLabel"
-	combo_label.position = Vector2(18, 292)
+	combo_label.position = Vector2(18, 302)
 	combo_label.text = "COMBO  •  pronto"
 	combo_label.add_theme_font_size_override("font_size", 10)
 	combo_label.add_theme_color_override("font_color", Color("d8b77c"))
@@ -3198,6 +3200,10 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 	if not mobile:
 		if joystick:
 			joystick.visible = false
+		var desktop_shadow_label := ui_root.get_node_or_null("ShadowSkillLabel") as Label
+		var desktop_sniff_label := ui_root.get_node_or_null("SniffSkillLabel") as Label
+		if desktop_shadow_label: desktop_shadow_label.visible = true
+		if desktop_sniff_label: desktop_sniff_label.visible = true
 		for action in touch_actions:
 			var desktop_hidden_button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 			if desktop_hidden_button:
@@ -3208,6 +3214,12 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		return
 	if joystick:
 		joystick.visible = true
+	# Os botões já identificam Pulso e Faro no toque; os atalhos de teclado
+	# ficam ocultos no celular para não ocupar a zona do analógico.
+	var mobile_shadow_label := ui_root.get_node_or_null("ShadowSkillLabel") as Label
+	var mobile_sniff_label := ui_root.get_node_or_null("SniffSkillLabel") as Label
+	if mobile_shadow_label: mobile_shadow_label.visible = false
+	if mobile_sniff_label: mobile_sniff_label.visible = false
 	for action in touch_actions:
 		var touch_button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
 		if touch_button:
@@ -3281,7 +3293,7 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		progress.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
 	var combo := ui_root.get_node_or_null("ComboLabel") as Label
 	if combo:
-		combo.position = Vector2(14, 282)
+		combo.position = Vector2(14, 302)
 	var grove := ui_root.get_node_or_null("WhisperGroveLabel") as Label
 	if grove:
 		grove.position = Vector2(14, 302)
@@ -4685,10 +4697,10 @@ func _hud_panel_texture_style(tint: Color) -> StyleBoxTexture:
 	style.texture_margin_bottom = 16.0
 	style.modulate_color = tint
 	style.draw_center = true
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
-	style.content_margin_top = 13.0
-	style.content_margin_bottom = 13.0
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 7.0
+	style.content_margin_bottom = 7.0
 	return style
 
 
@@ -5934,7 +5946,7 @@ func _update_inventory() -> void:
 		xp_bar.max_value = xp_needed - ((level - 1) * 100)
 		xp_bar.value = current_level_xp
 	if inventory_label:
-		inventory_label.text = "POÇÕES %d  •  FRAGMENTOS %d  •  ESPADA +%d" % [potions, shards, weapon_level]
+		inventory_label.text = "POÇÕES %d  •  FRAG. %d  •  ESPADA +%d" % [potions, shards, weapon_level]
 	if inventory_details:
 		inventory_details.text = "CONSUMÍVEIS\nPoções de vida: %d\n\nMATERIAIS\nFragmentos Rubros: %d\nOrelhas de Goblin: %d\nErvas do Pântano: %d\nEssência Sombria: %d\n\nEQUIPAMENTO\nEspada de Tobi: nível %d — dano %d\nArmadura do Guardião: nível %d — bônus +%d vida\nVida máxima: %d\n\nNÍVEL %d  •  %d/%d XP" % [potions, shards, goblin_ears, swamp_herbs, dark_essence, weapon_level, 35 + weapon_level * 10 + (level - 1) * 3 + attr_strength * 2, armor_level, armor_level * 20, 100 + (level - 1) * 12 + armor_level * 20 + attr_vigor * 6, level, current_level_xp, xp_needed - ((level - 1) * 100)]
 

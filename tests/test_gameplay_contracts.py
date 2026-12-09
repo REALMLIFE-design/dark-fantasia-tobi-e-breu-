@@ -1150,6 +1150,13 @@ class InterfaceVisibilityAndTextureContracts(unittest.TestCase):
         self.assertIn("_hud_bar_fill_style(HUD_HEALTH_TEXTURE)", world)
         self.assertIn("action_btn.icon_texture = HUD_POTION_ICON", world)
 
+    def test_mobile_hud_compacts_resource_row_and_hides_keyboard_hints(self):
+        world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
+        self.assertIn('"POÇÕES %d  •  FRAG. %d  •  ESPADA +%d"', world)
+        self.assertIn('if mobile_shadow_label: mobile_shadow_label.visible = false', world)
+        self.assertIn('if mobile_sniff_label: mobile_sniff_label.visible = false', world)
+        self.assertIn('progress_panel_style.content_margin_bottom = 4.0', world)
+
 
 class MobileFirstAllScreensContracts(unittest.TestCase):
     def test_boot_menu_has_touch_sized_buttons_and_vertical_scroll(self):
