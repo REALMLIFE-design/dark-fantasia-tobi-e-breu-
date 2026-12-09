@@ -40,6 +40,8 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final String SAVE_NAME = "dark-world-port-save";
     private static final float JOYSTICK_MAX_PIXELS = 90f;
     private static final float JOYSTICK_DEADZONE = 12f;
+    private static final int DEFEATS_PER_LEVEL = 5;
+    private static final int LEVEL_HP_BONUS = 20;
 
     private PerspectiveCamera camera;
     private ModelBatch modelBatch;
@@ -56,6 +58,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private String hudMessage = "DARK WORLD \u2014 PORTE libGDX \u2022 toque no ch\u00e3o para andar, toque num inimigo para golpear";
     private float swordCooldown = 0f;
     private int defeatedCount = 0;
+    private int heroLevel = 1;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
     private boolean joystickActive = false;
@@ -159,6 +162,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         swordCooldown = SWORD_COOLDOWN;
         if (target.dead) {
             defeatedCount++;
+            checkLevelUp();
             hudMessage = "Criatura corrompida derrotada! Total: " + defeatedCount;
             saveProgress();
         } else {
@@ -182,6 +186,17 @@ public class DarkWorldGame extends ApplicationAdapter {
         return nearest;
     }
 
+    private void checkLevelUp() {
+        if (defeatedCount % DEFEATS_PER_LEVEL != 0) {
+            return;
+        }
+        heroLevel++;
+        hero.maxHp += LEVEL_HP_BONUS;
+        hero.hp = hero.maxHp;
+        hudMessage = "TOBI SUBIU DE NÍVEL! Nível " + heroLevel
+            + " • Vida máxima: " + hero.maxHp;
+    }
+
     private void saveProgress() {
         Preferences save = Gdx.app.getPreferences(SAVE_NAME);
         save.putFloat("hero_hp", (float) hero.hp);
@@ -189,6 +204,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putFloat("hero_z", hero.position.z);
         save.putBoolean("hero_fallen", hero.fallen);
         save.putInteger("defeated_count", defeatedCount);
+        save.putInteger("hero_level", heroLevel);
+        save.putInteger("hero_max_hp", hero.maxHp);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -216,6 +233,10 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero.instance.transform.setTranslation(hero.position);
         moveTarget.set(hero.position);
         defeatedCount = save.getInteger("defeated_count", 0);
+        heroLevel = Math.max(1, save.getInteger("hero_level", 1));
+        hero.maxHp = Math.max(PortHero.MAX_HP,
+            Math.min(PortHero.MAX_HP + 50 * LEVEL_HP_BONUS, save.getInteger("hero_max_hp", PortHero.MAX_HP)));
+        hero.hp = Math.min(hero.hp, hero.maxHp);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
@@ -305,7 +326,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         modelBatch.end();
 
         hudBatch.begin();
-        String hpLine = hero.fallen ? "TOBI CAIU \u2014 toque para renascer" : "Vida de Tobi: " + hero.hp + "/" + PortHero.MAX_HP;
+        String hpLine = hero.fallen ? "TOBI CAIU \u2014 toque para renascer"
+            : "Vida de Tobi: " + hero.hp + "/" + hero.maxHp + " • Nível " + heroLevel;
         hudFont.draw(hudBatch, hpLine, 24f, Gdx.graphics.getHeight() - 24f);
         hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 48f);
         if (joystickActive) {

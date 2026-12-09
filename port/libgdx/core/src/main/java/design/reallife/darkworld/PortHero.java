@@ -20,6 +20,7 @@ public class PortHero {
     public final ModelInstance instance;
     public final Vector3 position = new Vector3(0f, 1.25f, 0f);
     public int hp = MAX_HP;
+    public int maxHp = MAX_HP;
     public boolean fallen = false;
     private final Color baseColor = new Color(0.55f, 0.42f, 0.31f, 1f);
     private float hurtFlashTimer = 0f;
@@ -52,7 +53,7 @@ public class PortHero {
     }
 
     public void respawn() {
-        hp = MAX_HP;
+        hp = maxHp;
         fallen = false;
         position.set(0f, 1.25f, 0f);
         instance.transform.setTranslation(position);
