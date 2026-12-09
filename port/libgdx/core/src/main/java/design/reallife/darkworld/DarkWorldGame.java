@@ -279,7 +279,7 @@ public class DarkWorldGame extends ApplicationAdapter {
                 ? "ONDA " + (waveCount + 1) + " CHEGOU! UM GUARDIÃO DE ELITE lidera o ataque!"
                 : "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam.";
         }
-            + " Fragmentos de alma: " + soulFragments;
+        hudMessage += " Fragmentos de alma: " + soulFragments;
         saveProgress();
     }
 
