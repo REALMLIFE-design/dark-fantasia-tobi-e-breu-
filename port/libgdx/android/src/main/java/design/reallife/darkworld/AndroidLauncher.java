@@ -13,6 +13,6 @@ public class AndroidLauncher extends AndroidApplication {
         config.useAccelerometer = false;
         config.useCompass = false;
         config.useWakelock = true;
-        initialize(new DarkWorldGame(), config);
+        initialize(new DarkWorldGame2D(), config);
     }
 }

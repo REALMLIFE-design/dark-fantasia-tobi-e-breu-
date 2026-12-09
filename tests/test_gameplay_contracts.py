@@ -2355,3 +2355,36 @@ class PortEnemyWaveSliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('save.putInteger("wave_count", waveCount);', game)
         self.assertIn('save.getInteger("wave_count", 0)', game)
+
+
+class Port2DSliceContracts(unittest.TestCase):
+    """Contratos da fatia 2D do porte libGDX (fase 8)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_2d_game_exists_with_orthogonal_view(self):
+        game = (self.port / "DarkWorldGame2D.java").read_text(encoding="utf-8")
+        self.assertIn('public class DarkWorldGame2D extends ApplicationAdapter', game)
+        self.assertIn('new OrthographicCamera(VIEW_HEIGHT * aspectRatio(), VIEW_HEIGHT)', game)
+        self.assertIn('new SpriteBatch();', game)
+        self.assertIn('camera.unproject(unprojectPoint);', game)
+
+    def test_port_2d_has_no_external_assets(self):
+        game = (self.port / "DarkWorldGame2D.java").read_text(encoding="utf-8")
+        self.assertIn('private Texture makeGroundTexture()', game)
+        self.assertIn('private Texture makeCircleTexture(Color color)', game)
+        self.assertIn('new Pixmap(64, 64, Pixmap.Format.RGBA8888)', game)
+
+    def test_port_2d_keeps_full_game_loop_contracts(self):
+        game = (self.port / "DarkWorldGame2D.java").read_text(encoding="utf-8")
+        self.assertIn('x < Gdx.graphics.getWidth() / 3f', game)
+        self.assertIn('private static final int DEFEATS_PER_LEVEL = 5;', game)
+        self.assertIn('private static final float WAVE_RESPAWN_DELAY = 4f;', game)
+        self.assertIn('private static final String SAVE_NAME = "dark-world-port-2d-save";', game)
+        self.assertIn('"TOBI CAIU \\u2014 toque para renascer"', game)
+
+    def test_port_android_launcher_runs_2d_game_and_3d_survives(self):
+        launcher = ROOT / "port" / "libgdx" / "android" / "src" / "main" / "java" / "design" / "reallife" / "darkworld" / "AndroidLauncher.java"
+        self.assertIn('initialize(new DarkWorldGame2D(), config);', launcher.read_text(encoding="utf-8"))
+        self.assertTrue((self.port / "DarkWorldGame.java").exists())
