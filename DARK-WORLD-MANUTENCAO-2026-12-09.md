@@ -18,16 +18,17 @@ Data: 2026-12-09
 - Durante a derrota, movimento, salto e ações de gameplay por toque/teclado ficam bloqueados até o respawn.
 - A arte, as cenas originais do mundo, texturas e arquivos de recursos visuais não foram modificados. Foi adicionada uma cena de front-end que usa o script de interface existente.
 - Contratos automatizados do workflow Android foram alinhados ao workflow atual. O teste de dimensões PNG passou a ler IHDR com Python padrão e deixou de depender de Pillow.
+- A primeira compilação Android no GitHub Actions ficou parada instalando o template Gradle. Como o projeto usa o APK padrão do Godot e não depende de plugins Android, o workflow foi simplificado para exportar pelo template pré-compilado, sem a instalação Gradle.
 - Durante uma atualização do relatório, o arquivo foi brevemente recriado; a versão anterior está preservada em `../dark-world-backups/20261209T190414Z/before-final-report/`. Nenhum arquivo original do jogo foi apagado.
 
 ## Problemas e pendências
 
 - Não há executável Godot 4.3, Java, Android SDK ou `adb` neste ambiente. A sintaxe GDScript, abertura de cenas, compilação do shader e execução Android não foram verificadas no motor.
-- O APK não foi gerado por falta de Godot, Java e Android SDK neste ambiente. O código será enviado ao GitHub nesta entrega autorizada; nenhum workflow remoto foi acionado.
+- A primeira tentativa remota de APK ainda está em execução em `https://github.com/REALMLIFE-design/dark-fantasia-tobi-e-breu-/actions/runs/48383359145`. O workflow atualizado será iniciado ao enviar esta correção; o APK só será considerado pronto após a execução terminar e o artefato ser conferido.
 - Ataques usam distância/direção sem checagem de linha de visão; impactos através de obstáculos continuam possíveis e precisam de teste no jogo.
 - A IA dos inimigos usa perseguição direta, sem pathfinding. Animações e modelos são majoritariamente procedurais; GLBs externos seguem ausentes, incluindo `ancient_tree.glb`, que tem fallback procedural.
 - Login Google e multiplayer continuam placeholders. Controles, HUD e desempenho precisam de teste em Android físico; não houve ajuste visual ou perfil de desempenho nesta etapa.
-- O workflow `.github/workflows/extrair-projeto.yml` tem permissão para criar commit e fazer push; foi mantido intacto e não executado.
+- O workflow `.github/workflows/extrair-projeto.yml` tem permissão para criar commit e fazer push; foi mantido intacto e não acionado manualmente.
 
 ## Testes realizados
 

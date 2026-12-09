@@ -84,36 +84,6 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Configurar preset Android
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          path = Path(os.environ["PROJECT_PATH"]) / "export_presets.cfg"
-          content = path.read_text(encoding="utf-8")
-
-          content, count = re.subn(
-              r'(?m)^(\s*gradle_build/use_gradle_build\s*=\s*)false\s*$',
-              r'\1true',
-              content
-          )
-
-          if count == 0 and not re.search(
-              r'(?m)^\s*gradle_build/use_gradle_build\s*=\s*true\s*$',
-              content
-          ):
-              raise SystemExit("ERRO: opção Use Gradle Build não encontrada")
-
-          path.write_text(content, encoding="utf-8")
-          print("Gradle Build ativado.")
-          PY
-
-      - name: Instalar template Android do projeto
-        run: |
-          "$GODOT_BIN" --headless --path "$PROJECT_PATH" --install-android-build-template
-
       - name: Gerar APK
         run: |
           mkdir -p "$PROJECT_PATH/build"

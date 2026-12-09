@@ -376,12 +376,15 @@ class AndroidBuildContracts(unittest.TestCase):
 
     def test_github_actions_build_can_be_started_manually_and_uploads_apk(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
+        preset = (ROOT / 'export_presets.cfg').read_text(encoding='utf-8')
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn('java-version: \'17\'', workflow)
         self.assertIn('Godot_v4.3-stable_linux.x86_64.zip', workflow)
         self.assertIn('--export-debug "Android"', workflow)
         self.assertIn('actions/upload-artifact@v4', workflow)
         self.assertIn('build/TobiEBreu.apk', workflow)
+        self.assertNotIn('--install-android-build-template', workflow)
+        self.assertIn('gradle_build/use_gradle_build=false', preset)
 
     def test_github_actions_uses_root_project_or_extracts_the_archive(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
