@@ -70,6 +70,8 @@ public class DarkWorldGame extends ApplicationAdapter {
     private int waveCount = 0;
     private int soulFragments = 0;
     private int potionCount = 0;
+    private boolean breuAwakened = false;
+    private boolean breuDefeated = false;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -180,7 +182,12 @@ public class DarkWorldGame extends ApplicationAdapter {
         if (target.dead) {
             defeatedCount++;
             checkLevelUp();
-            hudMessage = "Criatura corrompida derrotada! Total: " + defeatedCount;
+            if (breuAwakened && !breuDefeated && target.elite && waveCount == 10) {
+                breuDefeated = true;
+                hudMessage = "BREU FOI DERROTADO! A lenda de Tobi e Breu completa seu ciclo — VITÓRIA!";
+            } else {
+                hudMessage = "Criatura corrompida derrotada! Total: " + defeatedCount;
+            }
             saveProgress();
         } else {
             hudMessage = "Golpe de espada! Vida do inimigo: " + (int) target.hp + "/" + (int) target.maxHp;
@@ -257,13 +264,22 @@ public class DarkWorldGame extends ApplicationAdapter {
                 enemy.maxHp += 80f;
                 enemy.damage += 8;
                 enemy.elite = true;
+                if (waveCount == 10) {
+                    enemy.maxHp += 300f;
+                    enemy.damage += 25;
+                    breuAwakened = true;
+                }
             }
             enemy.revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
         }
-        hudMessage = eliteWave
-            ? "ONDA " + (waveCount + 1) + " CHEGOU! UM GUARDIÃO DE ELITE lidera o ataque!"
-            : "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam."
-            + " Fragmentos de alma: " + soulFragments;
+        if (breuAwakened && waveCount == 10) {
+            hudMessage = "BREU DESPERTOU! O senhor das trevas lidera a onda final!";
+        } else {
+            hudMessage = eliteWave
+                ? "ONDA " + (waveCount + 1) + " CHEGOU! UM GUARDIÃO DE ELITE lidera o ataque!"
+                : "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam.";
+        }
+        hudMessage += " Fragmentos de alma: " + soulFragments;
         saveProgress();
     }
 
@@ -340,6 +356,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("wave_count", waveCount);
         save.putInteger("soul_fragments", soulFragments);
         save.putInteger("potion_count", potionCount);
+        save.putBoolean("breu_defeated", breuDefeated);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -374,6 +391,10 @@ public class DarkWorldGame extends ApplicationAdapter {
         waveCount = Math.max(0, save.getInteger("wave_count", 0));
         soulFragments = Math.max(0, save.getInteger("soul_fragments", 0));
         potionCount = Math.max(0, Math.min(MAX_POTIONS, save.getInteger("potion_count", 0)));
+        breuDefeated = save.getBoolean("breu_defeated", false);
+        if (breuDefeated) {
+            breuAwakened = true;
+        }
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
@@ -465,8 +486,8 @@ public class DarkWorldGame extends ApplicationAdapter {
 
         hudBatch.begin();
         String hpLine = hero.fallen ? "TOBI CAIU \u2014 toque para renascer"
-            : "Vida de Tobi: " + hero.hp + "/" + hero.maxHp + " • Nível " + heroLevel
-            + " • Fragmentos: " + soulFragments;
+            : (breuDefeated ? "VITÓRIA! " : "") + "Vida de Tobi: " + hero.hp + "/" + hero.maxHp
+            + " • Nível " + heroLevel + " • Fragmentos: " + soulFragments;
         hudFont.draw(hudBatch, hpLine, 24f, Gdx.graphics.getHeight() - 24f);
         hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 48f);
         if (joystickActive) {

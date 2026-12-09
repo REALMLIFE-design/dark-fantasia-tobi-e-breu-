@@ -1,12 +1,31 @@
-# Dark World — porte libGDX (fase 2: fatia vertical)
+# Dark World — porte libGDX (arco de jogo completo em 3D)
 
-Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: libGDX/Java). O jogo original em Godot 4.3 permanece **intacto** nas branches de feature; este projeto vive apenas nas branches `port/**`. Plano completo em `docs/PLANO-PORTE-OUTRO-MOTOR-PTBR.md`.
+Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: libGDX/Java, versão exclusivamente 3D). O jogo original em Godot 4.3 permanece **intacto** nas branches de feature; este projeto vive apenas nas branches `port/**`. Plano completo em `docs/PLANO-PORTE-OUTRO-MOTOR-PTBR.md`.
+
+## O jogo hoje (loop completo)
+
+- **Mundo 3D** procedural com câmera de perseguição e herói Tobi controlado por toque.
+- **Controles**: joystick virtual no terço esquerdo (analógico, com zona morta), tap no lado direito para andar/golpear e botão POÇÃO no canto inferior direito.
+- **Combate**: espada 25 de dano (alcance 2,4, recarga 0,4s); inimigos com aggro, perseguição e ataque por contato; flash de dano; queda e renascimento do herói.
+- **Bestiário original**: Goblin (rápido/fraco), Corrompido (padrão) e Guardião (lento/forte), com cor, tamanho, vida e dano próprios.
+- **Ondas infinitas**: mapa limpo → nova onda em 4s nos spawns originais; dificuldade escala por onda (+15 vida, +2 dano).
+- **Guardião de Elite** lidera cada quinta onda (pisca em dourado).
+- **BREU, o chefão final**, desperta na onda 10; derrotá-lo dá a **VITÓRIA** (persistida), e o endgame continua infinito.
+- **Progressão**: nível a cada 5 derrotas (+20 de vida máxima, cura total).
+- **Economia**: Fragmentos de Alma por onda limpa (2 + nº da onda); poções compradas por 5 fragmentos e curam 30.
+- **Save completo** via `Preferences` (herói, nível, ondas, fragmentos, poções, vitória) com autosave e clamps contra save corrompido.
 
 ## Estado honesto
 
-- **Feito**: esqueleto Gradle (core + android), fatia vertical 3D procedural — chão painterly, herói marrom controlado por toque (tap/pan define o destino), câmera de perseguição, 6 inimigos parados de exemplo, HUD com instrução — e workflow de CI que gera APK debug (`port-libgdx-apk.yml`). Fatia de combate: golpe de espada no toque, inimigos que perseguem/atacam/morrem, flash de dano, queda e renascimento do herói. Fatia de save: progresso persistido via `Preferences` (vida/posição do herói, inimigos vivos/mortos, contador de derrotados) com autosave em pausa, encerramento e eventos de combate.
-- **Não validado ainda**: este ambiente não tem Java/Gradle/SDK Android. A primeira validação real acontece no CI do GitHub (build `assembleDebug`). Nenhum APK foi gerado nem testado até este momento.
-- **Próximas fases**: conversão dos modelos GLB → g3db (fbx-conv), texturas do atlas, HUD touch completo (joystick), combate fiel ao original, conteúdo.
+- **Validado no CI**: build `assembleDebug` verde em todas as fatias (workflow `port-libgdx-apk.yml`), APK debug publicado como artifact a cada push/PR.
+- **Não validado em aparelho físico** (diretriz do projeto proíbe teste em dispositivo): comportamento de toque, performance e feltro do jogo precisam de um teste humano no Android.
+- **Próximas fases**: modelos/texturas do original (GLB → g3db via fbx-conv, atlas de texturas), Sons/música, histórico da campanha.
+
+## Como o APK é gerado
+
+- Push/PR em branches `port/**` com mudanças em `port/libgdx/**` dispara o workflow.
+- O APK debug aparece como **artifact** (`dark-world-port-debug-apk`) na execução do workflow.
+
 
 ## Como o APK é gerado
 
