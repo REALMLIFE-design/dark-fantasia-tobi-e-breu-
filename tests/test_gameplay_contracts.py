@@ -2221,3 +2221,30 @@ class EnginePortKickoffContracts(unittest.TestCase):
         self.assertIn("assembleDebug", workflow)
         self.assertIn("dark-world-port-debug-apk", workflow)
         self.assertIn("port/**", workflow)
+
+
+class PortCombatSliceContracts(unittest.TestCase):
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_hero_has_hp_damage_and_respawn(self):
+        hero = (self.port / "PortHero.java").read_text(encoding="utf-8")
+        self.assertIn('class PortHero', hero)
+        self.assertIn('public static final int MAX_HP = 100;', hero)
+        self.assertIn('public void takeDamage(int amount)', hero)
+        self.assertIn('public void respawn()', hero)
+
+    def test_port_enemy_chases_attacks_and_dies(self):
+        enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
+        self.assertIn('class PortEnemy', enemy)
+        self.assertIn('private static final float AGGRO_RADIUS = 18f;', enemy)
+        self.assertIn('hero.takeDamage(8);', enemy)
+        self.assertIn('dead = true;', enemy)
+
+    def test_port_game_integrates_sword_combat_and_hud(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private static final int SWORD_DAMAGE = 25;', game)
+        self.assertIn('private void attackEnemy(PortEnemy target)', game)
+        self.assertIn('nearestEnemyAt(touchPoint, 2.2f)', game)
+        self.assertIn('Vida de Tobi: "', game)
+        self.assertIn('TOBI CAIU \\u2014 toque para renascer', game)

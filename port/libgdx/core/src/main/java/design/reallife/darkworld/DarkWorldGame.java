@@ -20,36 +20,37 @@ import com.badlogic.gdx.input.GestureDetector;
 import com.badlogic.gdx.input.GestureDetector.GestureAdapter;
 import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Plane;
-import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.Array;
 
 /**
- * Dark World — vertical slice em libGDX (fase 2 do plano de porte).
- * Chão painterly procedural, herói controlado por toque e câmera de perseguição.
- * Modelos GLB do jogo original entram em fases posteriores (conversão g3db).
+ * Dark World — fatia de combate em libGDX (fase 3 do plano de porte).
+ * Herói com vida e golpe de espada no toque; inimigos perseguem, atacam
+ * e morrem. Base para portar os sistemas do jogo original em Godot.
  */
 public class DarkWorldGame extends ApplicationAdapter {
     private static final float GROUND_HALF = 60f;
     private static final float HERO_SPEED = 9f;
+    private static final int SWORD_DAMAGE = 25;
+    private static final float SWORD_COOLDOWN = 0.4f;
+    private static final float SWORD_RANGE = 2.4f;
 
     private PerspectiveCamera camera;
     private ModelBatch modelBatch;
     private Environment environment;
     private Model groundModel;
-    private Model heroModel;
-    private Model enemyModel;
     private ModelInstance ground;
-    private ModelInstance hero;
-    private final Array<ModelInstance> enemies = new Array<>();
-    private final Vector3 heroPosition = new Vector3(0f, 1.25f, 0f);
-    private final Vector3 moveTarget = new Vector3(heroPosition);
+    private final Array<PortEnemy> enemies = new Array<>();
+    private PortHero hero;
+    private final Vector3 moveTarget = new Vector3();
     private final Vector3 touchPoint = new Vector3();
     private final Plane groundPlane = new Plane(new Vector3(0f, 1f, 0f), 0f);
     private SpriteBatch hudBatch;
     private BitmapFont hudFont;
-    private String hudMessage = "DARK WORLD \u2014 PORTE libGDX \u2022 toque para andar";
+    private String hudMessage = "DARK WORLD \u2014 PORTE libGDX \u2022 toque no ch\u00e3o para andar, toque num inimigo para golpear";
+    private float swordCooldown = 0f;
+    private int defeatedCount = 0;
 
     @Override
     public void create() {
@@ -61,8 +62,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         camera = new PerspectiveCamera(62f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         camera.near = 0.5f;
         camera.far = 300f;
-        camera.position.set(heroPosition.x, 12f, heroPosition.z + 14f);
-        camera.lookAt(heroPosition);
+        camera.position.set(0f, 12f, 14f);
+        camera.lookAt(0f, 1f, 0f);
         camera.update();
 
         ModelBuilder builder = new ModelBuilder();
@@ -72,20 +73,13 @@ public class DarkWorldGame extends ApplicationAdapter {
         ground = new ModelInstance(groundModel);
         ground.transform.setTranslation(0f, -0.25f, 0f);
 
-        heroModel = builder.createBox(1.1f, 2.5f, 1.1f,
-            new Material(ColorAttribute.createDiffuse(new Color(0.55f, 0.42f, 0.31f, 1f))),
-            Usage.Position | Usage.Normal);
-        hero = new ModelInstance(heroModel);
-        hero.transform.setTranslation(heroPosition);
+        hero = new PortHero(builder);
+        moveTarget.set(hero.position);
 
-        enemyModel = builder.createBox(1.2f, 2f, 1.2f,
-            new Material(ColorAttribute.createDiffuse(new Color(0.3f, 0.18f, 0.34f, 1f))),
-            Usage.Position | Usage.Normal);
         float[][] enemySpots = {{10f, 6f}, {-14f, 8f}, {6f, -16f}, {-9f, -11f}, {18f, -4f}, {-20f, -3f}};
+        Color enemyTint = new Color(0.3f, 0.18f, 0.34f, 1f);
         for (float[] spot : enemySpots) {
-            ModelInstance enemy = new ModelInstance(enemyModel);
-            enemy.transform.setTranslation(spot[0], 1f, spot[1]);
-            enemies.add(enemy);
+            enemies.add(new PortEnemy(builder, spot[0], spot[1], enemyTint));
         }
 
         hudBatch = new SpriteBatch();
@@ -95,7 +89,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         Gdx.input.setInputProcessor(new GestureDetector(new GestureAdapter() {
             @Override
             public boolean touchDown(float x, float y, int pointer, int button) {
-                setMoveTargetFromScreen(x, y);
+                handleTap(x, y);
                 return true;
             }
 
@@ -107,27 +101,93 @@ public class DarkWorldGame extends ApplicationAdapter {
         }));
     }
 
+    private void handleTap(float screenX, float screenY) {
+        if (hero.fallen) {
+            hero.respawn();
+            hudMessage = "Tobi renasceu! A lenda continua.";
+            return;
+        }
+        Ray pickRay = camera.getPickRay(screenX, screenY);
+        if (!Intersector.intersectRayPlane(pickRay, groundPlane, touchPoint)) {
+            return;
+        }
+        PortEnemy tapped = nearestEnemyAt(touchPoint, 2.2f);
+        if (tapped != null) {
+            attackEnemy(tapped);
+        } else {
+            setMoveTargetFromScreen(screenX, screenY);
+        }
+    }
+
+    private void attackEnemy(PortEnemy target) {
+        if (swordCooldown > 0f) {
+            return;
+        }
+        if (target.position.dst(hero.position) > SWORD_RANGE) {
+            moveTarget.set(target.position.x, hero.position.y, target.position.z);
+            hudMessage = "Aproxime-se para golpear!";
+            return;
+        }
+        target.takeDamage(SWORD_DAMAGE);
+        swordCooldown = SWORD_COOLDOWN;
+        if (target.dead) {
+            defeatedCount++;
+            hudMessage = "Criatura corrompida derrotada! Total: " + defeatedCount;
+        } else {
+            hudMessage = "Golpe de espada! Vida do inimigo: " + (int) target.hp + "/" + (int) target.maxHp;
+        }
+    }
+
+    private PortEnemy nearestEnemyAt(Vector3 worldPoint, float radius) {
+        PortEnemy nearest = null;
+        float nearestDistance = radius;
+        for (PortEnemy enemy : enemies) {
+            if (enemy.dead) {
+                continue;
+            }
+            float distance = enemy.position.dst(worldPoint);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = enemy;
+            }
+        }
+        return nearest;
+    }
+
     private void setMoveTargetFromScreen(float screenX, float screenY) {
+        if (hero.fallen) {
+            return;
+        }
         Ray pickRay = camera.getPickRay(screenX, screenY);
         if (Intersector.intersectRayPlane(pickRay, groundPlane, touchPoint)) {
             float clampedX = Math.max(-GROUND_HALF, Math.min(GROUND_HALF, touchPoint.x));
             float clampedZ = Math.max(-GROUND_HALF, Math.min(GROUND_HALF, touchPoint.z));
-            moveTarget.set(clampedX, 1.25f, clampedZ);
+            moveTarget.set(clampedX, hero.position.y, clampedZ);
         }
     }
 
     @Override
     public void render() {
         float delta = Gdx.graphics.getDeltaTime();
-        Vector3 walkDelta = new Vector3(moveTarget).sub(heroPosition);
-        walkDelta.y = 0f;
-        if (walkDelta.len() > 0.2f) {
-            walkDelta.nor().scl(Math.min(HERO_SPEED * delta, walkDelta.len()));
-            heroPosition.add(walkDelta);
-            hero.transform.setTranslation(heroPosition);
+        if (swordCooldown > 0f) {
+            swordCooldown = Math.max(0f, swordCooldown - delta);
         }
-        camera.position.set(heroPosition.x, 12f, heroPosition.z + 14f);
-        camera.lookAt(heroPosition);
+        hero.update(delta);
+        if (!hero.fallen) {
+            Vector3 walkDelta = new Vector3(moveTarget).sub(hero.position);
+            walkDelta.y = 0f;
+            if (walkDelta.len() > 0.2f) {
+                walkDelta.nor().scl(Math.min(HERO_SPEED * delta, walkDelta.len()));
+                hero.position.add(walkDelta);
+                hero.instance.transform.setTranslation(hero.position);
+            }
+        }
+        for (PortEnemy enemy : enemies) {
+            enemy.update(delta, hero.position, hero);
+        }
+
+        camera.position.set(hero.position.x, 12f, hero.position.z + 14f);
+        camera.lookAt(hero.position);
         camera.update();
 
         Gdx.gl.glViewport(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -136,12 +196,18 @@ public class DarkWorldGame extends ApplicationAdapter {
 
         modelBatch.begin(camera);
         modelBatch.render(ground, environment);
-        modelBatch.render(hero, environment);
-        modelBatch.render(enemies, environment);
+        modelBatch.render(hero.instance, environment);
+        for (PortEnemy enemy : enemies) {
+            if (!enemy.dead) {
+                modelBatch.render(enemy.instance, environment);
+            }
+        }
         modelBatch.end();
 
         hudBatch.begin();
-        hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 24f);
+        String hpLine = hero.fallen ? "TOBI CAIU \u2014 toque para renascer" : "Vida de Tobi: " + hero.hp + "/" + PortHero.MAX_HP;
+        hudFont.draw(hudBatch, hpLine, 24f, Gdx.graphics.getHeight() - 24f);
+        hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 48f);
         hudBatch.end();
     }
 
@@ -156,8 +222,10 @@ public class DarkWorldGame extends ApplicationAdapter {
     public void dispose() {
         modelBatch.dispose();
         groundModel.dispose();
-        heroModel.dispose();
-        enemyModel.dispose();
+        hero.dispose();
+        for (PortEnemy enemy : enemies) {
+            enemy.dispose();
+        }
         hudBatch.dispose();
         hudFont.dispose();
     }
