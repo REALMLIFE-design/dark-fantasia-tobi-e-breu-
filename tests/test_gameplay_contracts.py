@@ -292,6 +292,7 @@ class GameplayContracts(unittest.TestCase):
 
     def test_mobile_compatibility_renderer_and_landscape(self):
         self.assertIn('renderer/rendering_method.mobile="gl_compatibility"', self.project)
+        self.assertIn('textures/vram_compression/import_etc2_astc=true', self.project)
         self.assertIn('window/handheld/orientation=0', self.project)
 
     def test_leviathan_alternates_slam_attack_with_larger_telegraph(self):
