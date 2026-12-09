@@ -261,7 +261,7 @@ class GameplayContracts(unittest.TestCase):
 
     def test_mobile_controls_use_corner_anchoring_and_include_guard(self):
         self.assertIn('HUD_STYLE.place_corner(button, Vector2(1.0, 1.0), center_offset, action_size)', self.world)
-        self.assertIn('"guard": [Vector2(0.75, 0.60), 54.0]', self.world)
+        self.assertIn('"guard": [Vector2(0.76, 0.48), 48.0]', self.world)
         self.assertIn('call_deferred("_on_hud_viewport_resized")', self.world)
 
     def test_in_game_loading_screen_has_animated_background_and_corner_spinner(self):
@@ -778,8 +778,9 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn('joystick.set_script(load("res://scripts/virtual_joystick.gd"))', self.world)
         self.assertIn('action_btn.name = "TouchAction_" + data.a', self.world)
         self.assertIn('"attack":"⚔\\nATACAR"', self.world)
-        self.assertIn('"attack": [Vector2(0.91, 0.855), 78.0]', self.world)
-        self.assertIn('"guard": [Vector2(0.75, 0.60), 54.0]', self.world)
+        self.assertIn('"attack": [Vector2(0.91, 0.855), 76.0]', self.world)
+        self.assertIn('"guard": [Vector2(0.76, 0.48), 48.0]', self.world)
+        self.assertIn('HUD_STYLE.round_button_box(Color(0.045, 0.055, 0.06, 0.94), action_accent, 999)', self.world)
         self.assertIn("OS.has_feature(\"mobile\")", self.world)
 
     def test_mobile_hud_reflows_when_viewport_resizes(self):
@@ -792,6 +793,11 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn("flower_batch.instance_count = 38", self.world)
         self.assertIn('"PainterlyGrassField"', self.world)
         self.assertIn('"MoonlitWildflowers"', self.world)
+
+    def test_android_compatibility_renderer_uses_dark_solid_sky_fallback(self):
+        self.assertIn('Environment.BG_COLOR if low_memory_android else Environment.BG_SKY', self.world)
+        self.assertIn('e.background_color = Color("263b50")', self.world)
+        self.assertIn('quest_panel.size = quest_panel.custom_minimum_size', self.world)
 
     def test_portrait_hud_uses_separated_touch_zones(self):
         self.assertIn('var center_x := minf(132.0, viewport_size.x * 0.28) if portrait else 150.0', self.world)

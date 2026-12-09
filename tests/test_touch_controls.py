@@ -28,8 +28,8 @@ class AndroidMultitouchControlTests(unittest.TestCase):
         self.assertIn("accept_event()", self.control)
 
     def test_landscape_action_buttons_keep_bottom_safe_margin(self):
-        self.assertIn('"dodge": [Vector2(0.79, 0.94), 58.0]', self.world)
-        self.assertIn('"potion": [Vector2(0.96, 0.94), 58.0]', self.world)
+        self.assertIn('"dodge": [Vector2(0.81, 0.93), 52.0]', self.world)
+        self.assertIn('"potion": [Vector2(0.96, 0.94), 54.0]', self.world)
 
     def test_mobile_layout_uses_touch_action_control(self):
         self.assertIn('as TouchActionControl', self.world)

@@ -855,7 +855,10 @@ func _build_environment() -> void:
 	# biome, imported model and quest area inherits the same visual identity.
 	world_environment = WorldEnvironment.new()
 	var e := Environment.new()
-	e.background_mode = Environment.BG_SKY
+	# Procedural skies render as solid white on some Android Compatibility
+	# drivers. Use a dark clear color there so the world never disappears.
+	e.background_mode = Environment.BG_COLOR if low_memory_android else Environment.BG_SKY
+	e.background_color = Color("263b50")
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color("263b50")
@@ -2894,6 +2897,7 @@ func _build_hud() -> void:
 	var hud_viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var hud_compact := hud_viewport_size.x < 700.0
 	quest_panel.custom_minimum_size = Vector2(minf(330.0, maxf(248.0, hud_viewport_size.x * 0.78)), 112 if not hud_compact else 104)
+	quest_panel.size = quest_panel.custom_minimum_size
 	quest_panel.add_theme_stylebox_override("panel", quest_panel_style)
 	ui_root.add_child(quest_panel)
 	var quest_box := VBoxContainer.new()
@@ -2929,6 +2933,7 @@ func _build_hud() -> void:
 	status_panel.name = "PlayerStatusCard"
 	status_panel.position = Vector2(18, 138)
 	status_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 78 if not hud_compact else 72)
+	status_panel.size = status_panel.custom_minimum_size
 	status_panel.add_theme_stylebox_override("panel", status_panel_style)
 	ui_root.add_child(status_panel)
 	var status_box := VBoxContainer.new()
@@ -2972,6 +2977,7 @@ func _build_hud() -> void:
 	progress_panel.name = "ProgressCard"
 	progress_panel.position = Vector2(18, 224)
 	progress_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 58)
+	progress_panel.size = progress_panel.custom_minimum_size
 	progress_panel.add_theme_stylebox_override("panel", progress_panel_style)
 	ui_root.add_child(progress_panel)
 	var progress_box := VBoxContainer.new()
@@ -3148,8 +3154,8 @@ func _build_hud() -> void:
 			action_accent = Color("7fbaa0")
 		elif data.a == "upgrade":
 			action_accent = Color("d0ad6e")
-		action_btn.normal_style = _ui_button_texture_style(action_accent)
-		action_btn.pressed_style = _ui_button_texture_style(Color("f0d49b"))
+		action_btn.normal_style = HUD_STYLE.round_button_box(Color(0.045, 0.055, 0.06, 0.94), action_accent, 999)
+		action_btn.pressed_style = HUD_STYLE.round_button_box(Color("4a3929"), Color("f0d49b"), 999)
 		action_btn.process_mode = Node.PROCESS_MODE_ALWAYS
 		action_btn.action_pressed.connect(_touch_action)
 		ui_root.add_child(action_btn)
@@ -3248,16 +3254,17 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		}
 	else:
 		action_layout = {
-			"attack": [Vector2(0.91, 0.855), 78.0],
-			"jump": [Vector2(0.96, 0.69), 60.0],
-			"interact": [Vector2(0.755, 0.79), 58.0],
-			"dodge": [Vector2(0.79, 0.94), 58.0],
-			"potion": [Vector2(0.96, 0.94), 58.0],
-			"shadow": [Vector2(0.82, 0.675), 56.0],
-			"upgrade": [Vector2(0.66, 0.68), 52.0],
-			"inventory": [Vector2(0.66, 0.82), 52.0],
-			"guard": [Vector2(0.75, 0.60), 54.0],
-			"sniff": [Vector2(0.56, 0.91), 50.0]
+		# Dois pequenos arcos em torno de Ataque deixam uma coluna de ações legível.
+		"attack": [Vector2(0.91, 0.855), 76.0],
+		"jump": [Vector2(0.96, 0.70), 54.0],
+		"interact": [Vector2(0.81, 0.77), 52.0],
+		"dodge": [Vector2(0.81, 0.93), 52.0],
+		"potion": [Vector2(0.96, 0.94), 54.0],
+		"shadow": [Vector2(0.82, 0.62), 50.0],
+		"upgrade": [Vector2(0.68, 0.68), 48.0],
+		"inventory": [Vector2(0.68, 0.82), 48.0],
+		"guard": [Vector2(0.76, 0.48), 48.0],
+		"sniff": [Vector2(0.57, 0.90), 46.0]
 		}
 	for action in action_layout:
 		var button := ui_root.get_node_or_null("TouchAction_" + action) as TouchActionControl
@@ -3284,14 +3291,17 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 	if quest:
 		quest.position = Vector2(12, 12)
 		quest.custom_minimum_size.x = minf(300.0, viewport_size.x * (0.43 if not portrait else 0.78))
+		quest.size.x = quest.custom_minimum_size.x
 	var status := ui_root.get_node_or_null("PlayerStatusCard") as PanelContainer
 	if status:
 		status.position = Vector2(12, 132)
 		status.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
+		status.size.x = status.custom_minimum_size.x
 	var progress := ui_root.get_node_or_null("ProgressCard") as PanelContainer
 	if progress:
 		progress.position = Vector2(12, 216)
 		progress.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
+		progress.size.x = progress.custom_minimum_size.x
 	var combo := ui_root.get_node_or_null("ComboLabel") as Label
 	if combo:
 		combo.position = Vector2(14, 302)
