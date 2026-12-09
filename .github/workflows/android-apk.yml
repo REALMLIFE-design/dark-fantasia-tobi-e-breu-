@@ -94,6 +94,24 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
+      - name: Abrir cenas com Godot headless
+        run: |
+          for SCENE in frontend main; do
+            LOG_PATH="$RUNNER_TEMP/godot-${SCENE}.log"
+            if ! "$GODOT_BIN" --headless \
+              --path "$PROJECT_PATH" \
+              --quit-after 120 \
+              --log-file "$LOG_PATH" \
+              "res://scenes/${SCENE}.tscn"; then
+              cat "$LOG_PATH"
+              exit 1
+            fi
+            if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' "$LOG_PATH"; then
+              cat "$LOG_PATH"
+              exit 1
+            fi
+          done
+
       - name: Gerar APK
         run: |
           mkdir -p "$PROJECT_PATH/build"

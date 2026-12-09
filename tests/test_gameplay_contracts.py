@@ -388,6 +388,8 @@ class AndroidBuildContracts(unittest.TestCase):
         self.assertIn('build/TobiEBreu.apk', workflow)
         self.assertNotIn('--install-android-build-template', workflow)
         self.assertIn('gradle_build/use_gradle_build=false', preset)
+        self.assertIn('Abrir cenas com Godot headless', workflow)
+        self.assertIn('res://scenes/${SCENE}.tscn', workflow)
 
     def test_github_actions_uses_root_project_or_extracts_the_archive(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
