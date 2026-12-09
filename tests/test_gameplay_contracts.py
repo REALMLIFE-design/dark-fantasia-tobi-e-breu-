@@ -310,7 +310,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('shadow={"deadzone":0.5', self.project)
         self.assertIn('{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)}', self.world)
         self.assertIn('elif data.a == "shadow":', self.world)
-        self.assertIn('action_btn.pressed.connect(_touch_action.bind(data.a))', self.world)
+        self.assertIn('action_btn.action_pressed.connect(_touch_action)', self.world)
         self.assertIn('elif action == "shadow": player.do_shadow_pulse()', self.world)
         self.assertIn('Pulso Sombrio pronto', self.world)
 
@@ -1167,9 +1167,10 @@ class TouchInputDeliveryContracts(unittest.TestCase):
         self.assertIn("mouse_filter = Control.MOUSE_FILTER_STOP", joystick)
         self.assertIn("joystick.process_mode = Node.PROCESS_MODE_ALWAYS", world)
         self.assertIn("func _gui_input(event: InputEvent)", joystick)
-        self.assertIn("action_btn.mouse_filter = Control.MOUSE_FILTER_STOP", world)
+        touch_control = (ROOT / "scripts/touch_action_control.gd").read_text(encoding="utf-8")
+        self.assertIn("mouse_filter = Control.MOUSE_FILTER_STOP", touch_control)
         self.assertIn("action_btn.process_mode = Node.PROCESS_MODE_ALWAYS", world)
-        self.assertIn("action_btn.pressed.connect(_touch_action.bind(data.a))", world)
+        self.assertIn("action_btn.action_pressed.connect(_touch_action)", world)
         self.assertIn("Input.action_press(action, strength)", joystick)
         self.assertIn("Input.action_release(action)", joystick)
 
@@ -1324,10 +1325,10 @@ class StartupAndHudRegressionTests(unittest.TestCase):
     def test_mobile_hud_has_live_touch_actions_and_resize_reflow(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         joystick = (ROOT / "scripts/virtual_joystick.gd").read_text(encoding="utf-8")
-        for action in ("attack", "jump", "interact", "dodge", "potion", "upgrade", "inventory", "shadow", "guard"):
+        for action in ("attack", "jump", "interact", "dodge", "potion", "upgrade", "inventory", "shadow", "guard", "sniff"):
             self.assertIn('"TouchAction_" + data.a', world)
             self.assertIn('"%s"' % action, world)
-        self.assertIn('action_btn.pressed.connect(_touch_action.bind(data.a))', world)
+        self.assertIn('action_btn.action_pressed.connect(_touch_action)', world)
         self.assertIn('hud_viewport.size_changed.connect(_on_hud_viewport_resized)', world)
         self.assertIn('desktop_hidden_button.visible = false', world)
         self.assertIn('touch_button.visible = true', world)
