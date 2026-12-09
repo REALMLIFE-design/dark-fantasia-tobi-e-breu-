@@ -1306,6 +1306,7 @@ func _build_hud() -> void:
 		hud.add_child(b)
 
 func _touch_action(action: String) -> void:
+	if not is_instance_valid(player) or player.hp <= 0: return
 	if action == "attack": player.do_attack()
 	elif action == "jump": player.do_jump()
 	elif action == "interact": _interact()
@@ -1341,7 +1342,7 @@ func _process(delta: float) -> void:
 			var river_boss := get_node_or_null("Leviata_do_Lodo")
 			if river_boss and boss_health_bar:
 				boss_health_bar.value = maxf(0.0, float(river_boss.get("hp")))
-	if not is_instance_valid(player): return
+	if not is_instance_valid(player) or player.hp <= 0: return
 	var nearest := 999.0
 	var npc := get_node_or_null("Mestre Azulan")
 	if npc:

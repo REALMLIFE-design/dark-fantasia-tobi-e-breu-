@@ -22,6 +22,9 @@ var page_title: Label
 var status_label: Label
 var room_code_input: LineEdit
 var volume_slider: HSlider
+var menu_status_message := ""
+var last_save_backup_path := ""
+var new_game_confirmation: ConfirmationDialog
 
 
 func _ready() -> void:
@@ -207,10 +210,46 @@ func _on_google_login() -> void:
 
 
 func _start_guest_game() -> void:
-	_start_game(false)
+	_show_main_menu()
+
+
+func _request_new_game() -> void:
+	if is_instance_valid(new_game_confirmation):
+		new_game_confirmation.popup_centered()
+		return
+	if not FileAccess.file_exists(SAVE_PATH):
+		_start_game(true)
+		return
+	var confirmation := ConfirmationDialog.new()
+	new_game_confirmation = confirmation
+	confirmation.title = "Iniciar novo jogo?"
+	confirmation.dialog_text = "O progresso atual será copiado para um backup antes de iniciar uma nova partida."
+	confirmation.ok_button_text = "INICIAR NOVO JOGO"
+	confirmation.cancel_button_text = "CANCELAR"
+	confirmation.confirmed.connect(_on_new_game_confirmed.bind(confirmation))
+	confirmation.canceled.connect(_on_new_game_canceled.bind(confirmation))
+	add_child(confirmation)
+	confirmation.popup_centered()
+
+
+func _on_new_game_confirmed(confirmation: ConfirmationDialog) -> void:
+	if new_game_confirmation == confirmation:
+		new_game_confirmation = null
+	if is_instance_valid(confirmation):
+		confirmation.queue_free()
+	_start_game(true)
+
+
+func _on_new_game_canceled(confirmation: ConfirmationDialog) -> void:
+	if new_game_confirmation == confirmation:
+		new_game_confirmation = null
+	if is_instance_valid(confirmation):
+		confirmation.queue_free()
 
 
 func _start_game(new_game: bool) -> void:
+	if page == "loading": return
+	last_save_backup_path = ""
 	page = "loading"
 	_clear_page()
 	_page_heading("PREPARANDO A AVENTURA", "Carregando Dark World", "Preparando o mundo, os personagens e seu ponto de retorno.")
@@ -224,10 +263,56 @@ func _start_game(new_game: bool) -> void:
 	tween.tween_property(progress, "value", 100.0, 0.65)
 	await get_tree().create_timer(0.72).timeout
 	if new_game:
-		var absolute_save := ProjectSettings.globalize_path(SAVE_PATH)
-		if FileAccess.file_exists(SAVE_PATH):
-			DirAccess.remove_absolute(absolute_save)
-	get_tree().change_scene_to_file(GAME_SCENE)
+		var save_error := _backup_and_reset_save()
+		if not save_error.is_empty():
+			menu_status_message = save_error
+			_show_main_menu()
+			return
+	var scene_error := get_tree().change_scene_to_file(GAME_SCENE)
+	if scene_error != OK:
+		menu_status_message = "Não foi possível abrir a cena do jogo (erro %d)." % scene_error
+		if not last_save_backup_path.is_empty():
+			var save_path_absolute := ProjectSettings.globalize_path(SAVE_PATH)
+			if FileAccess.file_exists(SAVE_PATH):
+				menu_status_message += " O backup do progresso está em %s; mantive o arquivo existente." % last_save_backup_path
+			else:
+				var restore_error := DirAccess.copy_absolute(
+					ProjectSettings.globalize_path(last_save_backup_path), save_path_absolute
+				)
+				if restore_error == OK:
+					menu_status_message += " O progresso anterior foi restaurado do backup."
+				else:
+					menu_status_message += " O backup do progresso está em %s (erro ao restaurar: %d)." % [last_save_backup_path, restore_error]
+		_show_main_menu()
+
+
+func _backup_and_reset_save() -> String:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return ""
+	var backup_directory := "user://dark_world_backups"
+	var absolute_backup_directory := ProjectSettings.globalize_path(backup_directory)
+	if not DirAccess.dir_exists_absolute(absolute_backup_directory):
+		var directory_error := DirAccess.make_dir_recursive_absolute(absolute_backup_directory)
+		if directory_error != OK:
+			return "Não foi possível criar a pasta de backup. O save original foi mantido."
+	var timestamp := Time.get_datetime_string_from_system(true, true).replace(":", "-").replace(" ", "T")
+	var backup_path := "%s/tobi_breu_save_%s_%d.cfg" % [backup_directory, timestamp, Time.get_ticks_usec()]
+	if FileAccess.file_exists(backup_path):
+		return "O nome do backup já existe. O save original foi mantido."
+	var absolute_save := ProjectSettings.globalize_path(SAVE_PATH)
+	var absolute_backup := ProjectSettings.globalize_path(backup_path)
+	var copy_error := DirAccess.copy_absolute(absolute_save, absolute_backup)
+	if copy_error != OK:
+		return "Não foi possível copiar o save (erro %d). O original foi mantido." % copy_error
+	var original_hash := FileAccess.get_sha256(SAVE_PATH)
+	var backup_hash := FileAccess.get_sha256(backup_path)
+	if original_hash.is_empty() or backup_hash.is_empty() or original_hash != backup_hash:
+		return "A cópia do save não passou na verificação. O original foi mantido."
+	last_save_backup_path = backup_path
+	var remove_error := DirAccess.remove_absolute(absolute_save)
+	if remove_error != OK:
+		return "Backup criado em %s; não consegui remover o original (erro %d)." % [backup_path, remove_error]
+	return ""
 
 
 func _show_main_menu() -> void:
@@ -235,11 +320,15 @@ func _show_main_menu() -> void:
 	_clear_page()
 	_page_heading("O MUNDO ESQUECIDO DESPERTOU", "Sua jornada continua", "Escolha como deseja explorar o mundo.")
 	panel_body.add_child(_button("CONTINUAR", Callable(self, "_start_game").bind(false), true))
-	panel_body.add_child(_button("NOVO JOGO", Callable(self, "_start_game").bind(true)))
+	panel_body.add_child(_button("NOVO JOGO", _request_new_game))
 	panel_body.add_child(_button("MULTIJOGADOR", _show_lobby))
 	panel_body.add_child(_button("CONFIGURAÇÕES", _show_settings))
 	panel_body.add_child(_button("CRÉDITOS", _show_credits))
 	panel_body.add_child(_button("VOLTAR AO LOGIN", _show_login))
+	if not menu_status_message.is_empty():
+		status_label = _label(menu_status_message, 11, C_BLUE)
+		panel_body.add_child(status_label)
+		menu_status_message = ""
 
 
 func _show_lobby() -> void:

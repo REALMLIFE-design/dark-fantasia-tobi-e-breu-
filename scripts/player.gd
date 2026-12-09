@@ -193,7 +193,12 @@ func _physics_process(delta: float) -> void:
 	invulnerable = maxf(0.0,invulnerable-delta)
 	anim_time += delta
 	var was_on_floor := is_on_floor()
-	var input := Input.get_vector("move_left","move_right","move_forward","move_back")
+	var input := Vector2.ZERO
+	if hp > 0:
+		input = Input.get_vector("move_left","move_right","move_forward","move_back")
+	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
 	var direction := (camera_pivot.global_basis * Vector3(input.x,0,input.y)).normalized()
 	direction.y = 0
 	if direction.length() > 0.1:
@@ -205,7 +210,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x,0,speed*7*delta)
 		velocity.z = move_toward(velocity.z,0,speed*7*delta)
 	if not is_on_floor(): velocity.y -= 18.0*delta
-	elif Input.is_action_just_pressed("jump"): do_jump()
+	elif hp > 0 and Input.is_action_just_pressed("jump"): do_jump()
 	if dodge_time > 0.0:
 		velocity.x = dodge_direction.x * 12.5
 		velocity.z = dodge_direction.z * 12.5

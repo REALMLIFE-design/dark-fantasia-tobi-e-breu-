@@ -44,6 +44,16 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('landing_time = 0.16', self.player)
         self.assertIn('visual.rotation.z = lerpf(visual.rotation.z, 1.25', self.player)
 
+    def test_defeated_player_ignores_movement_and_world_actions(self):
+        physics = self.player[self.player.index('func _physics_process'):self.player.index('func _unhandled_input')]
+        world_process = self.world[self.world.index('func _process'):self.world.index('func _river_puzzle_current_ring')]
+        touch_actions = self.world[self.world.index('func _touch_action'):self.world.index('func _unhandled_input')]
+        self.assertIn('if hp > 0:', physics)
+        self.assertIn('velocity.x = 0.0', physics)
+        self.assertIn('elif hp > 0 and Input.is_action_just_pressed("jump")', physics)
+        self.assertIn('not is_instance_valid(player) or player.hp <= 0: return', world_process)
+        self.assertIn('not is_instance_valid(player) or player.hp <= 0: return', touch_actions)
+
     def test_breu_has_four_animated_paws_and_segmented_tail(self):
         self.assertIn('for z in [-0.16, 0.18]', self.player)
         self.assertIn('TailSegment%d', self.player)
@@ -367,16 +377,18 @@ class AndroidBuildContracts(unittest.TestCase):
     def test_github_actions_build_can_be_started_manually_and_uploads_apk(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
         self.assertIn('workflow_dispatch:', workflow)
-        self.assertIn('firebelley/godot-export@v8.0.0', workflow)
-        self.assertIn('presets_to_export: Android', workflow)
+        self.assertIn('java-version: \'17\'', workflow)
+        self.assertIn('Godot_v4.3-stable_linux.x86_64.zip', workflow)
+        self.assertIn('--export-debug "Android"', workflow)
         self.assertIn('actions/upload-artifact@v4', workflow)
         self.assertIn('build/TobiEBreu.apk', workflow)
-    def test_github_actions_detects_project_at_root_or_in_subfolder(self):
+
+    def test_github_actions_uses_root_project_or_extracts_the_archive(self):
         workflow = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
-        self.assertIn('Locate Godot project (repository root or subfolder)', workflow)
-        self.assertIn('if [ -f project.godot ]', workflow)
-        self.assertIn('elif [ -f TobiEBreu-3D/project.godot ]', workflow)
-        self.assertIn('steps.locate-project.outputs.project_path', workflow)
+        self.assertIn('if [ -f "$GITHUB_WORKSPACE/project.godot" ]', workflow)
+        self.assertIn('TobiEBreu-PBR-Ajustes-Biomas-v0.18(1).zip', workflow)
+        self.assertIn('find extracted -name project.godot -print -quit', workflow)
+        self.assertIn('python3 "$PROJECT_PATH/tools/validate_project.py"', workflow)
 
     def test_world_has_expanded_exploration_space_and_branch_trails(self):
         world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
@@ -459,11 +471,15 @@ class ProceduralTextureContracts(unittest.TestCase):
         self.assertTrue((ROOT / 'assets/textures/surface_roughness_atlas.png').is_file())
         self.assertIn('surface_albedo_atlas', shader)
         self.assertIn('surface_roughness_atlas', shader)
-        from PIL import Image
-        with Image.open(ROOT / 'assets/textures/surface_albedo_atlas.png') as albedo:
-            albedo_size = albedo.size
-        with Image.open(ROOT / 'assets/textures/surface_roughness_atlas.png') as roughness:
-            roughness_size = roughness.size
+        def png_size(path):
+            with path.open('rb') as png:
+                header = png.read(24)
+            self.assertEqual(header[:8], b'\x89PNG\r\n\x1a\n')
+            self.assertEqual(header[12:16], b'IHDR')
+            return (int.from_bytes(header[16:20], 'big'), int.from_bytes(header[20:24], 'big'))
+
+        albedo_size = png_size(ROOT / 'assets/textures/surface_albedo_atlas.png')
+        roughness_size = png_size(ROOT / 'assets/textures/surface_roughness_atlas.png')
         self.assertEqual(albedo_size, (2048, 1024))
         self.assertEqual(roughness_size, (2048, 1024))
         self.assertIn('texture(surface_albedo_atlas, uv_y)', shader)
@@ -530,3 +546,36 @@ class MobileControlContracts(unittest.TestCase):
         self.assertIn('window/size/mode=3', project)
         for action in ('move_forward', 'move_back', 'move_left', 'move_right', 'attack', 'jump', 'interact', 'dodge', 'potion', 'upgrade', 'shadow'):
             self.assertIn('Object(InputEventJoypad', project[project.index('[input]'):])
+
+
+class FrontendContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(__file__).resolve().parents[1]
+        cls.frontend = (cls.root / 'scripts/frontend_ui.gd').read_text(encoding='utf-8')
+
+    def test_existing_frontend_is_the_start_scene_and_keeps_the_game_scene(self):
+        project = (self.root / 'project.godot').read_text(encoding='utf-8')
+        scene = (self.root / 'scenes/frontend.tscn').read_text(encoding='utf-8')
+        self.assertIn('run/main_scene="res://scenes/frontend.tscn"', project)
+        self.assertIn('res://scripts/frontend_ui.gd', scene)
+        self.assertIn('GAME_SCENE := "res://scenes/main.tscn"', self.frontend)
+        self.assertIn('func _start_guest_game()', self.frontend)
+        self.assertIn('_show_main_menu()', self.frontend)
+
+    def test_new_game_confirms_and_copies_save_before_removal(self):
+        save_reset = self.frontend[
+            self.frontend.index('func _backup_and_reset_save'):self.frontend.index('func _show_main_menu')
+        ]
+        self.assertIn('ConfirmationDialog.new()', self.frontend)
+        self.assertIn('confirmation.ok_button_text = "INICIAR NOVO JOGO"', self.frontend)
+        self.assertIn('confirmation.cancel_button_text = "CANCELAR"', self.frontend)
+        self.assertIn('confirmation.confirmed.connect(_on_new_game_confirmed', self.frontend)
+        self.assertIn('confirmation.canceled.connect(_on_new_game_canceled', self.frontend)
+        self.assertIn('if page == "loading": return', self.frontend)
+        self.assertIn('DirAccess.copy_absolute', save_reset)
+        self.assertIn('FileAccess.file_exists(backup_path)', save_reset)
+        self.assertIn('FileAccess.get_sha256(SAVE_PATH)', save_reset)
+        self.assertIn('FileAccess.get_sha256(backup_path)', save_reset)
+        self.assertLess(save_reset.index('DirAccess.copy_absolute'), save_reset.index('DirAccess.remove_absolute'))
+        self.assertLess(save_reset.index('original_hash != backup_hash'), save_reset.index('DirAccess.remove_absolute'))
