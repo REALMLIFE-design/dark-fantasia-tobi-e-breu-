@@ -42,6 +42,8 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final float JOYSTICK_DEADZONE = 12f;
     private static final int DEFEATS_PER_LEVEL = 5;
     private static final int LEVEL_HP_BONUS = 20;
+    private static final float WAVE_RESPAWN_DELAY = 4f;
+    private static final float[][] ENEMY_SPAWN_SPOTS = {{10f, 6f}, {-14f, 8f}, {6f, -16f}, {-9f, -11f}, {18f, -4f}, {-20f, -3f}};
 
     private PerspectiveCamera camera;
     private ModelBatch modelBatch;
@@ -59,6 +61,8 @@ public class DarkWorldGame extends ApplicationAdapter {
     private float swordCooldown = 0f;
     private int defeatedCount = 0;
     private int heroLevel = 1;
+    private int waveCount = 0;
+    private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
     private boolean joystickActive = false;
@@ -87,9 +91,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero = new PortHero(builder);
         moveTarget.set(hero.position);
 
-        float[][] enemySpots = {{10f, 6f}, {-14f, 8f}, {6f, -16f}, {-9f, -11f}, {18f, -4f}, {-20f, -3f}};
         Color enemyTint = new Color(0.3f, 0.18f, 0.34f, 1f);
-        for (float[] spot : enemySpots) {
+        for (float[] spot : ENEMY_SPAWN_SPOTS) {
             enemies.add(new PortEnemy(builder, spot[0], spot[1], enemyTint));
         }
         loadProgress();
@@ -186,6 +189,34 @@ public class DarkWorldGame extends ApplicationAdapter {
         return nearest;
     }
 
+    private void updateWaveRespawn(float delta) {
+        if (waveRespawnTimer < 0f) {
+            boolean anyAlive = false;
+            for (PortEnemy enemy : enemies) {
+                if (!enemy.dead) {
+                    anyAlive = true;
+                    break;
+                }
+            }
+            if (!anyAlive && defeatedCount > 0) {
+                waveRespawnTimer = WAVE_RESPAWN_DELAY;
+                hudMessage = "Mapa limpo! Próxima onda chegando...";
+            }
+            return;
+        }
+        waveRespawnTimer -= delta;
+        if (waveRespawnTimer > 0f) {
+            return;
+        }
+        waveRespawnTimer = -1f;
+        waveCount++;
+        for (int i = 0; i < enemies.size; i++) {
+            enemies.get(i).revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
+        }
+        hudMessage = "ONDA " + (waveCount + 1) + " CHEGOU! Inimigos mais fortes estão por vir.";
+        saveProgress();
+    }
+
     private void checkLevelUp() {
         if (defeatedCount % DEFEATS_PER_LEVEL != 0) {
             return;
@@ -206,6 +237,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("defeated_count", defeatedCount);
         save.putInteger("hero_level", heroLevel);
         save.putInteger("hero_max_hp", hero.maxHp);
+        save.putInteger("wave_count", waveCount);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -237,6 +269,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero.maxHp = Math.max(PortHero.MAX_HP,
             Math.min(PortHero.MAX_HP + 50 * LEVEL_HP_BONUS, save.getInteger("hero_max_hp", PortHero.MAX_HP)));
         hero.hp = Math.min(hero.hp, hero.maxHp);
+        waveCount = Math.max(0, save.getInteger("wave_count", 0));
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
@@ -306,6 +339,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         for (PortEnemy enemy : enemies) {
             enemy.update(delta, hero.position, hero);
         }
+        updateWaveRespawn(delta);
 
         camera.position.set(hero.position.x, 12f, hero.position.z + 14f);
         camera.lookAt(hero.position);
