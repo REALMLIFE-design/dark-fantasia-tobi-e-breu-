@@ -1122,7 +1122,7 @@ class InterfaceVisibilityAndTextureContracts(unittest.TestCase):
     def test_gameplay_buttons_use_nine_slice_texture_asset(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         menu = (ROOT / "scripts/main_menu.gd").read_text(encoding="utf-8")
-        self.assertIn('hud_button_07_8434fc58.png', world)
+        self.assertIn('assets/ui/dark_fantasy_hud/panel_frame.png', world)
         self.assertIn('StyleBoxTexture.new()', world)
         self.assertIn('texture_margin_left = 18.0', world)
         self.assertIn('var normal := StyleBoxFlat.new()', menu)
@@ -1141,15 +1141,10 @@ class InterfaceVisibilityAndTextureContracts(unittest.TestCase):
     def test_hud_panels_bars_and_actions_use_provided_texture_assets(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         for asset in (
-            "hud_button_07_8434fc58.png",
-            "hud_button_01_fba9ab81.png",
-            "hud_button_02_29b4c664.png",
-            "hud_button_04_da44672e.png",
-            "hud_button_06_4a8b0228.png",
-            "hud_icon_09_d972d4ee.png",
-            "hud_icon_07_6282f9b7.png",
+            "panel_frame.png", "bar_frame.png", "health_fill.png",
+            "stamina_fill.png", "xp_fill.png", "potion_icon.png", "forge_icon.png",
         ):
-            self.assertTrue((ROOT / "assets" / "textures" / "user_submitted_source" / asset).is_file())
+            self.assertTrue((ROOT / "assets" / "ui" / "dark_fantasy_hud" / asset).is_file())
         self.assertIn("_hud_panel_texture_style", world)
         self.assertIn("_hud_bar_frame_style()", world)
         self.assertIn("_hud_bar_fill_style(HUD_HEALTH_TEXTURE)", world)
