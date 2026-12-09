@@ -1924,3 +1924,32 @@ class VillageMarketTradeContracts(unittest.TestCase):
         self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
         self.assertIn('E: FALAR COM NARA', self.world)
         self.assertIn('cfg.set_value("guild", "companion_stance", companion_stance)', self.world)
+
+
+class CompanyBondEvolutionContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_company_earns_battle_xp_from_defeated_enemies(self):
+        self.assertIn('var company_battle_xp := 0', self.world)
+        self.assertIn('if expedition_group_created:', self.world)
+        self.assertIn('company_battle_xp = mini(company_battle_xp + 1, 60)', self.world)
+
+    def test_bond_levels_scale_companion_healing_and_damage(self):
+        self.assertIn('func _company_bond_level() -> int:', self.world)
+        self.assertIn('if company_battle_xp >= 25:', self.world)
+        self.assertIn('if company_battle_xp >= 10:', self.world)
+        self.assertIn('var bond_level := _company_bond_level()', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 20)', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 24)', self.world)
+        self.assertIn('combat_target.take_damage(14)', self.world)
+        self.assertIn('combat_target.take_damage(16)', self.world)
+
+    def test_bond_progress_is_shown_and_persisted_with_existing_systems(self):
+        self.assertIn('V\u00ednculo de batalha: N\u00edvel %d  \u2022  %d/60 XP', self.world)
+        self.assertIn('_company_bond_level(), company_battle_xp]', self.world)
+        self.assertIn('cfg.set_value("guild", "company_battle_xp", company_battle_xp)', self.world)
+        self.assertIn('cfg.get_value("guild", "company_battle_xp", 0)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('func _merchant_interact() -> void:', self.world)

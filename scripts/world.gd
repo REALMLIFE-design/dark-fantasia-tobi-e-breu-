@@ -150,6 +150,7 @@ var princess_affinity := 0
 var princess_pending_proposal := false
 var princess_married := false
 var companion_stance := "protegendo"
+var company_battle_xp := 0
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -3486,7 +3487,7 @@ func _show_menu_page(page: String) -> void:
 					if expedition_group_members.size() >= 4:
 						recruit_button.disabled = true
 				_menu_add_card(content, "ORDENS DA GUILDA", "Expedições de exploração, contratos de caça, recuperação de relíquias e proteção de povoados serão organizados por esta companhia.")
-				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size()])
+				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)\nVínculo de batalha: Nível %d  •  %d/60 XP" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size(), _company_bond_level(), company_battle_xp])
 				_menu_add_section_label(content, "CONTRATOS DA GUILDA", "Aceite um contrato por vez e conclua no quadro da Guilda")
 				for contract in GUILD_CONTRACTS:
 					var contract_id := int(contract.get("id", -1))
@@ -4158,12 +4159,23 @@ func _update_guild_companion_combat(delta: float) -> void:
 		companion_action_cooldowns[member_name] = action_cooldown
 		if action_cooldown > 0.0:
 			continue
+		var bond_level := _company_bond_level()
 		if companion_role == "Curandeiro" and player.hp < player.max_hp:
 			if companion_stance == "agressivo":
-				player.hp = mini(player.max_hp, player.hp + 16)
+				if bond_level >= 3:
+					player.hp = mini(player.max_hp, player.hp + 24)
+				elif bond_level == 2:
+					player.hp = mini(player.max_hp, player.hp + 20)
+				else:
+					player.hp = mini(player.max_hp, player.hp + 16)
 				companion_action_cooldowns[member_name] = 4.5
 			else:
-				player.hp = mini(player.max_hp, player.hp + 12)
+				if bond_level >= 3:
+					player.hp = mini(player.max_hp, player.hp + 20)
+				elif bond_level == 2:
+					player.hp = mini(player.max_hp, player.hp + 16)
+				else:
+					player.hp = mini(player.max_hp, player.hp + 12)
 				companion_action_cooldowns[member_name] = 6.0
 			player_health_changed(player.hp, player.max_hp)
 			_spawn_companion_flash(companion.global_position + Vector3(0.0, 2.2, 0.0), Color("9fd8a8"))
@@ -4172,10 +4184,20 @@ func _update_guild_companion_combat(delta: float) -> void:
 			var combat_target := _nearest_live_enemy_to(companion.global_position, stance_radius)
 			if combat_target:
 				if companion_stance == "agressivo":
-					combat_target.take_damage(12)
+					if bond_level >= 3:
+						combat_target.take_damage(16)
+					elif bond_level == 2:
+						combat_target.take_damage(14)
+					else:
+						combat_target.take_damage(12)
 					companion_action_cooldowns[member_name] = 2.0
 				else:
-					combat_target.take_damage(10)
+					if bond_level >= 3:
+						combat_target.take_damage(14)
+					elif bond_level == 2:
+						combat_target.take_damage(12)
+					else:
+						combat_target.take_damage(10)
 					companion_action_cooldowns[member_name] = 2.5
 				_spawn_companion_flash(combat_target.global_position + Vector3(0.0, 1.5, 0.0), Color("d8b77c"))
 
@@ -4245,6 +4267,14 @@ func _merchant_interact() -> void:
 		toast_label.text = "Otílio: poção fresca, feita com ervas da vila do moinho. Poção +1 • Fragmentos -3"
 		return
 	toast_label.text = "Otílio: traga Ervas do Pântano (1 fragmento cada) ou Orelhas de Goblin (2 cada) — ou volte com 3 Fragmentos por uma poção."
+
+
+func _company_bond_level() -> int:
+	if company_battle_xp >= 25:
+		return 3
+	if company_battle_xp >= 10:
+		return 2
+	return 1
 
 
 func _set_companion_stance(new_stance: String) -> void:
@@ -5264,6 +5294,8 @@ func _upgrade_armor() -> void:
 func enemy_defeated(kind: int = 0) -> void:
 	if guild_active_contract == 0:
 		guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))
+	if expedition_group_created:
+		company_battle_xp = mini(company_battle_xp + 1, 60)
 	if quest_stage == 21 and kind == 11:
 		quest_stage = 22
 		final_boss_hp = 0
@@ -5588,6 +5620,7 @@ func _save_game() -> void:
 	cfg.set_value("guild", "princess_pending_proposal", princess_pending_proposal)
 	cfg.set_value("guild", "princess_married", princess_married)
 	cfg.set_value("guild", "companion_stance", companion_stance)
+	cfg.set_value("guild", "company_battle_xp", company_battle_xp)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5783,6 +5816,7 @@ func _load_save() -> void:
 	princess_married = bool(cfg.get_value("guild", "princess_married", false))
 	var saved_companion_stance := str(cfg.get_value("guild", "companion_stance", "protegendo"))
 	companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"
+	company_battle_xp = clampi(int(cfg.get_value("guild", "company_battle_xp", 0)), 0, 60)
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
