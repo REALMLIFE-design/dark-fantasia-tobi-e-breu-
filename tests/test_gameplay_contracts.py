@@ -1517,6 +1517,7 @@ class ImportedMedievalPackContracts(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
         self.assertIn("adb exec-out screencap -p", script)
         self.assertIn("android-world.png", script)
+        self.assertIn("android-menu.png", script)
         self.assertIn('DARK_WORLD_LOGIN_GATE_READY', script)
         self.assertIn("adb shell input tap 640 423", script)
         self.assertIn('DARK_WORLD_LEGEND_BOOT_READY', script)
@@ -1529,7 +1530,7 @@ class ImportedMedievalPackContracts(unittest.TestCase):
         self.assertNotIn("adb shell input tap 640 490", script)
         self.assertIn("uiautomator dump /sdcard/darkworld-window.xml", script)
         self.assertIn("dark-world-android-emulator-screenshot", workflow)
-        self.assertIn("runner.temp }}/android-world.png", workflow)
+        self.assertIn("runner.temp }}/android-*.png", workflow)
 
     def test_thrixel_silver_river_coffer_is_downloaded_and_used_with_animated_lid(self):
         catalog = (ROOT / "scripts/plugin_asset_catalog.gd").read_text(encoding="utf-8")

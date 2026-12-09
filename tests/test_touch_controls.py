@@ -40,6 +40,13 @@ class AndroidMultitouchControlTests(unittest.TestCase):
         self.assertIn('prompt_label.size = Vector2(320, 42)', self.world)
         self.assertIn('prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART', self.world)
 
+    def test_android_smoke_test_saves_real_menu_and_gameplay_screenshots(self):
+        smoke = (ROOT / "tools" / "test_android_emulator.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
+        self.assertIn('"$RUNNER_TEMP/android-menu.png"', smoke)
+        self.assertIn('"$RUNNER_TEMP/android-world.png"', smoke)
+        self.assertIn('path: ${{ runner.temp }}/android-*.png', workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -114,7 +114,7 @@ if args[:2] == ['logcat', '-d'] and state.exists() and state.read_text() == 'yes
     def test_capture_occurs_after_entering_the_adventure(self):
         script = SCRIPT.read_text(encoding="utf-8")
         self.assertLess(script.index("for page in 1 2 3 4; do"), script.index("adb shell input tap 640 340"))
-        self.assertLess(script.index("adb shell input tap 1165 616"), script.index("adb exec-out screencap -p"))
+        self.assertLess(script.index("adb shell input tap 1165 616"), script.index('"$RUNNER_TEMP/android-world.png"'))
 
     def test_verifies_game_remains_the_resumed_android_activity(self):
         script = SCRIPT.read_text(encoding="utf-8")

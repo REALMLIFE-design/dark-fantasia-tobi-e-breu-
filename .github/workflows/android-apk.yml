@@ -511,5 +511,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dark-world-android-emulator-screenshot
-          path: ${{ runner.temp }}/android-world.png
+          path: ${{ runner.temp }}/android-*.png
           if-no-files-found: warn

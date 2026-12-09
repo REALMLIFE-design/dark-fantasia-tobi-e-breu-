@@ -93,6 +93,10 @@ if ! wait_for_marker "DARK_WORLD_LEGEND_BOOT_READY" 30; then
   echo "ERRO: não foi possível abrir o menu após entrar como convidado"
   exit 1
 fi
+# Save a genuine screenshot of the game's first menu before entering the world.
+sleep 2
+adb exec-out screencap -p > "$RUNNER_TEMP/android-menu.png"
+[[ -s "$RUNNER_TEMP/android-menu.png" ]] || { echo "ERRO: captura do menu vazia"; exit 1; }
 adb shell input tap 640 256
 assert_game_running
 # O mundo só passa quando o marcador é emitido após a construção da cena 3D.
@@ -159,6 +163,7 @@ adb shell input swipe 150 600 205 600 700
 assert_game_running
 adb shell input tap 1165 616
 assert_game_running
+sleep 3
 adb logcat -d -v threadtime -t 12000 > "$LOG_PATH" || true
 adb logcat -b crash -d -v threadtime > "$CRASH_LOG_PATH" 2>/dev/null || true
 RESUMED_ACTIVITY="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' || true)"
