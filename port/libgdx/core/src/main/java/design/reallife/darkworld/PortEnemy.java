@@ -36,6 +36,7 @@ public class PortEnemy {
     private float flashTimer = 0f;
     private final Color baseColor;
     private final float baseY;
+    private final boolean ownsModel;
 
     public PortEnemy(ModelBuilder builder, float x, float z, Color color) {
         this(builder, x, z, color, "Corrompido", 1.2f, CHASE_SPEED, 60f, 8);
@@ -56,6 +57,26 @@ public class PortEnemy {
             Usage.Position | Usage.Normal);
         instance = new ModelInstance(model);
         baseY = size * 0.83f;
+        ownsModel = true;
+        position.set(x, baseY, z);
+        instance.transform.setTranslation(position);
+    }
+
+    public PortEnemy(Model external, float x, float z, String enemyName, float targetHeight,
+                     float enemyChaseSpeed, float baseHp, int typeBaseDamage) {
+        name = enemyName;
+        chaseSpeed = enemyChaseSpeed;
+        baseMaxHp = baseHp;
+        baseDamage = typeBaseDamage;
+        hp = baseHp;
+        maxHp = baseHp;
+        damage = typeBaseDamage;
+        baseColor = new Color(Color.WHITE);
+        baseY = 0f;
+        ownsModel = false;
+        model = external;
+        instance = new ModelInstance(external);
+        PortModels.normalizeToHeight(instance, targetHeight);
         position.set(x, baseY, z);
         instance.transform.setTranslation(position);
     }
@@ -106,7 +127,9 @@ public class PortEnemy {
     }
 
     public void dispose() {
-        model.dispose();
+        if (ownsModel) {
+            model.dispose();
+        }
     }
 
     private void applyColor(Color color) {

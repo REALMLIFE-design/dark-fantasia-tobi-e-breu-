@@ -24,12 +24,26 @@ public class PortHero {
     public boolean fallen = false;
     private final Color baseColor = new Color(0.55f, 0.42f, 0.31f, 1f);
     private float hurtFlashTimer = 0f;
+    private final boolean ownsModel;
+    private final float baseY;
 
     public PortHero(ModelBuilder builder) {
         model = builder.createBox(1.1f, 2.5f, 1.1f,
             new Material(ColorAttribute.createDiffuse(baseColor)),
             Usage.Position | Usage.Normal);
         instance = new ModelInstance(model);
+        ownsModel = true;
+        baseY = 1.25f;
+        instance.transform.setTranslation(position);
+    }
+
+    public PortHero(Model external) {
+        model = external;
+        instance = new ModelInstance(external);
+        PortModels.normalizeToHeight(instance, 2.5f);
+        ownsModel = false;
+        baseY = 0f;
+        position.set(0f, baseY, 0f);
         instance.transform.setTranslation(position);
     }
 
@@ -37,7 +51,10 @@ public class PortHero {
         if (hurtFlashTimer > 0f) {
             hurtFlashTimer = Math.max(0f, hurtFlashTimer - delta);
             Color current = hurtFlashTimer > 0f ? Color.SCARLET : baseColor;
-            instance.materials.first().set(ColorAttribute.createDiffuse(current));
+            try {
+                instance.materials.first().set(ColorAttribute.createDiffuse(current));
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -55,11 +72,13 @@ public class PortHero {
     public void respawn() {
         hp = maxHp;
         fallen = false;
-        position.set(0f, 1.25f, 0f);
+        position.set(0f, baseY, 0f);
         instance.transform.setTranslation(position);
     }
 
     public void dispose() {
-        model.dispose();
+        if (ownsModel) {
+            model.dispose();
+        }
     }
 }

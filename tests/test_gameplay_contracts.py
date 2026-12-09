@@ -2398,7 +2398,7 @@ class PortEnemyVarietySliceContracts(unittest.TestCase):
         self.assertIn('private static final String[] ENEMY_TYPES', game)
         self.assertIn('"Goblin"', game)
         self.assertIn('"Guardião"', game)
-        self.assertIn('enemyChaseSpeedFor(ENEMY_TYPES[i])', game)
+        self.assertIn('enemyChaseSpeedFor(type)', game)
         self.assertIn('return 4.6f;', game)
         self.assertIn('return 2.2f;', game)
 
@@ -2503,3 +2503,40 @@ class PortBreuFinalBossSliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('save.putBoolean("breu_defeated", breuDefeated);', game)
         self.assertIn('save.getBoolean("breu_defeated", false)', game)
+
+
+class PortModelsSliceContracts(unittest.TestCase):
+    """Contratos da fatia de modelos 3D do original no porte libGDX (fase 15)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+        self.assets = ROOT / "port" / "libgdx" / "android" / "assets" / "models"
+
+    def test_port_model_loader_with_safe_fallback(self):
+        loader = (self.port / "PortModels.java").read_text(encoding="utf-8")
+        self.assertIn('public static Model loadOrBox(String path, ModelBuilder builder, Color color, float fallbackSize)', loader)
+        self.assertIn('new GLBLoader().load(Gdx.files.internal(path))', loader)
+        self.assertIn('usando bloco provisório', loader)
+        self.assertIn('public static void normalizeToHeight(ModelInstance instance, float targetHeight)', loader)
+
+    def test_port_uses_original_glb_assets(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('PortModels.loadOrBox("models/hero_knight.glb"', game)
+        self.assertIn('PortModels.loadOrBox("models/crab_river.glb"', game)
+        self.assertIn('PortModels.loadOrBox("models/wraith_drowned.glb"', game)
+        self.assertIn('PortModels.loadOrBox("models/guardian_stag.glb"', game)
+        self.assertIn('new PortEnemy(typeModel,', game)
+        self.assertIn('new PortHero(heroModel);', game)
+
+    def test_port_glb_assets_are_shipped_in_apk(self):
+        for asset in ["hero_knight.glb", "guardian_stag.glb", "wraith_drowned.glb", "crab_river.glb"]:
+            self.assertTrue((self.assets / asset).exists(), asset)
+
+    def test_port_entities_do_not_dispose_shared_models(self):
+        hero = (self.port / "PortHero.java").read_text(encoding="utf-8")
+        enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
+        self.assertIn('if (ownsModel) {', hero)
+        self.assertIn('if (ownsModel) {', enemy)
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('heroModel.dispose();', game)
+        self.assertIn('guardianModel.dispose();', game)
