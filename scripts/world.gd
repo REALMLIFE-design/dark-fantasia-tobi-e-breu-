@@ -151,6 +151,14 @@ var princess_pending_proposal := false
 var princess_married := false
 var companion_stance := "protegendo"
 var company_battle_xp := 0
+# Barris e caixotes quebráveis (visual provisório, sem textura). Posições a validar no editor.
+const BREAKABLE_POSITIONS := [Vector3(6, 0, 8), Vector3(-7, 0, 11), Vector3(12, 0, 20), Vector3(-14, 0, 24), Vector3(3, 0, -6), Vector3(-9, 0, -18), Vector3(15, 0, -30), Vector3(-6, 0, -62), Vector3(10, 0, -84), Vector3(-17, 0, -98), Vector3(34, 0, -104), Vector3(52, 0, -121), Vector3(75, 0, -138), Vector3(90, 0, -146)]
+const BREU_SNIFF_COOLDOWN := 18.0
+const BREU_SNIFF_RADIUS := 38.0
+const BREU_SNIFF_MARKER_TIME := 8.0
+var broken_prop_ids: Array[int] = []
+var breu_sniff_cooldown := 0.0
+var sniff_skill_label: Label
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -262,6 +270,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_build_npcs()
 	await get_tree().process_frame
+	_build_breakables()
 	_build_enemies()
 	await get_tree().process_frame
 	_set_loading_progress(78.0, "Preparando Tobi e Breu...")
@@ -3013,6 +3022,13 @@ func _build_hud() -> void:
 	shadow_skill_label.add_theme_font_size_override("font_size", 10)
 	shadow_skill_label.add_theme_color_override("font_color", Color("b6a1d6"))
 	ui_root.add_child(shadow_skill_label)
+	sniff_skill_label = Label.new()
+	sniff_skill_label.name = "SniffSkillLabel"
+	sniff_skill_label.position = Vector2(18, 346)
+	sniff_skill_label.text = "BREU  •  Faro pronto [G]"
+	sniff_skill_label.add_theme_font_size_override("font_size", 10)
+	sniff_skill_label.add_theme_color_override("font_color", Color("b6a1d6"))
+	ui_root.add_child(sniff_skill_label)
 
 	# Backpack is centered, padded and safe to use on touch screens.
 	inventory_panel = PanelContainer.new()
@@ -3072,7 +3088,7 @@ func _build_hud() -> void:
 	ui_root.add_child(joystick)
 
 	# Combat and utility controls: compact labels, consistent size and clear hierarchy.
-	for data in [{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)},{"t":"↟","a":"jump","p":Vector2(0.95,0.69)},{"t":"E","a":"interact","p":Vector2(0.72,0.87)},{"t":"◇","a":"dodge","p":Vector2(0.76,0.96)},{"t":"✚","a":"potion","p":Vector2(0.94,0.94)},{"t":"⚒","a":"upgrade","p":Vector2(0.64,0.73)},{"t":"▣","a":"inventory","p":Vector2(0.64,0.62)},{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)},{"t":"◉","a":"guard","p":Vector2(0.76,0.86)}]:
+	for data in [{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)},{"t":"↟","a":"jump","p":Vector2(0.95,0.69)},{"t":"E","a":"interact","p":Vector2(0.72,0.87)},{"t":"◇","a":"dodge","p":Vector2(0.76,0.96)},{"t":"✚","a":"potion","p":Vector2(0.94,0.94)},{"t":"⚒","a":"upgrade","p":Vector2(0.64,0.73)},{"t":"▣","a":"inventory","p":Vector2(0.64,0.62)},{"t":"✦","a":"shadow","p":Vector2(0.86,0.70)},{"t":"◉","a":"guard","p":Vector2(0.76,0.86)},{"t":"≈","a":"sniff","p":Vector2(0.56,0.80)}]:
 		var action_btn := Button.new()
 		action_btn.name = "TouchAction_" + data.a
 		action_btn.text = data.t
@@ -4419,6 +4435,7 @@ func _touch_action(action: String) -> void:
 	elif action == "inventory": _toggle_inventory()
 	elif action == "shadow": player.do_shadow_pulse()
 	elif action == "guard": player.do_guard()
+	elif action == "sniff": _breu_sniff()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -4565,6 +4582,11 @@ func _process(delta: float) -> void:
 		_use_potion()
 	if Input.is_action_just_pressed("upgrade"):
 		_upgrade_weapon()
+	if Input.is_action_just_pressed("sniff"):
+		_breu_sniff()
+	breu_sniff_cooldown = maxf(0.0, breu_sniff_cooldown - delta)
+	if sniff_skill_label:
+		sniff_skill_label.text = ("BREU  •  Faro: %.0fs" % breu_sniff_cooldown) if breu_sniff_cooldown > 0.0 else "BREU  •  Faro pronto [G]"
 
 func _river_puzzle_current_ring() -> int:
 	for i in range(3):
@@ -5652,6 +5674,7 @@ func _save_game() -> void:
 	cfg.set_value("progress", "guild_relic_ids", guild_relic_ids)
 	cfg.set_value("progress", "guild_contract_started", guild_contract_started)
 	cfg.set_value("progress", "guild_contract_claimed", guild_contract_claimed)
+	cfg.set_value("progress", "broken_prop_ids", broken_prop_ids)
 	cfg.set_value("progress", "bell_tower_ring_count", bell_tower_ring_count)
 	cfg.set_value("progress", "ancient_waystone_ids", ancient_waystone_ids)
 	cfg.set_value("progress", "ashen_relic_ids", ashen_relic_ids)
@@ -5817,6 +5840,12 @@ func _load_save() -> void:
 	var saved_companion_stance := str(cfg.get_value("guild", "companion_stance", "protegendo"))
 	companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"
 	company_battle_xp = clampi(int(cfg.get_value("guild", "company_battle_xp", 0)), 0, 60)
+	broken_prop_ids.clear()
+	for saved_prop_id in cfg.get_value("progress", "broken_prop_ids", []):
+		var prop_id := int(saved_prop_id)
+		if prop_id >= 0 and prop_id < BREAKABLE_POSITIONS.size() and not broken_prop_ids.has(prop_id):
+			broken_prop_ids.append(prop_id)
+	broken_prop_ids.sort()
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
@@ -5904,3 +5933,157 @@ func _build_wandering_lighthouse() -> void:
 		var rock := _sphere(root, "WeatheredBoundaryRock", Vector3(cos(angle) * 29.0, 0.8, sin(angle) * 24.0), 1.0, Color("5d625d"), 1.8 + float(i % 3) * 0.35)
 		rock.scale = Vector3(1.4, 0.8, 1.1)
 	_add_region_title("FAROL DOS ERRANTES", root.position + Vector3(0.0, 17.0, 0.0), Color("e3c99b"))
+
+# --- Novas mecânicas: quebráveis, Faro de Breu e feedback de combate ---
+
+func _build_breakables() -> void:
+	for i in range(BREAKABLE_POSITIONS.size()):
+		if broken_prop_ids.has(i): continue
+		var is_barrel := i % 2 == 0
+		var prop := StaticBody3D.new()
+		prop.name = "BreakableProp_%d" % i
+		prop.position = BREAKABLE_POSITIONS[i]
+		prop.set_meta("prop_id", i)
+		prop.set_meta("hits_left", 2)
+		prop.add_to_group("breakables")
+		var collision := CollisionShape3D.new()
+		var mi := MeshInstance3D.new()
+		if is_barrel:
+			var cylinder := CylinderMesh.new()
+			cylinder.top_radius = 0.42
+			cylinder.bottom_radius = 0.48
+			cylinder.height = 0.95
+			mi.mesh = cylinder
+			var cyl_shape := CylinderShape3D.new()
+			cyl_shape.radius = 0.46
+			cyl_shape.height = 0.95
+			collision.shape = cyl_shape
+			mi.material_override = _mat(Color("7a5636"))
+		else:
+			var crate := BoxMesh.new()
+			crate.size = Vector3(0.9, 0.9, 0.9)
+			mi.mesh = crate
+			var box_shape := BoxShape3D.new()
+			box_shape.size = Vector3(0.9, 0.9, 0.9)
+			collision.shape = box_shape
+			mi.material_override = _mat(Color("8c6a42"))
+		mi.position.y = 0.48
+		collision.position.y = 0.48
+		prop.add_child(mi)
+		prop.add_child(collision)
+		if is_barrel:
+			var band := MeshInstance3D.new()
+			var band_mesh := TorusMesh.new()
+			band_mesh.inner_radius = 0.40
+			band_mesh.outer_radius = 0.50
+			band.mesh = band_mesh
+			band.position.y = 0.48
+			band.material_override = _mat(Color("3c3a38"))
+			prop.add_child(band)
+		add_child(prop)
+
+func hit_breakable(prop: Node) -> void:
+	if not is_instance_valid(prop) or bool(prop.get_meta("breaking", false)): return
+	var hits_left := int(prop.get_meta("hits_left", 2)) - 1
+	prop.set_meta("hits_left", hits_left)
+	if hits_left > 0:
+		var wobble := prop.create_tween()
+		wobble.tween_property(prop, "rotation:z", 0.14, 0.05)
+		wobble.tween_property(prop, "rotation:z", 0.0, 0.09)
+		return
+	_break_prop(prop)
+
+func _break_prop(prop: Node3D) -> void:
+	var prop_id := int(prop.get_meta("prop_id", -1))
+	prop.set_meta("breaking", true)
+	prop.remove_from_group("breakables")
+	for child in prop.get_children():
+		if child is CollisionShape3D:
+			child.set_deferred("disabled", true)
+	if prop_id >= 0 and not broken_prop_ids.has(prop_id):
+		broken_prop_ids.append(prop_id)
+	var tween := prop.create_tween()
+	tween.tween_property(prop, "scale", Vector3(1.3, 0.05, 1.3), 0.2)
+	tween.tween_callback(prop.queue_free)
+	_grant_breakable_reward(prop_id)
+	_save_game()
+
+func _grant_breakable_reward(prop_id: int) -> void:
+	# Recompensa determinística por ID: nada de sorteio, então o save continua previsível.
+	var message := ""
+	match posmod(prop_id, 5):
+		0:
+			potions += 1
+			message = "+1 Poção"
+		1:
+			shards += 1
+			message = "+1 Fragmento Rubro"
+		2:
+			swamp_herbs += 2
+			message = "+2 Ervas do Pântano"
+		3:
+			goblin_ears += 1
+			message = "+1 Orelha de Goblin"
+		_:
+			_grant_xp(8)
+			message = "+8 XP"
+	if toast_label: toast_label.text = "Quebrado! " + message
+	_update_inventory()
+
+func _breu_sniff() -> void:
+	if not is_instance_valid(player) or player.hp <= 0: return
+	if breu_sniff_cooldown > 0.0:
+		if toast_label: toast_label.text = "Breu ainda recupera o faro (%.0fs)" % breu_sniff_cooldown
+		return
+	breu_sniff_cooldown = BREU_SNIFF_COOLDOWN
+	var targets: Array[Node3D] = []
+	for i in range(3):
+		var chest := get_node_or_null("RiverTreasureChest_%d" % i) as Node3D
+		if chest and not river_chest_ids.has(i): targets.append(chest)
+		var lantern := get_node_or_null("WhisperLantern_%d" % i) as Node3D
+		if lantern and not whisper_lantern_ids.has(i): targets.append(lantern)
+		var echo := get_node_or_null("RiverMemoryRelic_%d" % i) as Node3D
+		if echo and echo.visible and not river_relic_ids.has(i): targets.append(echo)
+		var seal := get_node_or_null("GuildRelic_%d" % i) as Node3D
+		if seal and seal.visible and not guild_relic_ids.has(i): targets.append(seal)
+	for prop in get_tree().get_nodes_in_group("breakables"):
+		if prop is Node3D: targets.append(prop as Node3D)
+	var marked := 0
+	for target_node in targets:
+		if player.global_position.distance_to(target_node.global_position) <= BREU_SNIFF_RADIUS:
+			_spawn_sniff_marker(target_node)
+			marked += 1
+	if toast_label:
+		toast_label.text = ("FARO DE BREU • %d segredo(s) por perto" % marked) if marked > 0 else "Breu não farejou nada por perto."
+
+func _spawn_sniff_marker(target_node: Node3D) -> void:
+	var old_marker := target_node.get_node_or_null("FaroMarker")
+	if old_marker: old_marker.queue_free()
+	var marker := MeshInstance3D.new()
+	marker.name = "FaroMarker"
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.22
+	marker_mesh.height = 0.44
+	marker.mesh = marker_mesh
+	var marker_material := StandardMaterial3D.new()
+	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	marker_material.albedo_color = Color(0.74, 0.46, 1.0, 0.85)
+	marker_material.emission_enabled = true
+	marker_material.emission = Color(0.55, 0.25, 0.95)
+	marker_material.no_depth_test = true
+	marker.material_override = marker_material
+	marker.position = Vector3(0.0, 3.0, 0.0)
+	target_node.add_child(marker)
+	var bob := marker.create_tween()
+	bob.set_loops()
+	bob.tween_property(marker, "position:y", 3.35, 0.6)
+	bob.tween_property(marker, "position:y", 2.85, 0.6)
+	get_tree().create_timer(BREU_SNIFF_MARKER_TIME).timeout.connect(_free_if_valid.bind(marker))
+
+func _free_if_valid(node: Node) -> void:
+	if is_instance_valid(node): node.queue_free()
+
+func enemy_staggered(kind: int = 0) -> void:
+	if toast_label and (kind >= 3 or toast_label.text.is_empty()):
+		toast_label.text = "POSTURA QUEBRADA — golpeie agora! (+50% de dano)"

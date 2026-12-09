@@ -1953,3 +1953,58 @@ class CompanyBondEvolutionContracts(unittest.TestCase):
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
         self.assertIn('func _merchant_interact() -> void:', self.world)
+class CombatTacticsBreakablesContracts(unittest.TestCase):
+    """Contratos das mecânicas de 08/12/2026: postura/atordoamento, quebráveis, Faro de Breu e pausa de stamina."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / 'scripts/player.gd').read_text(encoding='utf-8')
+        cls.enemy = (ROOT / 'scripts/enemy.gd').read_text(encoding='utf-8')
+        cls.world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
+        cls.project = (ROOT / 'project.godot').read_text(encoding='utf-8')
+
+    def test_sniff_input_lives_in_the_input_section(self):
+        input_start = self.project.index('[input]')
+        editor_start = self.project.index('[editor_plugins]')
+        self.assertIn('\nsniff={', self.project)
+        self.assertTrue(input_start < self.project.index('\nsniff={') < editor_start)
+
+    def test_stamina_regeneration_has_a_delay(self):
+        self.assertIn('const STAMINA_REGEN_DELAY := 0.65', self.player)
+        self.assertIn('func _spend_stamina(amount: float)', self.player)
+        self.assertNotIn('stamina -= ', self.player)
+
+    def test_enemy_poise_and_stagger(self):
+        self.assertIn('func add_poise_damage(amount: float)', self.enemy)
+        self.assertIn('func _enter_stagger(duration: float)', self.enemy)
+        self.assertIn('amount = int(round(float(amount) * 1.5))', self.enemy)
+        self.assertIn('elif stagger_timer > 0.0:', self.enemy)
+        self.assertIn('enemy.add_poise_damage(', self.player)
+        self.assertIn('func enemy_staggered(', self.world)
+
+    def test_poise_respects_quest_locked_encounters(self):
+        for line in ('3: return stage < 3', '4: return stage < 6', '5: return stage != 10',
+                     '6: return stage != 12', '11: return stage != 21', '7, 8: return stage < 9'):
+            self.assertIn(line, self.enemy)
+        self.assertIn('if dead or stagger_timer > 0.0 or _encounter_locked(): return', self.enemy)
+
+    def test_breakables_are_persistent_placeholder_and_save_compatible(self):
+        self.assertIn('func _build_breakables()', self.world)
+        self.assertIn('"broken_prop_ids", broken_prop_ids', self.world)
+        self.assertIn('prop_id < BREAKABLE_POSITIONS.size()', self.world)
+        self.assertIn('hit_breakable', self.player)
+        self.assertNotIn('load("res://assets/textures/breakable', self.world)
+        # Sem novo save_version: não colide com a pilha de PRs que usa a versão 23.
+        self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
+
+    def test_breu_sniff_has_cooldown_hud_and_touch_button(self):
+        self.assertIn('const BREU_SNIFF_COOLDOWN := 18.0', self.world)
+        self.assertIn('func _breu_sniff()', self.world)
+        self.assertIn('{"t":"≈","a":"sniff"', self.world)
+        self.assertIn('elif action == "sniff": _breu_sniff()', self.world)
+        self.assertIn('Input.is_action_just_pressed("sniff")', self.world)
+        self.assertIn('sniff_skill_label', self.world)
+
+    def test_existing_guard_and_perfect_dodge_are_not_duplicated(self):
+        self.assertEqual(self.player.count('func do_guard()'), 1)
+        self.assertEqual(self.world.count('"a":"guard"'), 1)
