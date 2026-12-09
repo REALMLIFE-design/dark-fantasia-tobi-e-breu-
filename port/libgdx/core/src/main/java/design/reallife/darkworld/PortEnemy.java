@@ -40,6 +40,13 @@ public class PortEnemy {
         instance.transform.setTranslation(position);
     }
 
+    public void revive(float x, float z) {
+        dead = false;
+        hp = maxHp;
+        position.set(x, 1f, z);
+        instance.transform.setTranslation(position);
+    }
+
     public void update(float delta, Vector3 heroPosition, PortHero hero) {
         if (dead) {
             return;
