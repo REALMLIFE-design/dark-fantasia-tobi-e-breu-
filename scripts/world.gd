@@ -75,6 +75,11 @@ var combo_label: Label
 var objective_label: Label
 var defeated_count := 0
 var enemies: Array[Node3D] = []
+var camera_cull_enabled := true
+var camera_cull_accum := 0.0
+const CAMERA_CULL_INTERVAL := 0.25
+const CAMERA_CULL_MAX_DISTANCE := 120.0
+const CAMERA_CULL_NPC_NAMES: Array[String] = ["Mestre Azulan", "Guardião do Rio", "Nara Herbalista", "Princesa de Azulan", "Mercador Otílio", "WhisperStagGuardian"]
 var _dream_tint_material_cache: Dictionary = {}
 var xp := 0
 var shards := 0
@@ -4253,6 +4258,44 @@ func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:
 	flash_tween.tween_callback(flash.queue_free)
 
 
+func _update_camera_culling(delta: float) -> void:
+	if not camera_cull_enabled or not game_started:
+		return
+	camera_cull_accum += delta
+	if camera_cull_accum < CAMERA_CULL_INTERVAL:
+		return
+	camera_cull_accum = 0.0
+	if not is_instance_valid(player):
+		return
+	var active_camera := get_viewport().get_camera_3d()
+	if active_camera == null:
+		return
+	for enemy in enemies:
+		_apply_camera_cull_to_node(enemy, active_camera)
+	for cull_npc_name in CAMERA_CULL_NPC_NAMES:
+		_apply_camera_cull_to_node(get_node_or_null(cull_npc_name), active_camera)
+
+
+func _apply_camera_cull_to_node(cull_node: Node3D, active_camera: Camera3D) -> void:
+	if cull_node == null or not is_instance_valid(cull_node):
+		return
+	if bool(cull_node.get("dead")):
+		return
+	var should_show := true
+	if cull_node.global_position.distance_to(active_camera.global_position) > CAMERA_CULL_MAX_DISTANCE:
+		should_show = false
+	elif not active_camera.is_position_in_frustum(cull_node.global_position + Vector3(0.0, 1.0, 0.0)) and not active_camera.is_position_in_frustum(cull_node.global_position + Vector3(0.0, 2.6, 0.0)):
+		should_show = false
+	if should_show:
+		if cull_node.has_meta("camera_cull_hidden"):
+			cull_node.remove_meta("camera_cull_hidden")
+			cull_node.visible = true
+	else:
+		if not cull_node.has_meta("camera_cull_hidden") and cull_node.visible:
+			cull_node.set_meta("camera_cull_hidden", true)
+			cull_node.visible = false
+
+
 func _update_guild_companion_combat(delta: float) -> void:
 	if not game_started or not is_instance_valid(player):
 		return
@@ -4723,6 +4766,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(player): return
 	_update_guild_companion_followers(delta)
 	_update_guild_companion_combat(delta)
+	_update_camera_culling(delta)
 	# Modelos opcionais entram somente quando o jogador alcança a área correspondente.
 	# A carga em thread mantém a exploração jogável enquanto GLBs e texturas são preparados.
 	if not low_memory_android and not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < 90.0:
