@@ -8,6 +8,7 @@ Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: lib
 - **Controles**: joystick virtual no terço esquerdo (analógico, com zona morta), tap no lado direito para andar/golpear e botão POÇÃO no canto inferior direito.
 - **Combate**: espada 25 de dano (alcance 2,4, recarga 0,4s); inimigos com aggro, perseguição e ataque por contato; flash de dano; queda e renascimento do herói.
 - **Bestiário original**: Goblin (rápido/fraco), Corrompido (padrão) e Guardião (lento/forte), com cor, tamanho, vida e dano próprios.
+- **Modelos 3D originais**: Tobi (cavaleiro da espada erguida) e os inimigos (caranguejo do rio = Goblin, afogado = Corrompido, cervo guardião = Guardião) usam os GLB do próprio repositório via gdx-gltf, normalizados por altura; se um modelo falhar ao carregar, o jogo usa um bloco provisório e nunca quebra.
 - **Ondas infinitas**: mapa limpo → nova onda em 4s nos spawns originais; dificuldade escala por onda (+15 vida, +2 dano).
 - **Guardião de Elite** lidera cada quinta onda (pisca em dourado).
 - **BREU, o chefão final**, desperta na onda 10; derrotá-lo dá a **VITÓRIA** (persistida), e o endgame continua infinito.
@@ -19,7 +20,7 @@ Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: lib
 
 - **Validado no CI**: build `assembleDebug` verde em todas as fatias (workflow `port-libgdx-apk.yml`), APK debug publicado como artifact a cada push/PR.
 - **Não validado em aparelho físico** (diretriz do projeto proíbe teste em dispositivo): comportamento de toque, performance e feltro do jogo precisam de um teste humano no Android.
-- **Próximas fases**: modelos/texturas do original (GLB → g3db via fbx-conv, atlas de texturas), Sons/música, histórico da campanha.
+- **Próximas fases**: animações dos GLBs, texturas/atlas, Sons/música, histórico da campanha.
 
 ## Como o APK é gerado
 
