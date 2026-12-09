@@ -25,6 +25,7 @@ public class PortEnemy {
     public final Vector3 position = new Vector3();
     public float hp = 60f;
     public float maxHp = 60f;
+    public int damage = 8;
     public boolean dead = false;
     private float attackTimer = 0f;
     private float flashTimer = 0f;
@@ -68,7 +69,7 @@ public class PortEnemy {
                 instance.transform.setTranslation(position);
             }
             if (distance <= ATTACK_RANGE && attackTimer == 0f) {
-                hero.takeDamage(8);
+                hero.takeDamage(damage);
                 attackTimer = ATTACK_COOLDOWN;
             }
         }
