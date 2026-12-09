@@ -307,7 +307,9 @@ func _ready() -> void:
 	# Bind the world profile directly to the active camera as well as the
 	# WorldEnvironment node; some Android GLES compatibility drivers ignore the
 	# scene-level environment during the first frames after scene replacement.
-	if is_instance_valid(player.camera) and is_instance_valid(world_environment):
+	# No Android basta o WorldEnvironment da cena; sobrescrever o environment
+	# da câmera ativa um variant de shader que quebra no Compatibility GLES.
+	if is_instance_valid(player.camera) and is_instance_valid(world_environment) and not low_memory_android:
 		player.camera.environment = world_environment.environment
 	player.camera_sensitivity = camera_sensitivity_setting
 	player.hp = clampi(saved_player_hp, 1, player.max_hp)
