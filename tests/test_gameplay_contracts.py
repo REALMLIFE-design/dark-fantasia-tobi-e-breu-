@@ -2449,3 +2449,29 @@ class PortSoulFragmentsSliceContracts(unittest.TestCase):
     def test_port_hud_shows_fragment_counter(self):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('" • Fragmentos: " + soulFragments;', game)
+
+
+class PortPotionShopSliceContracts(unittest.TestCase):
+    """Contratos da fatia de poções/loja do porte libGDX (fase 13)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_potion_button_in_bottom_right_corner(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('screenX > Gdx.graphics.getWidth() - 260f && screenY > Gdx.graphics.getHeight() - 260f', game)
+        self.assertIn('private void usePotion()', game)
+        self.assertIn('POÇÃO x" + potionCount', game)
+
+    def test_port_potion_costs_fragments_and_heals(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private static final int POTION_COST = 5;', game)
+        self.assertIn('private static final int POTION_HEAL = 30;', game)
+        self.assertIn('private static final int MAX_POTIONS = 3;', game)
+        self.assertIn('soulFragments -= POTION_COST;', game)
+        self.assertIn('hero.hp = Math.min(hero.maxHp, hero.hp + POTION_HEAL);', game)
+
+    def test_port_potions_are_persisted(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('save.putInteger("potion_count", potionCount);', game)
+        self.assertIn('Math.min(MAX_POTIONS, save.getInteger("potion_count", 0))', game)
