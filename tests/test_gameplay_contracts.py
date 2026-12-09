@@ -388,8 +388,10 @@ class AndroidBuildContracts(unittest.TestCase):
         self.assertIn('build/TobiEBreu.apk', workflow)
         self.assertNotIn('--install-android-build-template', workflow)
         self.assertIn('gradle_build/use_gradle_build=false', preset)
-        self.assertIn('Abrir cenas com Godot headless', workflow)
+        self.assertIn('Verificar abertura das cenas Godot', workflow)
         self.assertIn('--path "$PROJECT_PATH" --import --quit', workflow)
+        self.assertIn('xvfb-run -a "$GODOT_BIN"', workflow)
+        self.assertIn('--rendering-method gl_compatibility', workflow)
         self.assertIn('res://scenes/${SCENE}.tscn', workflow)
 
     def test_github_actions_uses_root_project_or_extracts_the_archive(self):

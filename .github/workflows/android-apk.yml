@@ -94,7 +94,12 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Abrir cenas com Godot headless
+      - name: Preparar renderização OpenGL virtual
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+
+      - name: Verificar abertura das cenas Godot
         run: |
           IMPORT_LOG="$RUNNER_TEMP/godot-import.log"
           if ! "$GODOT_BIN" --headless --editor \
@@ -110,8 +115,10 @@ jobs:
 
           for SCENE in frontend main; do
             LOG_PATH="$RUNNER_TEMP/godot-${SCENE}.log"
-            if ! "$GODOT_BIN" --headless \
+            if ! xvfb-run -a "$GODOT_BIN" \
               --path "$PROJECT_PATH" \
+              --rendering-method gl_compatibility \
+              --rendering-driver opengl3 \
               --quit-after 120 \
               --log-file "$LOG_PATH" \
               "res://scenes/${SCENE}.tscn"; then
