@@ -215,13 +215,21 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
         waveRespawnTimer = -1f;
         waveCount++;
+        boolean eliteWave = waveCount % 5 == 0;
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.maxHp = enemy.baseMaxHp + WAVE_ENEMY_HP_BONUS * waveCount;
             enemy.damage = enemy.baseDamage + WAVE_ENEMY_DAMAGE_BONUS * waveCount;
+            if (eliteWave && i == 4) {
+                enemy.maxHp += 80f;
+                enemy.damage += 8;
+                enemy.elite = true;
+            }
             enemy.revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
         }
-        hudMessage = "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam.";
+        hudMessage = eliteWave
+            ? "ONDA " + (waveCount + 1) + " CHEGOU! UM GUARDIÃO DE ELITE lidera o ataque!"
+            : "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam.";
         saveProgress();
     }
 

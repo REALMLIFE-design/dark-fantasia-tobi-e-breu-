@@ -31,6 +31,7 @@ public class PortEnemy {
     public float maxHp = 60f;
     public int damage = 8;
     public boolean dead = false;
+    public boolean elite = false;
     private float attackTimer = 0f;
     private float flashTimer = 0f;
     private final Color baseColor;
@@ -75,7 +76,7 @@ public class PortEnemy {
         }
         if (flashTimer > 0f) {
             flashTimer = Math.max(0f, flashTimer - delta);
-            applyColor(flashTimer > 0f ? Color.RED : baseColor);
+            applyColor(flashTimer > 0f ? (elite ? Color.GOLD : Color.RED) : baseColor);
         }
         Vector3 toHero = new Vector3(heroPosition).sub(position);
         toHero.y = 0f;
