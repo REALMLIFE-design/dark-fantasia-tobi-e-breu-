@@ -21,6 +21,7 @@ import com.badlogic.gdx.input.GestureDetector;
 import com.badlogic.gdx.input.GestureDetector.GestureAdapter;
 import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Plane;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.Array;
@@ -37,6 +38,8 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final float SWORD_COOLDOWN = 0.4f;
     private static final float SWORD_RANGE = 2.4f;
     private static final String SAVE_NAME = "dark-world-port-save";
+    private static final float JOYSTICK_MAX_PIXELS = 90f;
+    private static final float JOYSTICK_DEADZONE = 12f;
 
     private PerspectiveCamera camera;
     private ModelBatch modelBatch;
@@ -53,6 +56,9 @@ public class DarkWorldGame extends ApplicationAdapter {
     private String hudMessage = "DARK WORLD \u2014 PORTE libGDX \u2022 toque no ch\u00e3o para andar, toque num inimigo para golpear";
     private float swordCooldown = 0f;
     private int defeatedCount = 0;
+    private final Vector2 joystickOrigin = new Vector2();
+    private final Vector2 joystickDirection = new Vector2();
+    private boolean joystickActive = false;
 
     @Override
     public void create() {
@@ -92,13 +98,30 @@ public class DarkWorldGame extends ApplicationAdapter {
         Gdx.input.setInputProcessor(new GestureDetector(new GestureAdapter() {
             @Override
             public boolean touchDown(float x, float y, int pointer, int button) {
-                handleTap(x, y);
+                if (x < Gdx.graphics.getWidth() / 3f) {
+                    joystickActive = true;
+                    joystickOrigin.set(x, y);
+                    joystickDirection.set(0f, 0f);
+                } else {
+                    handleTap(x, y);
+                }
                 return true;
             }
 
             @Override
             public boolean pan(float x, float y, float deltaX, float deltaY) {
-                setMoveTargetFromScreen(x, y);
+                if (joystickActive) {
+                    updateJoystick(x, y);
+                } else {
+                    setMoveTargetFromScreen(x, y);
+                }
+                return true;
+            }
+
+            @Override
+            public boolean panStop(float x, float y, int pointer, int button) {
+                joystickActive = false;
+                joystickDirection.set(0f, 0f);
                 return true;
             }
         }));
@@ -203,6 +226,33 @@ public class DarkWorldGame extends ApplicationAdapter {
         hudMessage = "Progresso retomado \u2022 derrotados: " + defeatedCount;
     }
 
+    private void updateJoystick(float screenX, float screenY) {
+        float deltaX = screenX - joystickOrigin.x;
+        float deltaY = screenY - joystickOrigin.y;
+        if (Math.abs(deltaX) < JOYSTICK_DEADZONE && Math.abs(deltaY) < JOYSTICK_DEADZONE) {
+            joystickDirection.set(0f, 0f);
+            return;
+        }
+        Vector2 direction = new Vector2(deltaX, deltaY);
+        if (direction.len() > JOYSTICK_MAX_PIXELS) {
+            direction.nor().scl(JOYSTICK_MAX_PIXELS);
+        }
+        joystickDirection.set(direction);
+    }
+
+    private void applyJoystickMovement(float delta) {
+        if (!joystickActive || joystickDirection.len2() < 0.001f) {
+            return;
+        }
+        Vector3 forward = new Vector3(joystickDirection.x, 0f, joystickDirection.y).nor();
+        float step = HERO_SPEED * delta * Math.min(1f, joystickDirection.len() / JOYSTICK_MAX_PIXELS);
+        hero.position.add(forward.scl(step));
+        hero.position.x = Math.max(-GROUND_HALF, Math.min(GROUND_HALF, hero.position.x));
+        hero.position.z = Math.max(-GROUND_HALF, Math.min(GROUND_HALF, hero.position.z));
+        hero.instance.transform.setTranslation(hero.position);
+        moveTarget.set(hero.position);
+    }
+
     private void setMoveTargetFromScreen(float screenX, float screenY) {
         if (hero.fallen) {
             return;
@@ -223,6 +273,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
         hero.update(delta);
         if (!hero.fallen) {
+            applyJoystickMovement(delta);
             Vector3 walkDelta = new Vector3(moveTarget).sub(hero.position);
             walkDelta.y = 0f;
             if (walkDelta.len() > 0.2f) {
@@ -257,6 +308,12 @@ public class DarkWorldGame extends ApplicationAdapter {
         String hpLine = hero.fallen ? "TOBI CAIU \u2014 toque para renascer" : "Vida de Tobi: " + hero.hp + "/" + PortHero.MAX_HP;
         hudFont.draw(hudBatch, hpLine, 24f, Gdx.graphics.getHeight() - 24f);
         hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 48f);
+        if (joystickActive) {
+            hudFont.draw(hudBatch, "(", joystickOrigin.x + joystickDirection.x - 12f,
+                Gdx.graphics.getHeight() - joystickOrigin.y + joystickDirection.y + 12f);
+        }
+        hudFont.draw(hudBatch, "DARK WORLD \u2022 polegar esquerdo: andar \u2022 toque direito: golpear",
+            24f, 24f);
         hudBatch.end();
     }
 

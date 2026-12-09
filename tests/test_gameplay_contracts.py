@@ -2277,3 +2277,29 @@ class PortSaveSliceContracts(unittest.TestCase):
         self.assertIn('public void dispose() {\n        saveProgress();', game)
         self.assertIn('loadProgress();', game)
         self.assertIn('Progresso retomado', game)
+
+
+class PortHudJoystickSliceContracts(unittest.TestCase):
+    """Contratos da fatia de HUD/joystick do porte libGDX (fase 5)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_left_side_of_screen_is_virtual_joystick(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('x < Gdx.graphics.getWidth() / 3f', game)
+        self.assertIn('private void updateJoystick(float screenX, float screenY)', game)
+        self.assertIn('private static final float JOYSTICK_MAX_PIXELS = 90f;', game)
+        self.assertIn('private static final float JOYSTICK_DEADZONE = 12f;', game)
+
+    def test_port_right_side_keeps_tap_actions(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('handleTap(x, y);', game)
+        self.assertIn('private void setMoveTargetFromScreen(float screenX, float screenY)', game)
+
+    def test_port_joystick_moves_hero_and_resets_on_release(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private void applyJoystickMovement(float delta)', game)
+        self.assertIn('hero.instance.transform.setTranslation(hero.position);', game)
+        self.assertIn('public boolean panStop(float x, float y, int pointer, int button)', game)
+        self.assertIn('joystickActive = false;', game)
