@@ -4,9 +4,9 @@ Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: lib
 
 ## Estado honesto
 
-- **Feito**: esqueleto Gradle (core + android), fatia vertical 3D procedural — chão painterly, herói marrom controlado por toque (tap/pan define o destino), câmera de perseguição, 6 inimigos parados de exemplo, HUD com instrução — e workflow de CI que gera APK debug (`port-libgdx-apk.yml`).
+- **Feito**: esqueleto Gradle (core + android), fatia vertical 3D procedural — chão painterly, herói marrom controlado por toque (tap/pan define o destino), câmera de perseguição, 6 inimigos parados de exemplo, HUD com instrução — e workflow de CI que gera APK debug (`port-libgdx-apk.yml`). Fatia de combate: golpe de espada no toque, inimigos que perseguem/atacam/morrem, flash de dano, queda e renascimento do herói. Fatia de save: progresso persistido via `Preferences` (vida/posição do herói, inimigos vivos/mortos, contador de derrotados) com autosave em pausa, encerramento e eventos de combate.
 - **Não validado ainda**: este ambiente não tem Java/Gradle/SDK Android. A primeira validação real acontece no CI do GitHub (build `assembleDebug`). Nenhum APK foi gerado nem testado até este momento.
-- **Próximas fases**: conversão dos modelos GLB → g3db (fbx-conv), texturas do atlas, combate, save, HUD touch completo, conteúdo.
+- **Próximas fases**: conversão dos modelos GLB → g3db (fbx-conv), texturas do atlas, HUD touch completo (joystick), combate fiel ao original, conteúdo.
 
 ## Como o APK é gerado
 

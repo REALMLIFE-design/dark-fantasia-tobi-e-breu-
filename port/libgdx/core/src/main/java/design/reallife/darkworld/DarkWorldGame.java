@@ -2,6 +2,7 @@ package design.reallife.darkworld;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
@@ -35,6 +36,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final int SWORD_DAMAGE = 25;
     private static final float SWORD_COOLDOWN = 0.4f;
     private static final float SWORD_RANGE = 2.4f;
+    private static final String SAVE_NAME = "dark-world-port-save";
 
     private PerspectiveCamera camera;
     private ModelBatch modelBatch;
@@ -81,6 +83,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         for (float[] spot : enemySpots) {
             enemies.add(new PortEnemy(builder, spot[0], spot[1], enemyTint));
         }
+        loadProgress();
 
         hudBatch = new SpriteBatch();
         hudFont = new BitmapFont();
@@ -105,6 +108,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         if (hero.fallen) {
             hero.respawn();
             hudMessage = "Tobi renasceu! A lenda continua.";
+            saveProgress();
             return;
         }
         Ray pickRay = camera.getPickRay(screenX, screenY);
@@ -133,6 +137,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         if (target.dead) {
             defeatedCount++;
             hudMessage = "Criatura corrompida derrotada! Total: " + defeatedCount;
+            saveProgress();
         } else {
             hudMessage = "Golpe de espada! Vida do inimigo: " + (int) target.hp + "/" + (int) target.maxHp;
         }
@@ -152,6 +157,50 @@ public class DarkWorldGame extends ApplicationAdapter {
             }
         }
         return nearest;
+    }
+
+    private void saveProgress() {
+        Preferences save = Gdx.app.getPreferences(SAVE_NAME);
+        save.putFloat("hero_hp", (float) hero.hp);
+        save.putFloat("hero_x", hero.position.x);
+        save.putFloat("hero_z", hero.position.z);
+        save.putBoolean("hero_fallen", hero.fallen);
+        save.putInteger("defeated_count", defeatedCount);
+        save.putInteger("enemy_count", enemies.size);
+        for (int i = 0; i < enemies.size; i++) {
+            PortEnemy enemy = enemies.get(i);
+            save.putFloat("enemy_" + i + "_x", enemy.position.x);
+            save.putFloat("enemy_" + i + "_z", enemy.position.z);
+            save.putBoolean("enemy_" + i + "_dead", enemy.dead);
+        }
+        save.flush();
+    }
+
+    private void loadProgress() {
+        Preferences save = Gdx.app.getPreferences(SAVE_NAME);
+        if (!save.getBoolean("exists", false)) {
+            return;
+        }
+        int savedEnemies = save.getInteger("enemy_count", enemies.size);
+        if (savedEnemies != enemies.size) {
+            return;
+        }
+        hero.hp = Math.max(1, (int) save.getFloat("hero_hp", (float) PortHero.MAX_HP));
+        hero.fallen = save.getBoolean("hero_fallen", false);
+        float heroX = save.getFloat("hero_x", 0f);
+        float heroZ = save.getFloat("hero_z", 0f);
+        hero.position.set(heroX, hero.position.y, heroZ);
+        hero.instance.transform.setTranslation(hero.position);
+        moveTarget.set(hero.position);
+        defeatedCount = save.getInteger("defeated_count", 0);
+        for (int i = 0; i < enemies.size; i++) {
+            PortEnemy enemy = enemies.get(i);
+            enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
+                save.getFloat("enemy_" + i + "_z", enemy.position.z));
+            enemy.instance.transform.setTranslation(enemy.position);
+            enemy.dead = save.getBoolean("enemy_" + i + "_dead", false);
+        }
+        hudMessage = "Progresso retomado \u2022 derrotados: " + defeatedCount;
     }
 
     private void setMoveTargetFromScreen(float screenX, float screenY) {
@@ -212,6 +261,11 @@ public class DarkWorldGame extends ApplicationAdapter {
     }
 
     @Override
+    public void pause() {
+        saveProgress();
+    }
+
+    @Override
     public void resize(int width, int height) {
         camera.viewportWidth = width;
         camera.viewportHeight = height;
@@ -220,6 +274,7 @@ public class DarkWorldGame extends ApplicationAdapter {
 
     @Override
     public void dispose() {
+        saveProgress();
         modelBatch.dispose();
         groundModel.dispose();
         hero.dispose();
