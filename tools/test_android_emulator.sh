@@ -145,6 +145,20 @@ if [[ "$world_ready" != "true" ]]; then
   echo "ERRO: o mundo 3D não terminou de carregar em 90 segundos"
   exit 1
 fi
+# World-ready only means construction finished; explicitly start the paused adventure.
+adb shell input tap 640 340
+assert_game_running
+if ! wait_for_marker "TOBI_BREU_GAME_STARTED" 30; then
+  adb logcat -d -t 12000 > "$FAILURE_LOG_PATH" || true
+  cat "$FAILURE_LOG_PATH"
+  echo "ERRO: o botão JOGAR não iniciou a aventura"
+  exit 1
+fi
+# Exercise live gameplay controls: move with the joystick, then use the sword.
+adb shell input swipe 150 600 205 600 700
+assert_game_running
+adb shell input tap 1165 616
+assert_game_running
 adb logcat -d -v threadtime -t 12000 > "$LOG_PATH" || true
 adb logcat -b crash -d -v threadtime > "$CRASH_LOG_PATH" 2>/dev/null || true
 RESUMED_ACTIVITY="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' || true)"
