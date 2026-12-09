@@ -151,6 +151,8 @@ var princess_pending_proposal := false
 var princess_married := false
 var companion_stance := "protegendo"
 var company_battle_xp := 0
+var princess_proposal_from := ""
+var princess_path := ""
 var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
@@ -3506,6 +3508,14 @@ func _show_menu_page(page: String) -> void:
 					_menu_add_button(content, "ABANDONAR CONTRATO ATIVO", _abandon_guild_contract, false)
 					if princess_married:
 						_menu_add_card(content, "ANEL DE FAMÍLIA", "O anel do casamento entre Tobi e a Princesa de Azulan — herdado pelas gerações da família.")
+						if princess_path == "":
+							_menu_add_section_label(content, "DESTINO DO CASAL", "Casados: agora Tobi e a princesa decidem o futuro dos dois.")
+							_menu_add_button(content, "FUGIR JUNTOS DO REINO", _princess_choose_path.bind("fuga"), false)
+							_menu_add_button(content, "PERMANECER EM AZULAN", _princess_choose_path.bind("azulan"), false)
+						elif princess_path == "fuga":
+							_menu_add_card(content, "FUGA CONJUNTA", "O casal deixou o reino sob o véu da noite e caminha junto para onde o Silêncio não alcança. Vida máxima aumentada.")
+						elif princess_path == "azulan":
+							_menu_add_card(content, "PERMANÊNCIA EM AZULAN", "A princesa governa como herdeira do trono e abençoa a jornada de Tobi com Fragmentos e Reputação.")
 					_menu_add_section_label(content, "MODO DE BATALHA DA COMPANHIA", "Agressivo: aliados golpeiam mais longe, mais forte e mais rápido. Proteção: cuidado padrão do Curandeiro.")
 					var aggressive_stance_button := _menu_add_button(content, "MODO AGRESSIVO", _set_companion_stance.bind("agressivo"), false)
 					aggressive_stance_button.disabled = companion_stance == "agressivo"
@@ -4239,12 +4249,43 @@ func _princess_interact() -> void:
 		return
 	if princess_affinity < 8:
 		princess_affinity = mini(princess_affinity + 1, 8)
-		toast_label.text = "Princesa de Azulan: cada batalha ao seu lado me faz acreditar num mundo além do Silêncio. (Afinidade %d/8)" % princess_affinity
+		if princess_affinity >= 8:
+			princess_proposal_from = "princesa"
+			princess_pending_proposal = true
+			toast_label.text = "Princesa de Azulan: Tobi... antes que você fale qualquer coisa: eu é quem pede. Aceita casar comigo? Fale novamente para responder."
+		else:
+			toast_label.text = "Princesa de Azulan: cada batalha ao seu lado me faz acreditar num mundo além do Silêncio. (Afinidade %d/8)" % princess_affinity
 		_save_game()
 		return
+	princess_proposal_from = "tobi"
 	princess_pending_proposal = true
 	toast_label.text = "Princesa de Azulan: Tobi... fale novamente para confirmar o pedido de casamento."
 	_save_game()
+
+
+func _princess_choose_path(chosen_path: String) -> void:
+	if not princess_married or princess_path != "":
+		return
+	if chosen_path == "fuga":
+		princess_path = "fuga"
+		if is_instance_valid(player):
+			player.max_hp += 20
+			player.hp = player.max_hp
+			player_health_changed(player.hp, player.max_hp)
+		toast_label.text = "FUGA CONJUNTA! Tobi e a Princesa de Azulan deixaram o reino sob o véu da noite, de mãos dadas. Vida máxima +20 — nada neste mundo os separa."
+	else:
+		princess_path = "azulan"
+		shards += 10
+		guild_reputation += 15
+		for member_index in range(expedition_group_members.size()):
+			if str(expedition_group_members[member_index].get("name", "")).to_lower() == "princesa de azulan":
+				expedition_group_members.remove_at(member_index)
+				break
+		_sync_guild_companion_followers()
+		toast_label.text = "PERMANÊNCIA EM AZULAN! A princesa fica como herdeira do trono e abençoa a jornada de Tobi. +10 Fragmentos Rubros • +15 Reputação da Guilda"
+	_save_game()
+	_update_inventory()
+	_show_menu_page("guild")
 
 
 func _merchant_interact() -> void:
@@ -5621,6 +5662,8 @@ func _save_game() -> void:
 	cfg.set_value("guild", "princess_married", princess_married)
 	cfg.set_value("guild", "companion_stance", companion_stance)
 	cfg.set_value("guild", "company_battle_xp", company_battle_xp)
+	cfg.set_value("guild", "princess_proposal_from", princess_proposal_from)
+	cfg.set_value("guild", "princess_path", princess_path)
 	cfg.set_value("progress", "quest_stage", quest_stage)
 	cfg.set_value("progress", "day_clock", day_clock)
 	cfg.set_value("progress", "weather_clock", weather_clock)
@@ -5817,6 +5860,10 @@ func _load_save() -> void:
 	var saved_companion_stance := str(cfg.get_value("guild", "companion_stance", "protegendo"))
 	companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"
 	company_battle_xp = clampi(int(cfg.get_value("guild", "company_battle_xp", 0)), 0, 60)
+	var saved_proposal_from := str(cfg.get_value("guild", "princess_proposal_from", ""))
+	princess_proposal_from = saved_proposal_from if saved_proposal_from == "princesa" else ""
+	var saved_princess_path := str(cfg.get_value("guild", "princess_path", ""))
+	princess_path = saved_princess_path if saved_princess_path == "fuga" or saved_princess_path == "azulan" else ""
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
 	ancient_waystone_ids.clear()
 	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])

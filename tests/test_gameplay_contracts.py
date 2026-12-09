@@ -1953,3 +1953,43 @@ class CompanyBondEvolutionContracts(unittest.TestCase):
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
         self.assertIn('func _merchant_interact() -> void:', self.world)
+
+
+class PrincessPathConsequencesContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_princess_can_be_the_one_who_proposes_marriage(self):
+        self.assertIn('var princess_proposal_from := ""', self.world)
+        self.assertIn('princess_proposal_from = "princesa"', self.world)
+        self.assertIn('princess_proposal_from = "tobi"', self.world)
+        self.assertIn('eu \u00e9 quem pede', self.world)
+        self.assertIn('princess_proposal_from = saved_proposal_from if saved_proposal_from == "princesa" else ""', self.world)
+
+    def test_married_couple_chooses_between_flight_and_staying(self):
+        self.assertIn('var princess_path := ""', self.world)
+        self.assertIn('func _princess_choose_path(chosen_path: String) -> void:', self.world)
+        self.assertIn('_princess_choose_path.bind("fuga")', self.world)
+        self.assertIn('_princess_choose_path.bind("azulan")', self.world)
+        self.assertIn('"FUGIR JUNTOS DO REINO"', self.world)
+        self.assertIn('"PERMANECER EM AZULAN"', self.world)
+        self.assertIn('DESTINO DO CASAL', self.world)
+
+    def test_each_path_grants_narrative_consequences(self):
+        self.assertIn('player.max_hp += 20', self.world)
+        self.assertIn('FUGA CONJUNTA! Tobi e a Princesa de Azulan deixaram o reino sob o v\u00e9u da noite', self.world)
+        self.assertIn('"FUGA CONJUNTA"', self.world)
+        self.assertIn('shards += 10', self.world)
+        self.assertIn('guild_reputation += 15', self.world)
+        self.assertIn('expedition_group_members.remove_at(member_index)', self.world)
+        self.assertIn('"PERMAN\u00caNCIA EM AZULAN"', self.world)
+        self.assertIn('_sync_guild_companion_followers()', self.world)
+
+    def test_path_state_is_persisted_and_existing_systems_are_preserved(self):
+        self.assertIn('cfg.set_value("guild", "princess_proposal_from", princess_proposal_from)', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_path", princess_path)', self.world)
+        self.assertIn('cfg.get_value("guild", "princess_path", "")', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _company_bond_level() -> int:', self.world)
+        self.assertIn('func _merchant_interact() -> void:', self.world)
+        self.assertIn('var princess_married := false', self.world)
