@@ -2028,3 +2028,47 @@ class MaterialTexturePolishContracts(unittest.TestCase):
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('func _princess_choose_path(chosen_path: String) -> void:', self.world)
         self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
+
+
+class CompanyTacticalCommandContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_tactical_command_state_and_shared_cooldown_exist(self):
+        self.assertIn('var tactical_command_cooldown := 0.0', self.world)
+        self.assertIn('tactical_command_cooldown = maxf(0.0, tactical_command_cooldown - delta)', self.world)
+        self.assertIn('tactical_command_cooldown = 45.0', self.world)
+
+    def test_tactical_command_handler_guards_and_role_effects(self):
+        self.assertIn('func _trigger_tactical_command() -> void:', self.world)
+        self.assertIn('if tactical_command_cooldown > 0.0:', self.world)
+        self.assertIn('if str(member.get("origin", "")) == "npc":', self.world)
+        self.assertIn('if acting_members.is_empty():', self.world)
+        self.assertIn('companion_role == "Curandeiro"', self.world)
+        self.assertIn('companion_role == "Batedor"', self.world)
+        self.assertIn('companion_role == "Arcanista"', self.world)
+        self.assertIn('warrior_target.take_damage(30)', self.world)
+        self.assertIn('warrior_target.take_damage(42)', self.world)
+        self.assertIn('scout_target.take_damage(18)', self.world)
+        self.assertIn('strike_damage = 22', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + heal_amount)', self.world)
+
+    def test_tactical_command_uses_bond_level_and_enemy_group(self):
+        self.assertIn('var bond_level := _company_bond_level()', self.world)
+        self.assertIn('get_nodes_in_group("enemies")', self.world)
+        self.assertIn('enemy.global_position.distance_to(focus_target.global_position) <= 6.0', self.world)
+        self.assertIn('_nearest_live_enemy_to(player.global_position, 16.0)', self.world)
+        self.assertIn('_nearest_live_enemy_to(player.global_position, 12.0)', self.world)
+        self.assertIn('player_health_changed(player.hp, player.max_hp)', self.world)
+
+    def test_tactical_command_is_available_from_guild_menu(self):
+        self.assertIn('COMANDO TÁTICO', self.world)
+        self.assertIn('_menu_add_button(content, "ORDENAR COMANDO TÁTICO", _trigger_tactical_command, false)', self.world)
+        self.assertIn('Recarga de 45 s.', self.world)
+
+    def test_existing_companion_systems_are_preserved(self):
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('func _company_bond_level() -> int:', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 6.0', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.5', self.world)

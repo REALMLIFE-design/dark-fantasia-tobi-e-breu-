@@ -146,6 +146,7 @@ var guild_contract_hunt_count := 0
 var guild_contracts_claimed: Array[int] = []
 var guild_relic_reputation_granted := false
 var companion_action_cooldowns: Dictionary = {}
+var tactical_command_cooldown := 0.0
 var princess_affinity := 0
 var princess_pending_proposal := false
 var princess_married := false
@@ -3524,6 +3525,8 @@ func _show_menu_page(page: String) -> void:
 					aggressive_stance_button.disabled = companion_stance == "agressivo"
 					var protecting_stance_button := _menu_add_button(content, "MODO PROTEÇÃO", _set_companion_stance.bind("protegendo"), false)
 					protecting_stance_button.disabled = companion_stance == "protegendo"
+					_menu_add_section_label(content, "COMANDO TÁTICO", "Ordene um ataque coordenado: o Curandeiro cura, o Batedor marca à distância, o Arcanista atinge a área e os guerreiros desferem o golpe pesado. Recarga de 45 s.")
+					_menu_add_button(content, "ORDENAR COMANDO TÁTICO", _trigger_tactical_command, false)
 		"character":
 			title.text = "PERSONAGEM"
 			subtitle.text = "Recursos, equipamento e técnicas de Tobi e Breu."
@@ -4196,6 +4199,7 @@ func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:
 func _update_guild_companion_combat(delta: float) -> void:
 	if not game_started or not is_instance_valid(player):
 		return
+	tactical_command_cooldown = maxf(0.0, tactical_command_cooldown - delta)
 	for member in expedition_group_members:
 		if str(member.get("origin", "")) != "npc":
 			continue
@@ -4249,6 +4253,86 @@ func _update_guild_companion_combat(delta: float) -> void:
 						combat_target.take_damage(10)
 					companion_action_cooldowns[member_name] = 2.5
 				_spawn_companion_flash(combat_target.global_position + Vector3(0.0, 1.5, 0.0), Color("d8b77c"))
+
+
+func _trigger_tactical_command() -> void:
+	if not game_started or not is_instance_valid(player):
+		return
+	if tactical_command_cooldown > 0.0:
+		toast_label.text = "A companhia ainda se recompõe: comando tático pronto em %d s." % int(ceil(tactical_command_cooldown))
+		return
+	var acting_members: Array = []
+	for member in expedition_group_members:
+		if str(member.get("origin", "")) == "npc":
+			acting_members.append(member)
+	if acting_members.is_empty():
+		toast_label.text = "Tobi não tem companheiros para comandar. Recrute aliados na Guilda ou converse com aventureiros do mundo."
+		return
+	var bond_level := _company_bond_level()
+	var healer_count := 0
+	var scout_count := 0
+	var arcanist_count := 0
+	var warrior_count := 0
+	var healed_amount := 0
+	for member in acting_members:
+		var member_name := str(member.get("name", ""))
+		var companion_role := str(member.get("role", ""))
+		var companion := get_node_or_null("GuildCompanion_" + member_name.replace(" ", "_"))
+		if companion_role == "Curandeiro":
+			healer_count += 1
+			var heal_amount := 0
+			if bond_level >= 3:
+				heal_amount = 40
+			elif bond_level == 2:
+				heal_amount = 32
+			else:
+				heal_amount = 25
+			if player.hp < player.max_hp:
+				player.hp = mini(player.max_hp, player.hp + heal_amount)
+				healed_amount += heal_amount
+			if companion != null:
+				_spawn_companion_flash(companion.global_position + Vector3(0.0, 2.2, 0.0), Color("9fd8a8"))
+		elif companion_role == "Batedor":
+			scout_count += 1
+			var scout_target := _nearest_live_enemy_to(player.global_position, 16.0)
+			if scout_target:
+				if bond_level >= 3:
+					scout_target.take_damage(26)
+				elif bond_level == 2:
+					scout_target.take_damage(22)
+				else:
+					scout_target.take_damage(18)
+				_spawn_companion_flash(scout_target.global_position + Vector3(0.0, 1.5, 0.0), Color("8fd0c9"))
+		elif companion_role == "Arcanista":
+			arcanist_count += 1
+			var focus_target := _nearest_live_enemy_to(player.global_position, 16.0)
+			if focus_target:
+				var strike_damage := 14
+				if bond_level >= 3:
+					strike_damage = 22
+				elif bond_level == 2:
+					strike_damage = 18
+				for enemy in get_tree().get_nodes_in_group("enemies"):
+					if enemy == null or not is_instance_valid(enemy) or bool(enemy.get("dead")):
+						continue
+					if enemy.global_position.distance_to(focus_target.global_position) <= 6.0:
+						enemy.take_damage(strike_damage)
+				_spawn_companion_flash(focus_target.global_position + Vector3(0.0, 1.5, 0.0), Color("9fb8e8"))
+		else:
+			warrior_count += 1
+			var warrior_target := _nearest_live_enemy_to(player.global_position, 12.0)
+			if warrior_target:
+				if bond_level >= 3:
+					warrior_target.take_damage(42)
+				elif bond_level == 2:
+					warrior_target.take_damage(36)
+				else:
+					warrior_target.take_damage(30)
+				_spawn_companion_flash(warrior_target.global_position + Vector3(0.0, 1.5, 0.0), Color("d8b77c"))
+	tactical_command_cooldown = 45.0
+	if healed_amount > 0:
+		player_health_changed(player.hp, player.max_hp)
+	toast_label.text = "COMANDO TÁTICO! A companhia obedeceu: %d golpe(s), %d cura(s) e %d investida(s) arcana(s). Recarga: 45 s." % [warrior_count + scout_count, healer_count, arcanist_count]
 
 
 func _princess_in_company() -> bool:
