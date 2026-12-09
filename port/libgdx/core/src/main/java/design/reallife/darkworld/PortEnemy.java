@@ -23,6 +23,10 @@ public class PortEnemy {
     public final Model model;
     public final ModelInstance instance;
     public final Vector3 position = new Vector3();
+    public final String name;
+    public final float baseMaxHp;
+    public final int baseDamage;
+    public final float chaseSpeed;
     public float hp = 60f;
     public float maxHp = 60f;
     public int damage = 8;
@@ -30,21 +34,35 @@ public class PortEnemy {
     private float attackTimer = 0f;
     private float flashTimer = 0f;
     private final Color baseColor;
+    private final float baseY;
 
     public PortEnemy(ModelBuilder builder, float x, float z, Color color) {
+        this(builder, x, z, color, "Corrompido", 1.2f, CHASE_SPEED, 60f, 8);
+    }
+
+    public PortEnemy(ModelBuilder builder, float x, float z, Color color, String name, float size,
+                     float chaseSpeed, float baseHp, int baseDamage) {
+        this.name = name;
+        this.chaseSpeed = chaseSpeed;
+        this.baseMaxHp = baseHp;
+        this.baseDamage = baseDamage;
+        hp = baseHp;
+        maxHp = baseHp;
+        damage = baseDamage;
         baseColor = new Color(color);
-        model = builder.createBox(1.2f, 2f, 1.2f,
+        model = builder.createBox(size, size * 1.67f, size,
             new Material(ColorAttribute.createDiffuse(color)),
             Usage.Position | Usage.Normal);
         instance = new ModelInstance(model);
-        position.set(x, 1f, z);
+        baseY = size * 0.83f;
+        position.set(x, baseY, z);
         instance.transform.setTranslation(position);
     }
 
     public void revive(float x, float z) {
         dead = false;
         hp = maxHp;
-        position.set(x, 1f, z);
+        position.set(x, baseY, z);
         instance.transform.setTranslation(position);
     }
 
@@ -65,7 +83,7 @@ public class PortEnemy {
         if (distance < AGGRO_RADIUS && distance > 0.01f) {
             toHero.nor();
             if (distance > ATTACK_RANGE * 0.85f) {
-                position.add(toHero.scl(CHASE_SPEED * delta));
+                position.add(toHero.scl(chaseSpeed * delta));
                 instance.transform.setTranslation(position);
             }
             if (distance <= ATTACK_RANGE && attackTimer == 0f) {

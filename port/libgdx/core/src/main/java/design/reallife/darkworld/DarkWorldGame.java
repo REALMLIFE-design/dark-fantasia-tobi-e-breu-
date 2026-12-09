@@ -46,6 +46,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private static final int WAVE_ENEMY_DAMAGE_BONUS = 2;
     private static final float WAVE_RESPAWN_DELAY = 4f;
     private static final float[][] ENEMY_SPAWN_SPOTS = {{10f, 6f}, {-14f, 8f}, {6f, -16f}, {-9f, -11f}, {18f, -4f}, {-20f, -3f}};
+    private static final String[] ENEMY_TYPES = {"Goblin", "Corrompido", "Goblin", "Corrompido", "Guardião", "Corrompido"};
 
     private PerspectiveCamera camera;
     private ModelBatch modelBatch;
@@ -93,9 +94,11 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero = new PortHero(builder);
         moveTarget.set(hero.position);
 
-        Color enemyTint = new Color(0.3f, 0.18f, 0.34f, 1f);
-        for (float[] spot : ENEMY_SPAWN_SPOTS) {
-            enemies.add(new PortEnemy(builder, spot[0], spot[1], enemyTint));
+        for (int i = 0; i < ENEMY_SPAWN_SPOTS.length; i++) {
+            enemies.add(new PortEnemy(builder, ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1],
+                enemyColorFor(ENEMY_TYPES[i]), ENEMY_TYPES[i],
+                enemySizeFor(ENEMY_TYPES[i]), enemyChaseSpeedFor(ENEMY_TYPES[i]),
+                enemyBaseHpFor(ENEMY_TYPES[i]), enemyBaseDamageFor(ENEMY_TYPES[i])));
         }
         loadProgress();
 
@@ -214,11 +217,11 @@ public class DarkWorldGame extends ApplicationAdapter {
         waveCount++;
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
-            enemy.maxHp = 60f + WAVE_ENEMY_HP_BONUS * waveCount;
-            enemy.damage = 8 + WAVE_ENEMY_DAMAGE_BONUS * waveCount;
+            enemy.maxHp = enemy.baseMaxHp + WAVE_ENEMY_HP_BONUS * waveCount;
+            enemy.damage = enemy.baseDamage + WAVE_ENEMY_DAMAGE_BONUS * waveCount;
             enemy.revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
         }
-        hudMessage = "ONDA " + (waveCount + 1) + " CHEGOU! Inimigos mais fortes estão por vir.";
+        hudMessage = "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam.";
         saveProgress();
     }
 
@@ -231,6 +234,56 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero.hp = hero.maxHp;
         hudMessage = "TOBI SUBIU DE NÍVEL! Nível " + heroLevel
             + " • Vida máxima: " + hero.maxHp;
+    }
+
+    private Color enemyColorFor(String type) {
+        if ("Goblin".equals(type)) {
+            return new Color(0.38f, 0.45f, 0.2f, 1f);
+        }
+        if ("Guardião".equals(type)) {
+            return new Color(0.24f, 0.28f, 0.4f, 1f);
+        }
+        return new Color(0.3f, 0.18f, 0.34f, 1f);
+    }
+
+    private float enemySizeFor(String type) {
+        if ("Goblin".equals(type)) {
+            return 0.9f;
+        }
+        if ("Guardião".equals(type)) {
+            return 1.6f;
+        }
+        return 1.2f;
+    }
+
+    private float enemyChaseSpeedFor(String type) {
+        if ("Goblin".equals(type)) {
+            return 4.6f;
+        }
+        if ("Guardião".equals(type)) {
+            return 2.2f;
+        }
+        return 3.2f;
+    }
+
+    private float enemyBaseHpFor(String type) {
+        if ("Goblin".equals(type)) {
+            return 40f;
+        }
+        if ("Guardião".equals(type)) {
+            return 95f;
+        }
+        return 60f;
+    }
+
+    private int enemyBaseDamageFor(String type) {
+        if ("Goblin".equals(type)) {
+            return 6;
+        }
+        if ("Guardião".equals(type)) {
+            return 13;
+        }
+        return 8;
     }
 
     private void saveProgress() {

@@ -2368,8 +2368,8 @@ class PortWaveDifficultySliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('private static final float WAVE_ENEMY_HP_BONUS = 15f;', game)
         self.assertIn('private static final int WAVE_ENEMY_DAMAGE_BONUS = 2;', game)
-        self.assertIn('enemy.maxHp = 60f + WAVE_ENEMY_HP_BONUS * waveCount;', game)
-        self.assertIn('enemy.damage = 8 + WAVE_ENEMY_DAMAGE_BONUS * waveCount;', game)
+        self.assertIn('enemy.maxHp = enemy.baseMaxHp + WAVE_ENEMY_HP_BONUS * waveCount;', game)
+        self.assertIn('enemy.damage = enemy.baseDamage + WAVE_ENEMY_DAMAGE_BONUS * waveCount;', game)
 
     def test_port_enemy_uses_scaling_damage(self):
         enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
@@ -2377,3 +2377,32 @@ class PortWaveDifficultySliceContracts(unittest.TestCase):
         self.assertIn('hero.takeDamage(damage);', enemy)
         self.assertIn('public void revive(float x, float z)', enemy)
         self.assertIn('hp = maxHp;', enemy)
+
+
+class PortEnemyVarietySliceContracts(unittest.TestCase):
+    """Contratos da fatia de variedade de inimigos do porte libGDX (fase 10)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_enemy_supports_typed_variants(self):
+        enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
+        self.assertIn('public final String name;', enemy)
+        self.assertIn('public final float baseMaxHp;', enemy)
+        self.assertIn('public final int baseDamage;', enemy)
+        self.assertIn('public final float chaseSpeed;', enemy)
+        self.assertIn('this(builder, x, z, color, "Corrompido", 1.2f, CHASE_SPEED, 60f, 8);', enemy)
+
+    def test_port_spawns_goblins_and_guardians_from_original_bestiary(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private static final String[] ENEMY_TYPES', game)
+        self.assertIn('"Goblin"', game)
+        self.assertIn('"Guardião"', game)
+        self.assertIn('enemyChaseSpeedFor(ENEMY_TYPES[i])', game)
+        self.assertIn('return 4.6f;', game)
+        self.assertIn('return 2.2f;', game)
+
+    def test_port_wave_scaling_uses_per_type_bases(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('enemy.maxHp = enemy.baseMaxHp + WAVE_ENEMY_HP_BONUS * waveCount;', game)
+        self.assertIn('enemy.damage = enemy.baseDamage + WAVE_ENEMY_DAMAGE_BONUS * waveCount;', game)
