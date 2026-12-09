@@ -65,6 +65,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private int defeatedCount = 0;
     private int heroLevel = 1;
     private int waveCount = 0;
+    private int soulFragments = 0;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -215,6 +216,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
         waveRespawnTimer = -1f;
         waveCount++;
+        soulFragments += 2 + waveCount;
         boolean eliteWave = waveCount % 5 == 0;
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -229,7 +231,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
         hudMessage = eliteWave
             ? "ONDA " + (waveCount + 1) + " CHEGOU! UM GUARDIÃO DE ELITE lidera o ataque!"
-            : "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam.";
+            : "ONDA " + (waveCount + 1) + " CHEGOU! Goblins velozes e Guardiões corrompidos avançam."
+            + " Fragmentos de alma: " + soulFragments;
         saveProgress();
     }
 
@@ -304,6 +307,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("hero_level", heroLevel);
         save.putInteger("hero_max_hp", hero.maxHp);
         save.putInteger("wave_count", waveCount);
+        save.putInteger("soul_fragments", soulFragments);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -336,6 +340,7 @@ public class DarkWorldGame extends ApplicationAdapter {
             Math.min(PortHero.MAX_HP + 50 * LEVEL_HP_BONUS, save.getInteger("hero_max_hp", PortHero.MAX_HP)));
         hero.hp = Math.min(hero.hp, hero.maxHp);
         waveCount = Math.max(0, save.getInteger("wave_count", 0));
+        soulFragments = Math.max(0, save.getInteger("soul_fragments", 0));
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
@@ -427,7 +432,8 @@ public class DarkWorldGame extends ApplicationAdapter {
 
         hudBatch.begin();
         String hpLine = hero.fallen ? "TOBI CAIU \u2014 toque para renascer"
-            : "Vida de Tobi: " + hero.hp + "/" + hero.maxHp + " • Nível " + heroLevel;
+            : "Vida de Tobi: " + hero.hp + "/" + hero.maxHp + " • Nível " + heroLevel
+            + " • Fragmentos: " + soulFragments;
         hudFont.draw(hudBatch, hpLine, 24f, Gdx.graphics.getHeight() - 24f);
         hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 48f);
         if (joystickActive) {
