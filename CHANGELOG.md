@@ -1,3 +1,10 @@
+## Trabalho interno — 2026-12-08 (sem nova versão pública): atributos de Tobi
+- Backup verificado: branch remota `backup/pre-character-attributes-2026-12-08` (d5bc754a). Nada foi apagado.
+- Cada nível concede 1 ponto de atributo (nível−1 no total, também para saves antigos). Gasto na página HABILIDADES do menu: Força (+2 de dano), Vigor (+6 de vida máxima) e Fôlego (+1,5 de vigor/s), máximo 10 em cada.
+- Chaves de save aditivas e opcionais (`attr_strength`, `attr_vigor`, `attr_stamina`), com clamp no carregamento; sem mudança de `save_version`.
+- Aviso de nível passa a informar os pontos ganhos; a Mochila mostra dano e vida já com os atributos.
+- Sem compilação no Godot nem teste Android; o layout dos botões na página HABILIDADES precisa de conferência no editor.
+
 ## Trabalho interno — 2026-12-08 (sem nova versão pública): postura, quebráveis e Faro de Breu
 - Backup verificado antes de editar: branch remota `backup/pre-combat-tactics-2026-12-08` (c271821 da integração). Nada foi apagado.
 - Postura (poise): golpes, Pulso Sombrio e aparo acumulam dano de postura; ao zerar o inimigo fica atordoado (anel dourado provisório) e recebe +50% de dano. Respeita as travas de missão dos encontros; o chefe final não acumula postura.

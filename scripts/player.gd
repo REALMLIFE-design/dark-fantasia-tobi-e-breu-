@@ -42,6 +42,7 @@ var pulse_visual_timer := 0.0
 var parry_window := 0.0
 var parry_cooldown := 0.0
 const STAMINA_REGEN_DELAY := 0.65
+var stamina_regen_bonus := 0.0  # atributo Fôlego (definido pelo mundo)
 var stamina_regen_delay := 0.0
 
 func _ready() -> void:
@@ -281,7 +282,7 @@ func _physics_process(delta: float) -> void:
 	dodge_time = maxf(0.0, dodge_time-delta)
 	stamina_regen_delay = maxf(0.0, stamina_regen_delay - delta)
 	if stamina_regen_delay <= 0.0:
-		stamina = minf(100.0, stamina + 16.0 * delta)
+		stamina = minf(100.0, stamina + (16.0 + stamina_regen_bonus) * delta)
 	attack_flash = maxf(0.0,attack_flash-delta)
 	hit_reaction = maxf(0.0, hit_reaction - delta)
 	damage_flash = maxf(0.0, damage_flash - delta)

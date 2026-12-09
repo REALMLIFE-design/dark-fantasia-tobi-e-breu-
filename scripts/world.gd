@@ -150,6 +150,11 @@ var princess_affinity := 0
 var princess_pending_proposal := false
 var princess_married := false
 var companion_stance := "protegendo"
+# Atributos de Tobi: 1 ponto por nível (nível-1 no total). Chaves de save aditivas e opcionais.
+const ATTRIBUTE_MAX := 10
+var attr_strength := 0
+var attr_vigor := 0
+var attr_stamina := 0
 var company_battle_xp := 0
 # Barris e caixotes quebráveis (visual provisório, sem textura). Posições a validar no editor.
 const BREAKABLE_POSITIONS := [Vector3(6, 0, 8), Vector3(-7, 0, 11), Vector3(12, 0, 20), Vector3(-14, 0, 24), Vector3(3, 0, -6), Vector3(-9, 0, -18), Vector3(15, 0, -30), Vector3(-6, 0, -62), Vector3(10, 0, -84), Vector3(-17, 0, -98), Vector3(34, 0, -104), Vector3(52, 0, -121), Vector3(75, 0, -138), Vector3(90, 0, -146)]
@@ -2754,12 +2759,37 @@ func _get_player_level() -> int:
 func _xp_needed_for_next_level() -> int:
 	return _get_player_level() * 100
 
+func _attribute_points_available() -> int:
+	return maxi(0, _get_player_level() - 1 - attr_strength - attr_vigor - attr_stamina)
+
+func _spend_attribute(which: String) -> void:
+	if _attribute_points_available() <= 0:
+		menu_feedback.text = "SEM PONTOS DE ATRIBUTO. SUBA DE NÍVEL."
+		return
+	match which:
+		"forca":
+			if attr_strength >= ATTRIBUTE_MAX: return
+			attr_strength += 1
+		"vigor":
+			if attr_vigor >= ATTRIBUTE_MAX: return
+			attr_vigor += 1
+		"folego":
+			if attr_stamina >= ATTRIBUTE_MAX: return
+			attr_stamina += 1
+		_:
+			return
+	_refresh_player_stats()
+	_save_game()
+	_show_menu_page("skills")
+	menu_feedback.text = "ATRIBUTO AUMENTADO."
+
 func _refresh_player_stats(levels_gained: int = 0) -> void:
 	if not is_instance_valid(player): return
 	var level := _get_player_level()
-	player.max_hp = 100 + (level - 1) * 12 + armor_level * 20
+	player.max_hp = 100 + (level - 1) * 12 + armor_level * 20 + attr_vigor * 6
 	player.armor_level = armor_level
-	player.attack_damage = 35 + weapon_level * 10 + (level - 1) * 3
+	player.attack_damage = 35 + weapon_level * 10 + (level - 1) * 3 + attr_strength * 2
+	player.stamina_regen_bonus = float(attr_stamina) * 1.5
 	if levels_gained > 0:
 		player.hp = mini(player.max_hp, player.hp + 25 * levels_gained)
 		player_health_changed(player.hp, player.max_hp)
@@ -2772,7 +2802,7 @@ func _grant_xp(amount: int) -> void:
 	var levels_gained := current_level - previous_level
 	_refresh_player_stats(levels_gained)
 	if levels_gained > 0 and is_instance_valid(toast_label):
-		toast_label.text = "NÍVEL %d! +%d vida máxima • +%d dano • +%d cura" % [current_level, 12 * levels_gained, 3 * levels_gained, 25 * levels_gained]
+		toast_label.text = "NÍVEL %d! +%d vida máxima • +%d dano • +%d cura • +%d ponto(s) de atributo" % [current_level, 12 * levels_gained, 3 * levels_gained, 25 * levels_gained, levels_gained]
 	_update_inventory()
 
 func _build_player() -> void:
@@ -2782,9 +2812,10 @@ func _build_player() -> void:
 	player.position = Vector3(0,0,15)
 	player.set("world", self)
 	var level := _get_player_level()
-	player.max_hp = 100 + (level - 1) * 12 + armor_level * 20
+	player.max_hp = 100 + (level - 1) * 12 + armor_level * 20 + attr_vigor * 6
 	player.armor_level = armor_level
-	player.attack_damage = 35 + weapon_level * 10 + (level - 1) * 3
+	player.attack_damage = 35 + weapon_level * 10 + (level - 1) * 3 + attr_strength * 2
+	player.stamina_regen_bonus = float(attr_stamina) * 1.5
 	add_child(player)
 
 
@@ -3598,6 +3629,13 @@ func _show_menu_page(page: String) -> void:
 			_menu_add_card(content, "ESQUIVA", "Deslocamento rápido para escapar de ataques. Usa vigor, que se recupera com o tempo. Vigor atual: %d%%." % int(player.stamina))
 			_menu_add_card(content, "BREU • PULSO SOMBRIO", "A habilidade do companheiro revela presenças ocultas e atinge inimigos próximos. Recarga: %.1f s." % player.shadow_pulse_cooldown)
 			_menu_add_card(content, "SALTO", "Pule para atravessar desníveis e explorar o terreno.")
+			_menu_add_section_label(content, "ATRIBUTOS DE TOBI", "Pontos disponíveis: %d  •  1 ponto por nível, máximo %d em cada atributo" % [_attribute_points_available(), ATTRIBUTE_MAX])
+			var strength_button := _menu_add_button(content, "FORÇA %d/%d  •  +2 de dano por ponto" % [attr_strength, ATTRIBUTE_MAX], _spend_attribute.bind("forca"), false)
+			strength_button.disabled = _attribute_points_available() <= 0 or attr_strength >= ATTRIBUTE_MAX
+			var vigor_button := _menu_add_button(content, "VIGOR %d/%d  •  +6 de vida máxima por ponto" % [attr_vigor, ATTRIBUTE_MAX], _spend_attribute.bind("vigor"), false)
+			vigor_button.disabled = _attribute_points_available() <= 0 or attr_vigor >= ATTRIBUTE_MAX
+			var stamina_attr_button := _menu_add_button(content, "FÔLEGO %d/%d  •  +1,5 de vigor/s por ponto" % [attr_stamina, ATTRIBUTE_MAX], _spend_attribute.bind("folego"), false)
+			stamina_attr_button.disabled = _attribute_points_available() <= 0 or attr_stamina >= ATTRIBUTE_MAX
 		"quests":
 			title.text = "DIÁRIO DA JORNADA"
 			subtitle.text = "A história, os objetivos e os contratos registrados."
@@ -5610,7 +5648,7 @@ func _update_inventory() -> void:
 	if inventory_label:
 		inventory_label.text = "POÇÕES %d  •  FRAGMENTOS %d  •  ESPADA +%d" % [potions, shards, weapon_level]
 	if inventory_details:
-		inventory_details.text = "CONSUMÍVEIS\nPoções de vida: %d\n\nMATERIAIS\nFragmentos Rubros: %d\nOrelhas de Goblin: %d\nErvas do Pântano: %d\nEssência Sombria: %d\n\nEQUIPAMENTO\nEspada de Tobi: nível %d — dano %d\nArmadura do Guardião: nível %d — bônus +%d vida\nVida máxima: %d\n\nNÍVEL %d  •  %d/%d XP" % [potions, shards, goblin_ears, swamp_herbs, dark_essence, weapon_level, 35 + weapon_level * 10 + (level - 1) * 3, armor_level, armor_level * 20, 100 + (level - 1) * 12 + armor_level * 20, level, current_level_xp, xp_needed - ((level - 1) * 100)]
+		inventory_details.text = "CONSUMÍVEIS\nPoções de vida: %d\n\nMATERIAIS\nFragmentos Rubros: %d\nOrelhas de Goblin: %d\nErvas do Pântano: %d\nEssência Sombria: %d\n\nEQUIPAMENTO\nEspada de Tobi: nível %d — dano %d\nArmadura do Guardião: nível %d — bônus +%d vida\nVida máxima: %d\n\nNÍVEL %d  •  %d/%d XP" % [potions, shards, goblin_ears, swamp_herbs, dark_essence, weapon_level, 35 + weapon_level * 10 + (level - 1) * 3 + attr_strength * 2, armor_level, armor_level * 20, 100 + (level - 1) * 12 + armor_level * 20 + attr_vigor * 6, level, current_level_xp, xp_needed - ((level - 1) * 100)]
 
 func _use_potion() -> void:
 	if not is_instance_valid(player) or potions <= 0:
@@ -5653,6 +5691,9 @@ func _save_game() -> void:
 	cfg.set_value("progress", "potions", potions)
 	cfg.set_value("progress", "weapon_level", weapon_level)
 	cfg.set_value("progress", "armor_level", armor_level)
+	cfg.set_value("progress", "attr_strength", attr_strength)
+	cfg.set_value("progress", "attr_vigor", attr_vigor)
+	cfg.set_value("progress", "attr_stamina", attr_stamina)
 	cfg.set_value("inventory", "goblin_ears", goblin_ears)
 	cfg.set_value("inventory", "swamp_herbs", swamp_herbs)
 	cfg.set_value("inventory", "dark_essence", dark_essence)
@@ -5742,6 +5783,9 @@ func _load_save() -> void:
 	potions = int(cfg.get_value("progress", "potions", 3))
 	weapon_level = clampi(int(cfg.get_value("progress", "weapon_level", 0)), 0, 3)
 	armor_level = clampi(int(cfg.get_value("progress", "armor_level", 0)), 0, 3)
+	attr_strength = clampi(int(cfg.get_value("progress", "attr_strength", 0)), 0, ATTRIBUTE_MAX)
+	attr_vigor = clampi(int(cfg.get_value("progress", "attr_vigor", 0)), 0, ATTRIBUTE_MAX)
+	attr_stamina = clampi(int(cfg.get_value("progress", "attr_stamina", 0)), 0, ATTRIBUTE_MAX)
 	goblin_ears = maxi(0, int(cfg.get_value("inventory", "goblin_ears", 0)))
 	swamp_herbs = maxi(0, int(cfg.get_value("inventory", "swamp_herbs", 0)))
 	dark_essence = maxi(0, int(cfg.get_value("inventory", "dark_essence", 0)))
