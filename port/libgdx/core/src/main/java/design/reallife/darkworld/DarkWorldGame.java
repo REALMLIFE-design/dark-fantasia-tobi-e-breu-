@@ -55,6 +55,10 @@ public class DarkWorldGame extends ApplicationAdapter {
     private ModelBatch modelBatch;
     private Environment environment;
     private Model groundModel;
+    private Model heroModel;
+    private Model goblinModel;
+    private Model corruptedModel;
+    private Model guardianModel;
     private ModelInstance ground;
     private final Array<PortEnemy> enemies = new Array<>();
     private PortHero hero;
@@ -98,14 +102,20 @@ public class DarkWorldGame extends ApplicationAdapter {
         ground = new ModelInstance(groundModel);
         ground.transform.setTranslation(0f, -0.25f, 0f);
 
-        hero = new PortHero(builder);
+        heroModel = PortModels.loadOrBox("models/hero_knight.glb", builder, new Color(0.55f, 0.42f, 0.31f, 1f), 1.6f);
+        hero = new PortHero(heroModel);
         moveTarget.set(hero.position);
 
+        goblinModel = PortModels.loadOrBox("models/crab_river.glb", builder, enemyColorFor("Goblin"), 1.0f);
+        corruptedModel = PortModels.loadOrBox("models/wraith_drowned.glb", builder, enemyColorFor("Corrompido"), 1.2f);
+        guardianModel = PortModels.loadOrBox("models/guardian_stag.glb", builder, enemyColorFor("Guardião"), 1.6f);
         for (int i = 0; i < ENEMY_SPAWN_SPOTS.length; i++) {
-            enemies.add(new PortEnemy(builder, ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1],
-                enemyColorFor(ENEMY_TYPES[i]), ENEMY_TYPES[i],
-                enemySizeFor(ENEMY_TYPES[i]), enemyChaseSpeedFor(ENEMY_TYPES[i]),
-                enemyBaseHpFor(ENEMY_TYPES[i]), enemyBaseDamageFor(ENEMY_TYPES[i])));
+            String type = ENEMY_TYPES[i];
+            Model typeModel = "Goblin".equals(type) ? goblinModel
+                : "Guardião".equals(type) ? guardianModel : corruptedModel;
+            enemies.add(new PortEnemy(typeModel, ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1],
+                type, enemyTargetHeightFor(type), enemyChaseSpeedFor(type),
+                enemyBaseHpFor(type), enemyBaseDamageFor(type)));
         }
         loadProgress();
 
@@ -302,6 +312,16 @@ public class DarkWorldGame extends ApplicationAdapter {
             return new Color(0.24f, 0.28f, 0.4f, 1f);
         }
         return new Color(0.3f, 0.18f, 0.34f, 1f);
+    }
+
+    private float enemyTargetHeightFor(String type) {
+        if ("Goblin".equals(type)) {
+            return 1.6f;
+        }
+        if ("Guardião".equals(type)) {
+            return 2.8f;
+        }
+        return 2.0f;
     }
 
     private float enemySizeFor(String type) {
@@ -518,6 +538,10 @@ public class DarkWorldGame extends ApplicationAdapter {
         saveProgress();
         modelBatch.dispose();
         groundModel.dispose();
+        heroModel.dispose();
+        goblinModel.dispose();
+        corruptedModel.dispose();
+        guardianModel.dispose();
         hero.dispose();
         for (PortEnemy enemy : enemies) {
             enemy.dispose();
