@@ -1947,7 +1947,7 @@ class CompanyBondEvolutionContracts(unittest.TestCase):
 
     def test_bond_progress_is_shown_and_persisted_with_existing_systems(self):
         self.assertIn('V\u00ednculo de batalha: N\u00edvel %d  \u2022  %d/60 XP', self.world)
-        self.assertIn('_company_bond_level(), company_battle_xp]', self.world)
+        self.assertIn('_company_bond_level(), company_battle_xp, _company_bond_rewards_claimed()]', self.world)
         self.assertIn('cfg.set_value("guild", "company_battle_xp", company_battle_xp)', self.world)
         self.assertIn('cfg.get_value("guild", "company_battle_xp", 0)', self.world)
         self.assertIn('if save_version > 23:', self.world)
@@ -2159,3 +2159,44 @@ class CharacterAttributesContracts(unittest.TestCase):
     def test_skills_page_exposes_attribute_buttons(self):
         for which in ('forca', 'vigor', 'folego'):
             self.assertIn('_spend_attribute.bind("%s")' % which, self.world)
+
+
+class CompanyBondMilestoneRewardContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_bond_milestone_flags_exist_and_start_false(self):
+        self.assertIn('var company_bond_reward_ten := false', self.world)
+        self.assertIn('var company_bond_reward_twentyfive := false', self.world)
+        self.assertIn('var company_bond_reward_sixty := false', self.world)
+
+    def test_bond_milestones_are_checked_when_company_earns_battle_xp(self):
+        self.assertIn('func _check_company_bond_rewards() -> void:', self.world)
+        self.assertIn('if expedition_group_created:\n\t\tcompany_battle_xp = mini(company_battle_xp + 1, 60)\n\t\t_check_company_bond_rewards()', self.world)
+        self.assertIn('if company_battle_xp >= 10 and not company_bond_reward_ten:', self.world)
+        self.assertIn('if company_battle_xp >= 25 and not company_bond_reward_twentyfive:', self.world)
+        self.assertIn('if company_battle_xp >= 60 and not company_bond_reward_sixty:', self.world)
+
+    def test_bond_milestones_grant_one_time_rewards(self):
+        self.assertIn('company_bond_reward_ten = true', self.world)
+        self.assertIn('company_bond_reward_twentyfive = true', self.world)
+        self.assertIn('company_bond_reward_sixty = true', self.world)
+        self.assertIn('reward_parts.append("V\u00ednculo n\u00edvel 2: +1 Po\u00e7\u00e3o")', self.world)
+        self.assertIn('reward_parts.append("V\u00ednculo n\u00edvel 3: +2 Po\u00e7\u00f5es, +2 Fragmentos")', self.world)
+        self.assertIn('reward_parts.append("V\u00ednculo m\u00e1ximo: +3 Po\u00e7\u00f5es, +5 Fragmentos")', self.world)
+        self.assertIn('toast_label.text = "V\u00cdNCULO DE BATALHA FORTALECIDO! %s" % " \u2022 ".join(reward_parts)', self.world)
+
+    def test_bond_milestones_persist_additively_in_guild_save(self):
+        self.assertIn('cfg.set_value("guild", "company_bond_reward_ten", company_bond_reward_ten)', self.world)
+        self.assertIn('cfg.set_value("guild", "company_bond_reward_twentyfive", company_bond_reward_twentyfive)', self.world)
+        self.assertIn('cfg.set_value("guild", "company_bond_reward_sixty", company_bond_reward_sixty)', self.world)
+        self.assertIn('company_bond_reward_ten = bool(cfg.get_value("guild", "company_bond_reward_ten", false))', self.world)
+        self.assertIn('company_bond_reward_twentyfive = bool(cfg.get_value("guild", "company_bond_reward_twentyfive", false))', self.world)
+        self.assertIn('company_bond_reward_sixty = bool(cfg.get_value("guild", "company_bond_reward_sixty", false))', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+
+    def test_bond_milestone_progress_is_visible_in_guild_menu(self):
+        self.assertIn('func _company_bond_rewards_claimed() -> int:', self.world)
+        self.assertIn('Marcos do v\u00ednculo: %d/3 resgatados', self.world)
+        self.assertIn('_company_bond_level(), company_battle_xp, _company_bond_rewards_claimed()]', self.world)
+        self.assertIn('V\u00ednculo de batalha: N\u00edvel %d  \u2022  %d/60 XP', self.world)

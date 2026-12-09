@@ -157,6 +157,9 @@ var attr_strength := 0
 var attr_vigor := 0
 var attr_stamina := 0
 var company_battle_xp := 0
+var company_bond_reward_ten := false
+var company_bond_reward_twentyfive := false
+var company_bond_reward_sixty := false
 var princess_proposal_from := ""
 var princess_path := ""
 # Barris e caixotes quebráveis (visual provisório, sem textura). Posições a validar no editor.
@@ -3540,7 +3543,7 @@ func _show_menu_page(page: String) -> void:
 					if expedition_group_members.size() >= 4:
 						recruit_button.disabled = true
 				_menu_add_card(content, "ORDENS DA GUILDA", "Expedições de exploração, contratos de caça, recuperação de relíquias e proteção de povoados serão organizados por esta companhia.")
-				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)\nVínculo de batalha: Nível %d  •  %d/60 XP" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size(), _company_bond_level(), company_battle_xp])
+				_menu_add_card(content, "PROGRESSO DA COMPANHIA", "Patente: %s  •  Reputação: %d\nContratos concluídos: %d/%d (além do contrato dos selos)\nVínculo de batalha: Nível %d  •  %d/60 XP\nMarcos do vínculo: %d/3 resgatados" % [_guild_rank_name(), guild_reputation, guild_contracts_claimed.size(), GUILD_CONTRACTS.size(), _company_bond_level(), company_battle_xp, _company_bond_rewards_claimed()])
 				_menu_add_section_label(content, "CONTRATOS DA GUILDA", "Aceite um contrato por vez e conclua no quadro da Guilda")
 				for contract in GUILD_CONTRACTS:
 					var contract_id := int(contract.get("id", -1))
@@ -4485,6 +4488,39 @@ func _merchant_interact() -> void:
 		toast_label.text = "Otílio: poção fresca, feita com ervas da vila do moinho. Poção +1 • Fragmentos -3"
 		return
 	toast_label.text = "Otílio: traga Ervas do Pântano (1 fragmento cada) ou Orelhas de Goblin (2 cada) — ou volte com 3 Fragmentos por uma poção."
+
+
+func _check_company_bond_rewards() -> void:
+	if not expedition_group_created:
+		return
+	var reward_parts: Array[String] = []
+	if company_battle_xp >= 10 and not company_bond_reward_ten:
+		company_bond_reward_ten = true
+		potions += 1
+		reward_parts.append("Vínculo nível 2: +1 Poção")
+	if company_battle_xp >= 25 and not company_bond_reward_twentyfive:
+		company_bond_reward_twentyfive = true
+		potions += 2
+		shards += 2
+		reward_parts.append("Vínculo nível 3: +2 Poções, +2 Fragmentos")
+	if company_battle_xp >= 60 and not company_bond_reward_sixty:
+		company_bond_reward_sixty = true
+		potions += 3
+		shards += 5
+		reward_parts.append("Vínculo máximo: +3 Poções, +5 Fragmentos")
+	if reward_parts.is_empty():
+		return
+	_update_inventory()
+	_save_game()
+	toast_label.text = "VÍNCULO DE BATALHA FORTALECIDO! %s" % " • ".join(reward_parts)
+
+
+func _company_bond_rewards_claimed() -> int:
+	var claimed := 0
+	for bond_flag in [company_bond_reward_ten, company_bond_reward_twentyfive, company_bond_reward_sixty]:
+		if bond_flag:
+			claimed += 1
+	return claimed
 
 
 func _company_bond_level() -> int:
@@ -5520,6 +5556,7 @@ func enemy_defeated(kind: int = 0) -> void:
 		guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))
 	if expedition_group_created:
 		company_battle_xp = mini(company_battle_xp + 1, 60)
+		_check_company_bond_rewards()
 	if quest_stage == 21 and kind == 11:
 		quest_stage = 22
 		final_boss_hp = 0
@@ -5845,6 +5882,9 @@ func _save_game() -> void:
 	cfg.set_value("guild", "princess_married", princess_married)
 	cfg.set_value("guild", "companion_stance", companion_stance)
 	cfg.set_value("guild", "company_battle_xp", company_battle_xp)
+	cfg.set_value("guild", "company_bond_reward_ten", company_bond_reward_ten)
+	cfg.set_value("guild", "company_bond_reward_twentyfive", company_bond_reward_twentyfive)
+	cfg.set_value("guild", "company_bond_reward_sixty", company_bond_reward_sixty)
 	cfg.set_value("guild", "princess_proposal_from", princess_proposal_from)
 	cfg.set_value("guild", "princess_path", princess_path)
 	cfg.set_value("progress", "quest_stage", quest_stage)
@@ -6050,6 +6090,9 @@ func _load_save() -> void:
 	var saved_companion_stance := str(cfg.get_value("guild", "companion_stance", "protegendo"))
 	companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"
 	company_battle_xp = clampi(int(cfg.get_value("guild", "company_battle_xp", 0)), 0, 60)
+	company_bond_reward_ten = bool(cfg.get_value("guild", "company_bond_reward_ten", false))
+	company_bond_reward_twentyfive = bool(cfg.get_value("guild", "company_bond_reward_twentyfive", false))
+	company_bond_reward_sixty = bool(cfg.get_value("guild", "company_bond_reward_sixty", false))
 	var saved_proposal_from := str(cfg.get_value("guild", "princess_proposal_from", ""))
 	princess_proposal_from = saved_proposal_from if saved_proposal_from == "princesa" else ""
 	var saved_princess_path := str(cfg.get_value("guild", "princess_path", ""))
