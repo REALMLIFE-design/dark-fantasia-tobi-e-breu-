@@ -42,6 +42,14 @@ const PLUGIN_ASSET_LOADER = preload("res://scripts/plugin_asset_loader.gd")
 const DARK_FANTASY_PROP_PACK = preload("res://scripts/dark_fantasy_prop_pack.gd")
 const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.gd")
 const HUD_STYLE = preload("res://scripts/hud_style.gd")
+const HUD_PANEL_TEXTURE = preload("res://assets/textures/user_submitted_source/hud_button_07_8434fc58.png")
+const HUD_BAR_FRAME_TEXTURE = preload("res://assets/textures/user_submitted_source/hud_button_01_fba9ab81.png")
+const HUD_HEALTH_TEXTURE = preload("res://assets/textures/user_submitted_source/hud_button_02_29b4c664.png")
+const HUD_STAMINA_TEXTURE = preload("res://assets/textures/user_submitted_source/hud_button_04_da44672e.png")
+const HUD_XP_TEXTURE = preload("res://assets/textures/user_submitted_source/hud_button_06_4a8b0228.png")
+const HUD_BOSS_TEXTURE = preload("res://assets/textures/user_submitted_source/hud_button_02_29b4c664.png")
+const HUD_POTION_ICON = preload("res://assets/textures/user_submitted_source/hud_icon_09_d972d4ee.png")
+const HUD_FORGE_ICON = preload("res://assets/textures/user_submitted_source/hud_icon_07_6282f9b7.png")
 const ASHEN_VILLAGE = preload("res://scripts/ashen_village.gd")
 const STORY_CUTSCENES = preload("res://scripts/story_cutscenes.gd")
 const GUILD_CONTRACTS: Array = [
@@ -2866,48 +2874,12 @@ func _build_hud() -> void:
 	ui_root.z_index = 1
 	hud.add_child(ui_root)
 
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.033, 0.031, 0.96)
-	panel_style.border_color = Color("9a8058")
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(12)
-	panel_style.corner_detail = 6
-	panel_style.anti_aliasing = true
-	panel_style.content_margin_left = 15.0
-	panel_style.content_margin_right = 15.0
-	panel_style.content_margin_top = 11.0
-	panel_style.content_margin_bottom = 11.0
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
-	panel_style.shadow_size = 3
-	panel_style.shadow_offset = Vector2(0, 1)
-	var quest_panel_style := panel_style.duplicate() as StyleBoxFlat
-	quest_panel_style.bg_color = Color(0.055, 0.047, 0.034, 0.97)
-	quest_panel_style.border_color = Color("b18a52")
-	var status_panel_style := panel_style.duplicate() as StyleBoxFlat
-	status_panel_style.bg_color = Color(0.025, 0.045, 0.041, 0.97)
-	status_panel_style.border_color = Color("648c7d")
-	var progress_panel_style := panel_style.duplicate() as StyleBoxFlat
-	progress_panel_style.bg_color = Color(0.047, 0.039, 0.027, 0.97)
-	progress_panel_style.border_color = Color("9d7946")
-	var button_normal := StyleBoxFlat.new()
-	button_normal.bg_color = Color(0.07, 0.085, 0.075, 0.96)
-	button_normal.border_color = Color("9c8055")
-	button_normal.set_border_width_all(2)
-	button_normal.set_corner_radius_all(18)
-	button_normal.corner_detail = 6
-	button_normal.anti_aliasing = true
-	button_normal.content_margin_left = 8.0
-	button_normal.content_margin_right = 8.0
-	button_normal.content_margin_top = 6.0
-	button_normal.content_margin_bottom = 6.0
-	button_normal.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
-	button_normal.shadow_size = 5
-	button_normal.shadow_offset = Vector2(0, 2)
-	var button_hover := button_normal.duplicate() as StyleBoxFlat
-	button_hover.bg_color = Color(0.15, 0.17, 0.13, 0.96)
-	button_hover.border_color = Color("d2ad70")
-	var button_pressed := button_normal.duplicate() as StyleBoxFlat
-	button_pressed.bg_color = Color(0.25, 0.19, 0.12, 0.98)
+	var quest_panel_style := _hud_panel_texture_style(Color("fff0d7"))
+	var status_panel_style := _hud_panel_texture_style(Color("d7e8df"))
+	var progress_panel_style := _hud_panel_texture_style(Color("f2dfbd"))
+	var button_normal := _ui_button_texture_style(Color("e8d2aa"))
+	var button_hover := _ui_button_texture_style(Color("fff0d7"))
+	var button_pressed := _ui_button_texture_style(Color("c9a36c"))
 	ui_theme.set_stylebox("normal", "Button", button_normal)
 	ui_theme.set_stylebox("hover", "Button", button_hover)
 	ui_theme.set_stylebox("pressed", "Button", button_pressed)
@@ -2981,16 +2953,16 @@ func _build_hud() -> void:
 	health_bar.max_value = player.max_hp
 	health_bar.value = player.hp
 	health_bar.show_percentage = false
-	health_bar.add_theme_stylebox_override("background", _hud_bar_style(Color("292d29")))
-	health_bar.add_theme_stylebox_override("fill", _hud_bar_style(Color("a84d4b")))
+	health_bar.add_theme_stylebox_override("background", _hud_bar_frame_style())
+	health_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_HEALTH_TEXTURE))
 	status_box.add_child(health_bar)
 	stamina_bar = ProgressBar.new()
 	stamina_bar.custom_minimum_size = Vector2(minf(230.0, maxf(194.0, hud_viewport_size.x * 0.64)), 9)
 	stamina_bar.max_value = 100
 	stamina_bar.value = 100
 	stamina_bar.show_percentage = false
-	stamina_bar.add_theme_stylebox_override("background", _hud_bar_style(Color("292d29")))
-	stamina_bar.add_theme_stylebox_override("fill", _hud_bar_style(Color("78a99a")))
+	stamina_bar.add_theme_stylebox_override("background", _hud_bar_frame_style())
+	stamina_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_STAMINA_TEXTURE))
 	status_box.add_child(stamina_bar)
 
 	# Level and resources are grouped into one small readable strip.
@@ -3013,8 +2985,8 @@ func _build_hud() -> void:
 	xp_bar.value = current_level_xp
 	xp_bar.custom_minimum_size = Vector2(minf(230.0, maxf(194.0, hud_viewport_size.x * 0.64)), 10)
 	xp_bar.show_percentage = false
-	xp_bar.add_theme_stylebox_override("background", _hud_bar_style(Color("292d29")))
-	xp_bar.add_theme_stylebox_override("fill", _hud_bar_style(Color("c39a58")))
+	xp_bar.add_theme_stylebox_override("background", _hud_bar_frame_style())
+	xp_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_XP_TEXTURE))
 	progress_box.add_child(xp_bar)
 	inventory_label = Label.new()
 	inventory_label.text = "POÇÕES %d   •   FRAGMENTOS %d   •   ESPADA +%d" % [potions, shards, weapon_level]
@@ -3045,8 +3017,8 @@ func _build_hud() -> void:
 	boss_health_bar.value = 680
 	boss_health_bar.custom_minimum_size = Vector2(330, 10)
 	boss_health_bar.show_percentage = false
-	boss_health_bar.add_theme_stylebox_override("background", _hud_bar_style(Color("292323")))
-	boss_health_bar.add_theme_stylebox_override("fill", _hud_bar_style(Color("a43f46")))
+	boss_health_bar.add_theme_stylebox_override("background", _hud_bar_frame_style())
+	boss_health_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_BOSS_TEXTURE))
 	boss_box.add_child(boss_health_bar)
 
 	combo_label = Label.new()
@@ -3142,8 +3114,11 @@ func _build_hud() -> void:
 		action_btn.name = "TouchAction_" + data.a
 		action_btn.action_name = data.a
 		action_btn.display_text = data.t
-		# Usa o ícone original do pacote Free UI do Google Drive na mochila.
-		# O fallback tipográfico permanece quando o pacote não estiver disponível.
+		# Ícones do conjunto ilustrado recebido para dar acabamento aos controles.
+		if data.a == "potion":
+			action_btn.icon_texture = HUD_POTION_ICON
+		elif data.a == "upgrade":
+			action_btn.icon_texture = HUD_FORGE_ICON
 		if data.a == "inventory":
 			var bag_icon_path := "res://assets/art/ui/google_drive/FreeUIdemo/Icon_UI_Bag.png"
 			if ResourceLoader.exists(bag_icon_path):
@@ -3283,8 +3258,8 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		button.add_theme_font_size_override("font_size", 12 if action != "attack" else 14)
 		var touch_labels := {
 			"attack":"⚔\nATACAR", "jump":"↟\nPULAR", "interact":"E\nUSAR",
-			"dodge":"◇\nROLAR", "potion":"✚\nCURA", "shadow":"✦\nBREU",
-			"upgrade":"⚒\nFORJAR", "inventory":"▣\nMOCHILA", "guard":"◉\nDEF", "sniff":"≈\nFARO"
+			"dodge":"◇\nROLAR", "potion":"CURA", "shadow":"✦\nBREU",
+			"upgrade":"FORJAR", "inventory":"MOCHILA", "guard":"◉\nDEF", "sniff":"≈\nFARO"
 		}
 		button.set_display_text(touch_labels[action])
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -4701,15 +4676,57 @@ func _hud_bar_style(color: Color) -> StyleBoxFlat:
 	return style
 
 
-func _ui_button_texture_style(tint: Color) -> StyleBoxTexture:
+func _hud_panel_texture_style(tint: Color) -> StyleBoxTexture:
 	var style := StyleBoxTexture.new()
-	style.texture = load("res://assets/ui/button_frame.svg")
-	style.texture_margin_left = 24.0
-	style.texture_margin_right = 24.0
-	style.texture_margin_top = 18.0
-	style.texture_margin_bottom = 18.0
+	style.texture = HUD_PANEL_TEXTURE
+	style.texture_margin_left = 18.0
+	style.texture_margin_right = 18.0
+	style.texture_margin_top = 16.0
+	style.texture_margin_bottom = 16.0
 	style.modulate_color = tint
 	style.draw_center = true
+	style.content_margin_left = 18.0
+	style.content_margin_right = 18.0
+	style.content_margin_top = 13.0
+	style.content_margin_bottom = 13.0
+	return style
+
+
+func _hud_bar_frame_style() -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = HUD_BAR_FRAME_TEXTURE
+	style.texture_margin_left = 34.0
+	style.texture_margin_right = 34.0
+	style.texture_margin_top = 18.0
+	style.texture_margin_bottom = 18.0
+	style.draw_center = true
+	return style
+
+
+func _hud_bar_fill_style(texture: Texture2D) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = texture
+	style.texture_margin_left = 3.0
+	style.texture_margin_right = 3.0
+	style.texture_margin_top = 2.0
+	style.texture_margin_bottom = 2.0
+	style.draw_center = true
+	return style
+
+
+func _ui_button_texture_style(tint: Color) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = HUD_PANEL_TEXTURE
+	style.texture_margin_left = 18.0
+	style.texture_margin_right = 18.0
+	style.texture_margin_top = 16.0
+	style.texture_margin_bottom = 16.0
+	style.modulate_color = tint
+	style.draw_center = true
+	style.content_margin_left = 8.0
+	style.content_margin_right = 8.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
 	return style
 
 

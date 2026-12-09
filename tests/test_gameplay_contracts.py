@@ -1103,7 +1103,6 @@ class InterfaceLayerAndResponsiveContracts(unittest.TestCase):
 
     def test_ui_buttons_use_lightweight_states(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
-        self.assertIn("panel_style.shadow_size = 3", world)
         self.assertIn('button.add_theme_stylebox_override("focus"', world)
         self.assertIn('button.add_theme_stylebox_override("disabled"', world)
 
@@ -1123,11 +1122,12 @@ class InterfaceVisibilityAndTextureContracts(unittest.TestCase):
     def test_gameplay_buttons_use_nine_slice_texture_asset(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
         menu = (ROOT / "scripts/main_menu.gd").read_text(encoding="utf-8")
-        self.assertIn('res://assets/ui/button_frame.svg', world)
+        self.assertIn('hud_button_07_8434fc58.png', world)
+        self.assertIn('StyleBoxTexture.new()', world)
+        self.assertIn('texture_margin_left = 18.0', world)
         self.assertIn('var normal := StyleBoxFlat.new()', menu)
         self.assertIn('button.add_theme_stylebox_override("hover", hover)', menu)
         self.assertIn('button.add_theme_stylebox_override("pressed", pressed)', menu)
-        self.assertIn("StyleBoxTexture.new()", world)
         # The redesigned boot menu intentionally uses native flat style boxes;
         # keep its hover/pressed states covered without requiring the old texture frame.
         self.assertIn('var normal := StyleBoxFlat.new()', menu)
@@ -1135,9 +1135,25 @@ class InterfaceVisibilityAndTextureContracts(unittest.TestCase):
 
     def test_ui_panel_shadows_are_reduced_for_mobile(self):
         world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
-        self.assertIn("panel_style.shadow_size = 3", world)
         self.assertIn("menu_frame_style.shadow_size = 8", world)
         self.assertIn("card_style.shadow_size = 2", world)
+
+    def test_hud_panels_bars_and_actions_use_provided_texture_assets(self):
+        world = (ROOT / "scripts/world.gd").read_text(encoding="utf-8")
+        for asset in (
+            "hud_button_07_8434fc58.png",
+            "hud_button_01_fba9ab81.png",
+            "hud_button_02_29b4c664.png",
+            "hud_button_04_da44672e.png",
+            "hud_button_06_4a8b0228.png",
+            "hud_icon_09_d972d4ee.png",
+            "hud_icon_07_6282f9b7.png",
+        ):
+            self.assertTrue((ROOT / "assets" / "textures" / "user_submitted_source" / asset).is_file())
+        self.assertIn("_hud_panel_texture_style", world)
+        self.assertIn("_hud_bar_frame_style()", world)
+        self.assertIn("_hud_bar_fill_style(HUD_HEALTH_TEXTURE)", world)
+        self.assertIn("action_btn.icon_texture = HUD_POTION_ICON", world)
 
 
 class MobileFirstAllScreensContracts(unittest.TestCase):
