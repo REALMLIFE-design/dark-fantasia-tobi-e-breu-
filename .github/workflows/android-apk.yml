@@ -96,6 +96,18 @@ jobs:
 
       - name: Abrir cenas com Godot headless
         run: |
+          IMPORT_LOG="$RUNNER_TEMP/godot-import.log"
+          if ! "$GODOT_BIN" --headless --editor \
+            --path "$PROJECT_PATH" --import --quit \
+            --log-file "$IMPORT_LOG"; then
+            cat "$IMPORT_LOG"
+            exit 1
+          fi
+          if grep -Eq 'SCRIPT ERROR:|Parse Error:|ERROR:' "$IMPORT_LOG"; then
+            cat "$IMPORT_LOG"
+            exit 1
+          fi
+
           for SCENE in frontend main; do
             LOG_PATH="$RUNNER_TEMP/godot-${SCENE}.log"
             if ! "$GODOT_BIN" --headless \
