@@ -2406,3 +2406,24 @@ class PortEnemyVarietySliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('enemy.maxHp = enemy.baseMaxHp + WAVE_ENEMY_HP_BONUS * waveCount;', game)
         self.assertIn('enemy.damage = enemy.baseDamage + WAVE_ENEMY_DAMAGE_BONUS * waveCount;', game)
+
+
+class PortEliteBossSliceContracts(unittest.TestCase):
+    """Contratos da fatia de Guardião de Elite do porte libGDX (fase 11)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_enemy_has_elite_flag_with_gold_flash(self):
+        enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
+        self.assertIn('public boolean elite = false;', enemy)
+        self.assertIn('elite ? Color.GOLD : Color.RED', enemy)
+
+    def test_port_elite_leads_every_fifth_wave(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('boolean eliteWave = waveCount % 5 == 0;', game)
+        self.assertIn('if (eliteWave && i == 4) {', game)
+        self.assertIn('enemy.maxHp += 80f;', game)
+        self.assertIn('enemy.damage += 8;', game)
+        self.assertIn('enemy.elite = true;', game)
+        self.assertIn('UM GUARDI\u00c3O DE ELITE lidera o ataque!', game)
