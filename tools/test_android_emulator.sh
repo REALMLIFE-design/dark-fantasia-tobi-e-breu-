@@ -169,7 +169,8 @@ adb logcat -b crash -d -v threadtime > "$CRASH_LOG_PATH" 2>/dev/null || true
 # Diagnóstico de renderização: mantém as mensagens do Godot no log do CI para
 # investigar tela branca, shaders e câmera sem precisar de aparelho físico.
 echo "TOBI_BREU_LOGCAT_DIAGNOSTIC_BEGIN"
-grep -aEi "godot|TOBI_BREU|shader|script error|parse error|ERROR:|background|sky|camera" "$LOG_PATH" | tail -120 || true
+grep -aEi "TOBI_BREU|godot|shader|script error|parse error|ERROR:|background|sky|camera" "$LOG_PATH" \
+  | grep -av "Nonexistent 'bool' constructor" | tail -160 || true
 echo "TOBI_BREU_LOGCAT_DIAGNOSTIC_END"
 RESUMED_ACTIVITY="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' || true)"
 if [[ -n "$RESUMED_ACTIVITY" ]] && ! grep -E "mResumedActivity.*$PACKAGE_ID|topResumedActivity.*$PACKAGE_ID" <<< "$RESUMED_ACTIVITY"; then

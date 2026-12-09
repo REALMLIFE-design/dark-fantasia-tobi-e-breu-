@@ -355,6 +355,24 @@ func _ready() -> void:
 	if quest_stage == 0 and not STORY_CUTSCENES.intro_was_seen():
 		await STORY_CUTSCENES.play_intro(self)
 	print("TOBI_BREU_BOOT_READY")
+	# Diagnóstico de renderização para o smoke test Android: confirma que a
+	# câmera está ativa e que as malhas do mundo entraram na árvore.
+	await get_tree().create_timer(4.0, true).timeout
+	_print_render_diag()
+
+
+func _print_render_diag() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var mesh_count := 0
+	var visible_count := 0
+	for node in find_children("*", "MeshInstance3D", true, false):
+		mesh_count += 1
+		if node.is_visible_in_tree():
+			visible_count += 1
+	var cam_pos := cam.global_position if is_instance_valid(cam) else Vector3.ZERO
+	print("TOBI_BREU_RENDER_DIAG camera=", is_instance_valid(cam), " pos=", cam_pos,
+		" meshes=", mesh_count, " visible=", visible_count,
+		" low_memory=", low_memory_android, " game_started=", game_started)
 
 
 
@@ -4243,7 +4261,7 @@ func _nearest_live_enemy_to(from_position: Vector3, radius: float) -> Node3D:
 	for enemy in enemies:
 		if enemy == null or not is_instance_valid(enemy):
 			continue
-		if bool(enemy.get("dead")):
+		if enemy.get("dead") == true:
 			continue
 		var enemy_distance := from_position.distance_to(enemy.global_position)
 		if enemy_distance < nearest_distance:
@@ -4293,7 +4311,9 @@ func _update_camera_culling(delta: float) -> void:
 func _apply_camera_cull_to_node(cull_node: Node3D, active_camera: Camera3D) -> void:
 	if cull_node == null or not is_instance_valid(cull_node):
 		return
-	if bool(cull_node.get("dead")):
+	# NPCs não têm a propriedade "dead": get() devolve null e bool(null) falha
+	# no GDScript de Android. Comparar com true é seguro para os dois casos.
+	if cull_node.get("dead") == true:
 		return
 	var should_show := true
 	if cull_node.global_position.distance_to(active_camera.global_position) > CAMERA_CULL_MAX_DISTANCE:
@@ -4427,7 +4447,7 @@ func _trigger_tactical_command() -> void:
 				elif bond_level == 2:
 					strike_damage = 18
 				for enemy in get_tree().get_nodes_in_group("enemies"):
-					if enemy == null or not is_instance_valid(enemy) or bool(enemy.get("dead")):
+					if enemy == null or not is_instance_valid(enemy) or enemy.get("dead") == true:
 						continue
 					if enemy.global_position.distance_to(focus_target.global_position) <= 6.0:
 						enemy.take_damage(strike_damage)
