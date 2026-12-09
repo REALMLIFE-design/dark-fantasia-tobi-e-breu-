@@ -2129,3 +2129,33 @@ class CombatTacticsBreakablesContracts(unittest.TestCase):
     def test_existing_guard_and_perfect_dodge_are_not_duplicated(self):
         self.assertEqual(self.player.count('func do_guard()'), 1)
         self.assertEqual(self.world.count('"a":"guard"'), 1)
+
+
+class CharacterAttributesContracts(unittest.TestCase):
+    """Contratos dos atributos de Tobi (08/12/2026): 1 ponto por nível, gasto na página HABILIDADES."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
+        cls.player = (ROOT / 'scripts/player.gd').read_text(encoding='utf-8')
+
+    def test_points_are_derived_from_level_and_capped(self):
+        self.assertIn('const ATTRIBUTE_MAX := 10', self.world)
+        self.assertIn('_get_player_level() - 1 - attr_strength - attr_vigor - attr_stamina', self.world)
+        self.assertIn('func _spend_attribute(which: String)', self.world)
+        self.assertIn('if _attribute_points_available() <= 0:', self.world)
+
+    def test_attributes_affect_player_stats_everywhere_they_are_computed(self):
+        self.assertEqual(self.world.count('attr_vigor * 6'), 3)
+        self.assertEqual(self.world.count('attr_strength * 2'), 3)
+        self.assertIn('player.stamina_regen_bonus = float(attr_stamina) * 1.5', self.world)
+        self.assertIn('(16.0 + stamina_regen_bonus) * delta', self.player)
+
+    def test_attribute_save_keys_are_additive_and_clamped(self):
+        for key in ('attr_strength', 'attr_vigor', 'attr_stamina'):
+            self.assertIn('cfg.set_value("progress", "%s", %s)' % (key, key), self.world)
+            self.assertIn('%s = clampi(int(cfg.get_value("progress", "%s", 0)), 0, ATTRIBUTE_MAX)' % (key, key), self.world)
+
+    def test_skills_page_exposes_attribute_buttons(self):
+        for which in ('forca', 'vigor', 'folego'):
+            self.assertIn('_spend_attribute.bind("%s")' % which, self.world)
