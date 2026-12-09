@@ -106,17 +106,17 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn("weather_clock = fposmod(weather_clock + delta, 240.0)", self.world)
         self.assertIn('cfg.set_value("progress", "weather_clock", weather_clock)', self.world)
         self.assertIn('weather_clock = fposmod(float(cfg.get_value("progress", "weather_clock", 0.0)), 240.0)', self.world)
-        self.assertIn('"save_version", 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
 
     def test_day_night_clock_is_persisted_and_migrates_old_saves(self):
         self.assertIn('cfg.set_value("progress", "day_clock", day_clock)', self.world)
         self.assertIn('day_clock = fposmod(float(cfg.get_value("progress", "day_clock", 0.0)), TAU)', self.world)
-        self.assertIn('"save_version", 22', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
+        self.assertIn('save_version > 23', self.world)
 
     def test_save_is_versioned_and_old_saves_supported(self):
-        self.assertIn('"save_version", 22', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
+        self.assertIn('save_version > 23', self.world)
         self.assertIn('get_value("meta", "save_version", 1)', self.world)
 
     def test_swamp_quest_has_three_persistent_totems(self):
@@ -372,8 +372,8 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('enemy_kind == 5 and int(get_parent().get("quest_stage")) != 10', self.enemy)
 
     def test_chapter_two_progress_and_counter_are_persisted(self):
-        self.assertIn('"save_version", 22', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('"save_version", 23', self.world)
+        self.assertIn('save_version > 23', self.world)
         self.assertIn('"river_knights_defeated", river_knights_defeated', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
 
@@ -489,7 +489,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('river_relic_ids.append(i)', self.world)
         self.assertIn('cfg.set_value(\"progress\", \"river_relic_ids\", river_relic_ids)', self.world)
         self.assertIn('cfg.get_value(\"progress\", \"river_relic_ids\", [])', self.world)
-        self.assertIn('save_version > 22', self.world)
+        self.assertIn('save_version > 23', self.world)
 
     def test_silver_river_has_a_landmark_gate_and_navigation_props(self):
         river = self.world[self.world.index('func _build_river_region'):self.world.index('func _make_person')]
@@ -641,7 +641,10 @@ class ProceduralTextureContracts(unittest.TestCase):
         self.assertTrue((ROOT / 'assets/textures/surface_roughness_atlas.png').is_file())
         self.assertIn('surface_albedo_atlas', shader)
         self.assertIn('surface_roughness_atlas', shader)
-        from PIL import Image
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not available in this environment")
         with Image.open(ROOT / 'assets/textures/surface_albedo_atlas.png') as albedo:
             albedo_size = albedo.size
         with Image.open(ROOT / 'assets/textures/surface_roughness_atlas.png') as roughness:
@@ -837,7 +840,7 @@ class AncientWaystoneContracts(unittest.TestCase):
         self.assertIn("AS TRÊS PEDRAS-ÂNCORA DESPERTARAM!", world)
         self.assertIn('cfg.set_value("progress", "ancient_waystone_ids", ancient_waystone_ids)', world)
         self.assertIn('cfg.get_value("progress", "ancient_waystone_ids", [])', world)
-        self.assertIn('cfg.set_value("meta", "save_version", 22)', world)
+        self.assertIn('cfg.set_value("meta", "save_version", 23)', world)
 
 
     def test_android_auto_update_bootstrap_is_registered(self):
@@ -1639,6 +1642,401 @@ class FinalChapterContracts(unittest.TestCase):
         self.assertIn('quest_stage = 22', self.world)
 
     def test_existing_saves_migrate_to_the_extended_quest_range(self):
-        self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
-        self.assertIn('if save_version > 22:', self.world)
+        self.assertIn('cfg.set_value("meta", "save_version", 23)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class WorldAtlasIntegrationContracts(unittest.TestCase):
+    def test_world_atlas_art_is_preloaded_and_shown_on_map_page(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")', world)
+        self.assertIn('atlas_image.name = "DarkWorldAtlasImage"', world)
+        self.assertIn('atlas_image.texture = WORLD_ATLAS_TEXTURE', world)
+        self.assertIn('title.text = "ATLAS DO MUNDO"', world)
+
+    def test_atlas_asset_exists_and_is_not_an_empty_placeholder(self):
+        atlas = ROOT / "assets" / "maps" / "dark_world_atlas.jpg"
+        self.assertTrue(atlas.exists())
+        self.assertGreater(atlas.stat().st_size, 10000)
+
+
+class GuildExpeditionGroupContracts(unittest.TestCase):
+    def test_guild_company_is_created_and_persisted_without_replacing_existing_progress(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('var expedition_group_created := false', world)
+        self.assertIn('func _create_expedition_group() -> void:', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_created", expedition_group_created)', world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', world)
+        self.assertIn('if save_version > 23:', world)
+        self.assertIn('func _add_expedition_member(member_name: String, member_role: String) -> void:', world)
+
+    def test_expedition_group_is_limited_to_four_and_prevents_duplicate_members(self):
+        world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.assertIn('expedition_group_members.size() >= 4', world)
+        self.assertIn('to_lower() == candidate.to_lower()', world)
+        self.assertIn('menu_page == "guild"', world)
+        self.assertIn('MINHA COMPANHIA', world)
+
+
+class GuildNpcRecruitmentContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_existing_world_npcs_are_declared_as_recruitable_candidates_with_roles(self):
+        self.assertIn('const RECRUITABLE_NPCS: Array', self.world)
+        self.assertIn('"name": "Nara Herbalista"', self.world)
+        self.assertIn('"name": "Guardião do Rio"', self.world)
+        self.assertIn('"role": "Curandeiro"', self.world)
+        self.assertIn('"role": "Batedor"', self.world)
+        self.assertIn('"affinity_required": 3', self.world)
+        self.assertIn('"dialogue":', self.world)
+
+    def test_dialogue_registers_affinity_and_affinity_is_persisted(self):
+        self.assertIn('var npc_affinity: Dictionary = {}', self.world)
+        self.assertIn('func _register_npc_dialogue(npc_name: String) -> void:', self.world)
+        self.assertIn('_register_npc_dialogue("Nara Herbalista")', self.world)
+        self.assertIn('_register_npc_dialogue("Guardião do Rio")', self.world)
+        self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+        self.assertIn('cfg.get_value("guild", "npc_affinity", {})', self.world)
+
+    def test_recruitment_requires_created_group_free_slot_and_enough_affinity(self):
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+        self.assertIn('CRIE SUA COMPANHIA PRIMEIRO.', self.world)
+        self.assertIn('A COMPANHIA JÁ TEM QUATRO INTEGRANTES.', self.world)
+        self.assertIn('NÃO CONFIAMA O SUFICIENTE NA COMPANHIA', self.world)
+        self.assertIn('ESSE AVENTUREIRO JÁ ESTÁ NA COMPANHIA.', self.world)
+        self.assertIn('_recruit_world_npc.bind(candidate_name)', self.world)
+        self.assertIn('npc_recruit_button.disabled = current_affinity < required_affinity', self.world)
+
+    def test_guild_menu_shows_recruitment_section_and_keeps_existing_pages(self):
+        self.assertIn('GUILDA  •  MINHA COMPANHIA', self.world)
+        self.assertIn('RECRUTAMENTO NO MUNDO', self.world)
+        self.assertIn('NA COMPANHIA', self.world)
+
+    def test_existing_guild_systems_and_save_compatibility_are_preserved(self):
+        self.assertIn('var expedition_group_created := false', self.world)
+        self.assertIn('func _create_expedition_group() -> void:', self.world)
+        self.assertIn('cfg.set_value("guild", "expedition_group_members", expedition_group_members)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+
+
+class GuildCompanionFollowerContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_recruited_npcs_spawn_as_world_companions_from_existing_group_members(self):
+        self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
+        self.assertIn('companion.set_meta("guild_companion", true)', self.world)
+        self.assertIn('GuildCompanion_', self.world)
+        self.assertIn('player.global_position = checkpoint_position', self.world)
+        self.assertIn('\t_sync_guild_companion_followers()', self.world)
+        self.assertIn('_sync_guild_companion_followers()\n\t_save_game()', self.world)
+
+    def test_companions_follow_the_player_without_replacing_existing_systems(self):
+        self.assertIn('func _update_guild_companion_followers(delta: float) -> void:', self.world)
+        self.assertIn('_update_guild_companion_followers(delta)', self.world)
+        self.assertIn('companion.global_position.lerp(follow_target', self.world)
+        self.assertIn('if not game_started:', self.world)
+        self.assertIn('func _make_person(label: String, pos: Vector3, is_master := false) -> Node3D:', self.world)
+
+    def test_recruitment_flow_keeps_validations_and_save_compatibility(self):
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+        self.assertIn('func _register_npc_dialogue(npc_name: String) -> void:', self.world)
+        self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('const RECRUITABLE_NPCS: Array', self.world)
+
+
+class GuildContractReputationContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_guild_contracts_and_ranks_are_declared_with_real_rewards(self):
+        self.assertIn('const GUILD_CONTRACTS: Array', self.world)
+        self.assertIn('"kind": "CACA"', self.world)
+        self.assertIn('"kind": "COLETA"', self.world)
+        self.assertIn('"kind": "EXPLORACAO"', self.world)
+        self.assertIn('const GUILD_RANKS: Array', self.world)
+        self.assertIn('"name": "Campeão dos Vigias"', self.world)
+        self.assertIn('"reputation":', self.world)
+
+    def test_contracts_are_accepted_in_menu_and_claimed_at_the_board(self):
+        self.assertIn('func _accept_guild_contract(contract_id: int) -> void:', self.world)
+        self.assertIn('func _abandon_guild_contract() -> void:', self.world)
+        self.assertIn('_accept_guild_contract.bind(contract_id)', self.world)
+        self.assertIn('ACEITAR  •  %s', self.world)
+        self.assertIn('ABANDONAR CONTRATO ATIVO', self.world)
+        self.assertIn('CONTRATO CONCLUÍDO! +%d reputação', self.world)
+        self.assertIn('if _guild_contract_ready(guild_active_contract):', self.world)
+
+    def test_hunt_contract_counts_defeats_and_collection_consumes_herbs(self):
+        self.assertIn('func enemy_defeated(kind: int = 0) -> void:', self.world)
+        self.assertIn('guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))', self.world)
+        self.assertIn('swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))', self.world)
+
+    def test_reputation_ranks_and_relic_contract_are_persisted(self):
+        self.assertIn('var guild_reputation := 0', self.world)
+        self.assertIn('func _guild_rank_name() -> String:', self.world)
+        self.assertIn('guild_relic_reputation_granted = true\n\t\t\t\tguild_reputation += 12', self.world)
+        self.assertIn('cfg.set_value("guild", "guild_reputation", guild_reputation)', self.world)
+        self.assertIn('cfg.set_value("guild", "guild_contracts_claimed", guild_contracts_claimed)', self.world)
+        self.assertIn('cfg.get_value("guild", "guild_active_contract", -1)', self.world)
+
+    def test_existing_relic_contract_and_save_version_are_preserved(self):
+        self.assertIn('guild_contract_started', self.world)
+        self.assertIn('Guilda: recupere os três selos perdidos', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+
+
+class GuildCompanionCombatContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_companions_act_in_battle_with_role_specific_behavior(self):
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('_update_guild_companion_combat(delta)', self.world)
+        self.assertIn('companion_role == "Curandeiro" and player.hp < player.max_hp', self.world)
+        self.assertIn('combat_target.take_damage(10)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 6.0', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.5', self.world)
+
+    def test_combat_targets_are_validated_and_feedback_is_visual(self):
+        self.assertIn('func _nearest_live_enemy_to(from_position: Vector3, radius: float) -> Node3D:', self.world)
+        self.assertIn('if bool(enemy.get("dead")):', self.world)
+        self.assertIn('func _spawn_companion_flash(fx_position: Vector3, fx_color: Color) -> void:', self.world)
+        self.assertIn('flash_tween.tween_callback(flash.queue_free)', self.world)
+
+    def test_existing_followers_and_save_systems_are_preserved(self):
+        self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
+        self.assertIn('func _update_guild_companion_followers(delta: float) -> void:', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+
+
+class PrincessAzulanRelationshipContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_princess_npc_exists_in_the_castle_courtyard(self):
+        self.assertIn('_make_person("Princesa de Azulan", Vector3(247.0, 0.0, -286.0), false)', self.world)
+        self.assertIn('princess.set_meta("interact_name", "Princesa de Azulan")', self.world)
+        self.assertIn('princess_sign.text = "PRINCESA DE AZULAN"', self.world)
+        self.assertIn('"CoroaReal"', self.world)
+
+    def test_relationship_stages_progress_from_affinity_to_company_to_proposal(self):
+        self.assertIn('func _princess_interact() -> void:', self.world)
+        self.assertIn('func _princess_in_company() -> bool:', self.world)
+        self.assertIn('if princess_affinity < 5:', self.world)
+        self.assertIn('expedition_group_members.append({"name": "Princesa de Azulan", "role": "Guerreira Real", "origin": "npc"})', self.world)
+        self.assertIn('if princess_affinity < 8:', self.world)
+        self.assertIn('princess_pending_proposal = true', self.world)
+
+    def test_marriage_is_an_explicit_two_step_choice_with_rewards(self):
+        self.assertIn('if princess_pending_proposal:', self.world)
+        self.assertIn('princess_married = true', self.world)
+        self.assertIn('_grant_xp(120)', self.world)
+        self.assertIn('Anel de Fam\u00edlia forjado', self.world)
+        self.assertIn('"E: CONFIRMAR O PEDIDO \u00c0 PRINCESA" if princess_pending_proposal else "E: FALAR COM A PRINCESA DE AZULAN"', self.world)
+        self.assertIn('_princess_interact()', self.world)
+
+    def test_company_slot_and_marriage_ring_are_shown_in_guild_menu(self):
+        self.assertIn('sua companhia est\u00e1 completa', self.world)
+        self.assertIn('_sync_guild_companion_followers()', self.world)
+        self.assertIn('"ANEL DE FAM\u00cdLIA"', self.world)
+        self.assertIn('O anel do casamento entre Tobi e a Princesa de Azulan', self.world)
+
+    def test_relationship_state_is_persisted_and_existing_systems_are_preserved(self):
+        self.assertIn('var princess_affinity := 0', self.world)
+        self.assertIn('var princess_married := false', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_affinity", princess_affinity)', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_pending_proposal", princess_pending_proposal)', self.world)
+        self.assertIn('cfg.set_value("guild", "princess_married", princess_married)', self.world)
+        self.assertIn('cfg.get_value("guild", "princess_married", false)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('func _recruit_world_npc(npc_name: String) -> void:', self.world)
+
+
+class GuildCompanionStanceContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_stance_toggles_between_aggressive_and_protection_in_menu(self):
+        self.assertIn('var companion_stance := "protegendo"', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('_set_companion_stance.bind("agressivo")', self.world)
+        self.assertIn('_set_companion_stance.bind("protegendo")', self.world)
+        self.assertIn('MODO DE BATALHA DA COMPANHIA', self.world)
+        self.assertIn('"MODO AGRESSIVO"', self.world)
+        self.assertIn('"MODO PROTE\u00c7\u00c3O"', self.world)
+        self.assertIn('aggressive_stance_button.disabled = companion_stance == "agressivo"', self.world)
+        self.assertIn('protecting_stance_button.disabled = companion_stance == "protegendo"', self.world)
+
+    def test_stance_changes_combat_behavior_while_preserving_default(self):
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 16)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 4.5', self.world)
+        self.assertIn('var stance_radius := 10.0 if companion_stance == "agressivo" else 7.0', self.world)
+        self.assertIn('combat_target.take_damage(12)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.0', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 12)', self.world)
+        self.assertIn('combat_target.take_damage(10)', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 6.0', self.world)
+        self.assertIn('companion_action_cooldowns[member_name] = 2.5', self.world)
+
+    def test_stance_is_persisted_and_existing_systems_are_preserved(self):
+        self.assertIn('cfg.set_value("guild", "companion_stance", companion_stance)', self.world)
+        self.assertIn('cfg.get_value("guild", "companion_stance", "protegendo")', self.world)
+        self.assertIn('companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _update_guild_companion_combat(delta: float) -> void:', self.world)
+        self.assertIn('func _princess_interact() -> void:', self.world)
+
+
+class VillageMarketTradeContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_merchant_npc_exists_in_the_mill_village(self):
+        self.assertIn('_make_person("Mercador Ot\u00edlio", Vector3(-236.0, 0.0, 116.0), false)', self.world)
+        self.assertIn('merchant.set_meta("interact_name", "Mercador Ot\u00edlio")', self.world)
+        self.assertIn('merchant_sign.text = "MERCADO DO MOINHO"', self.world)
+        self.assertIn('"MerchantCrate"', self.world)
+        self.assertIn('"MerchantAwning"', self.world)
+
+    def test_merchant_buys_herbs_and_ears_for_shards(self):
+        self.assertIn('func _merchant_interact() -> void:', self.world)
+        self.assertIn('var earnings := herbs_sold * 1 + ears_sold * 2', self.world)
+        self.assertIn('swamp_herbs = 0', self.world)
+        self.assertIn('goblin_ears = 0', self.world)
+        self.assertIn('shards += earnings', self.world)
+        self.assertIn('_merchant_interact()', self.world)
+        self.assertIn('"E: NEGOCIAR COM O MERCADOR OT\u00cdLIO"', self.world)
+
+    def test_merchant_sells_potions_for_shards_and_explains_prices(self):
+        self.assertIn('if shards >= 3:', self.world)
+        self.assertIn('shards -= 3', self.world)
+        self.assertIn('potions += 1', self.world)
+        self.assertIn('Ervas do P\u00e2ntano (1 fragmento cada)', self.world)
+
+    def test_market_preserves_existing_systems_and_save_version(self):
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _princess_interact() -> void:', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('E: FALAR COM NARA', self.world)
+        self.assertIn('cfg.set_value("guild", "companion_stance", companion_stance)', self.world)
+
+
+class CompanyBondEvolutionContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_company_earns_battle_xp_from_defeated_enemies(self):
+        self.assertIn('var company_battle_xp := 0', self.world)
+        self.assertIn('if expedition_group_created:', self.world)
+        self.assertIn('company_battle_xp = mini(company_battle_xp + 1, 60)', self.world)
+
+    def test_bond_levels_scale_companion_healing_and_damage(self):
+        self.assertIn('func _company_bond_level() -> int:', self.world)
+        self.assertIn('if company_battle_xp >= 25:', self.world)
+        self.assertIn('if company_battle_xp >= 10:', self.world)
+        self.assertIn('var bond_level := _company_bond_level()', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 20)', self.world)
+        self.assertIn('player.hp = mini(player.max_hp, player.hp + 24)', self.world)
+        self.assertIn('combat_target.take_damage(14)', self.world)
+        self.assertIn('combat_target.take_damage(16)', self.world)
+
+    def test_bond_progress_is_shown_and_persisted_with_existing_systems(self):
+        self.assertIn('V\u00ednculo de batalha: N\u00edvel %d  \u2022  %d/60 XP', self.world)
+        self.assertIn('_company_bond_level(), company_battle_xp]', self.world)
+        self.assertIn('cfg.set_value("guild", "company_battle_xp", company_battle_xp)', self.world)
+        self.assertIn('cfg.get_value("guild", "company_battle_xp", 0)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _set_companion_stance(new_stance: String) -> void:', self.world)
+        self.assertIn('func _merchant_interact() -> void:', self.world)
+class CombatTacticsBreakablesContracts(unittest.TestCase):
+    """Contratos das mecânicas de 08/12/2026: postura/atordoamento, quebráveis, Faro de Breu e pausa de stamina."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / 'scripts/player.gd').read_text(encoding='utf-8')
+        cls.enemy = (ROOT / 'scripts/enemy.gd').read_text(encoding='utf-8')
+        cls.world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
+        cls.project = (ROOT / 'project.godot').read_text(encoding='utf-8')
+
+    def test_sniff_input_lives_in_the_input_section(self):
+        input_start = self.project.index('[input]')
+        editor_start = self.project.index('[editor_plugins]')
+        self.assertIn('\nsniff={', self.project)
+        self.assertTrue(input_start < self.project.index('\nsniff={') < editor_start)
+
+    def test_stamina_regeneration_has_a_delay(self):
+        self.assertIn('const STAMINA_REGEN_DELAY := 0.65', self.player)
+        self.assertIn('func _spend_stamina(amount: float)', self.player)
+        self.assertNotIn('stamina -= ', self.player)
+
+    def test_enemy_poise_and_stagger(self):
+        self.assertIn('func add_poise_damage(amount: float)', self.enemy)
+        self.assertIn('func _enter_stagger(duration: float)', self.enemy)
+        self.assertIn('amount = int(round(float(amount) * 1.5))', self.enemy)
+        self.assertIn('elif stagger_timer > 0.0:', self.enemy)
+        self.assertIn('enemy.add_poise_damage(', self.player)
+        self.assertIn('func enemy_staggered(', self.world)
+
+    def test_poise_respects_quest_locked_encounters(self):
+        for line in ('3: return stage < 3', '4: return stage < 6', '5: return stage != 10',
+                     '6: return stage != 12', '11: return stage != 21', '7, 8: return stage < 9'):
+            self.assertIn(line, self.enemy)
+        self.assertIn('if dead or stagger_timer > 0.0 or _encounter_locked(): return', self.enemy)
+
+    def test_breakables_are_persistent_placeholder_and_save_compatible(self):
+        self.assertIn('func _build_breakables()', self.world)
+        self.assertIn('"broken_prop_ids", broken_prop_ids', self.world)
+        self.assertIn('prop_id < BREAKABLE_POSITIONS.size()', self.world)
+        self.assertIn('hit_breakable', self.player)
+        self.assertNotIn('load("res://assets/textures/breakable', self.world)
+        # A chave é aditiva e opcional: esta fatia não muda o save_version (vale para 22 ou 23 da pilha).
+        import re
+        self.assertRegex(self.world, r'cfg\.set_value\("meta", "save_version", \d+\)')
+        self.assertNotIn('broken_prop_ids_version', self.world)
+
+    def test_breu_sniff_has_cooldown_hud_and_touch_button(self):
+        self.assertIn('const BREU_SNIFF_COOLDOWN := 18.0', self.world)
+        self.assertIn('func _breu_sniff()', self.world)
+        self.assertIn('{"t":"≈","a":"sniff"', self.world)
+        self.assertIn('elif action == "sniff": _breu_sniff()', self.world)
+        self.assertIn('Input.is_action_just_pressed("sniff")', self.world)
+        self.assertIn('sniff_skill_label', self.world)
+
+    def test_existing_guard_and_perfect_dodge_are_not_duplicated(self):
+        self.assertEqual(self.player.count('func do_guard()'), 1)
+        self.assertEqual(self.world.count('"a":"guard"'), 1)
+
+
+class CharacterAttributesContracts(unittest.TestCase):
+    """Contratos dos atributos de Tobi (08/12/2026): 1 ponto por nível, gasto na página HABILIDADES."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / 'scripts/world.gd').read_text(encoding='utf-8')
+        cls.player = (ROOT / 'scripts/player.gd').read_text(encoding='utf-8')
+
+    def test_points_are_derived_from_level_and_capped(self):
+        self.assertIn('const ATTRIBUTE_MAX := 10', self.world)
+        self.assertIn('_get_player_level() - 1 - attr_strength - attr_vigor - attr_stamina', self.world)
+        self.assertIn('func _spend_attribute(which: String)', self.world)
+        self.assertIn('if _attribute_points_available() <= 0:', self.world)
+
+    def test_attributes_affect_player_stats_everywhere_they_are_computed(self):
+        self.assertEqual(self.world.count('attr_vigor * 6'), 3)
+        self.assertEqual(self.world.count('attr_strength * 2'), 3)
+        self.assertIn('player.stamina_regen_bonus = float(attr_stamina) * 1.5', self.world)
+        self.assertIn('(16.0 + stamina_regen_bonus) * delta', self.player)
+
+    def test_attribute_save_keys_are_additive_and_clamped(self):
+        for key in ('attr_strength', 'attr_vigor', 'attr_stamina'):
+            self.assertIn('cfg.set_value("progress", "%s", %s)' % (key, key), self.world)
+            self.assertIn('%s = clampi(int(cfg.get_value("progress", "%s", 0)), 0, ATTRIBUTE_MAX)' % (key, key), self.world)
+
+    def test_skills_page_exposes_attribute_buttons(self):
+        for which in ('forca', 'vigor', 'folego'):
+            self.assertIn('_spend_attribute.bind("%s")' % which, self.world)

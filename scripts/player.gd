@@ -41,6 +41,9 @@ var pulse_material: StandardMaterial3D
 var pulse_visual_timer := 0.0
 var parry_window := 0.0
 var parry_cooldown := 0.0
+const STAMINA_REGEN_DELAY := 0.65
+var stamina_regen_bonus := 0.0  # atributo Fôlego (definido pelo mundo)
+var stamina_regen_delay := 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -277,7 +280,9 @@ func _physics_process(delta: float) -> void:
 		do_shadow_pulse()
 	dodge_cooldown = maxf(0.0, dodge_cooldown-delta)
 	dodge_time = maxf(0.0, dodge_time-delta)
-	stamina = minf(100.0, stamina + 16.0 * delta)
+	stamina_regen_delay = maxf(0.0, stamina_regen_delay - delta)
+	if stamina_regen_delay <= 0.0:
+		stamina = minf(100.0, stamina + (16.0 + stamina_regen_bonus) * delta)
 	attack_flash = maxf(0.0,attack_flash-delta)
 	hit_reaction = maxf(0.0, hit_reaction - delta)
 	damage_flash = maxf(0.0, damage_flash - delta)
@@ -403,7 +408,7 @@ func do_attack() -> void:
 	combo_step = (combo_step % 3) + 1
 	combo_timer = 1.05
 	attack_cooldown = 0.40 if combo_step == 3 else 0.48
-	stamina -= 8.0
+	_spend_stamina(8.0)
 	attack_flash = 0.28
 	var multipliers := [1.0, 1.25, 1.65]
 	var combo_damage := int(round(float(attack_damage) * multipliers[combo_step - 1]))
@@ -416,6 +421,8 @@ func do_attack() -> void:
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 2.65 and (flat.length() < 0.01 or forward.dot(flat.normalized()) > 0.18):
 			enemy.take_damage(combo_damage)
+			if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
+	_hit_breakables(forward, 2.4)
 
 
 func _create_shadow_pulse_visual() -> void:
@@ -461,7 +468,7 @@ func do_shadow_pulse() -> void:
 	if is_instance_valid(pulse_ring):
 		pulse_ring.visible = true
 		pulse_ring.scale = Vector3.ONE * 0.35
-	stamina -= 35.0
+	_spend_stamina(35.0)
 	attack_flash = 0.34
 	var pulse_damage := int(round(float(attack_damage) * 1.35))
 	for enemy in get_tree().get_nodes_in_group("enemies"):
@@ -470,6 +477,8 @@ func do_shadow_pulse() -> void:
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 4.2:
 			enemy.take_damage(pulse_damage)
+			if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(28.0)
+	_hit_breakables(Vector3.ZERO, 4.2)
 	if world and world.has_method("shadow_pulse_used"):
 		world.shadow_pulse_used(shadow_pulse_cooldown)
 
@@ -483,18 +492,31 @@ func do_dodge() -> void:
 	dodge_perfect_used = false
 	dodge_time = 0.24
 	dodge_cooldown = 0.85
-	stamina -= 28.0
+	_spend_stamina(28.0)
 	invulnerable = maxf(invulnerable, 0.28)
 	velocity.y = 1.2
 
 func do_guard() -> void:
 	if hp <= 0 or parry_cooldown > 0.0 or stamina < 12.0:
 		return
-	stamina -= 12.0
+	_spend_stamina(12.0)
 	parry_window = 0.38
 	parry_cooldown = 1.05
 	attack_flash = maxf(attack_flash, 0.12)
 
+
+func _spend_stamina(amount: float) -> void:
+	stamina = maxf(0.0, stamina - amount)
+	stamina_regen_delay = STAMINA_REGEN_DELAY
+
+func _hit_breakables(forward: Vector3, reach: float) -> void:
+	for prop in get_tree().get_nodes_in_group("breakables"):
+		if not is_instance_valid(prop): continue
+		var offset: Vector3 = prop.global_position - global_position
+		var flat := Vector3(offset.x, 0.0, offset.z)
+		var in_front := forward == Vector3.ZERO or flat.length() < 0.01 or forward.dot(flat.normalized()) > 0.1
+		if flat.length() <= reach and in_front and world and world.has_method("hit_breakable"):
+			world.hit_breakable(prop)
 
 func get_stamina() -> float:
 	return stamina
@@ -522,6 +544,7 @@ func take_damage(amount: int) -> void:
 			var offset: Vector3 = enemy.global_position - global_position
 			if Vector2(offset.x, offset.z).length() <= 3.4:
 				enemy.take_damage(22)
+				if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(45.0)
 		if world and world.has_method("player_parry_success"):
 			world.player_parry_success()
 		return
