@@ -2248,3 +2248,32 @@ class PortCombatSliceContracts(unittest.TestCase):
         self.assertIn('nearestEnemyAt(touchPoint, 2.2f)', game)
         self.assertIn('Vida de Tobi: "', game)
         self.assertIn('TOBI CAIU \\u2014 toque para renascer', game)
+
+
+class PortSaveSliceContracts(unittest.TestCase):
+    """Contratos da fatia de salvamento do porte libGDX (fase 4)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_game_uses_preferences_for_save(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('import com.badlogic.gdx.Preferences;', game)
+        self.assertIn('private static final String SAVE_NAME = "dark-world-port-save";', game)
+        self.assertIn('Gdx.app.getPreferences(SAVE_NAME)', game)
+        self.assertIn('save.flush();', game)
+
+    def test_port_save_persists_hero_enemies_and_progress(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private void saveProgress()', game)
+        self.assertIn('private void loadProgress()', game)
+        self.assertIn('save.putInteger("defeated_count", defeatedCount);', game)
+        self.assertIn('save.putBoolean("hero_fallen", hero.fallen);', game)
+        self.assertIn('save.getBoolean("enemy_" + i + "_dead", false);', game)
+
+    def test_port_autosaves_on_lifecycle_and_events(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('public void pause() {\n        saveProgress();', game)
+        self.assertIn('public void dispose() {\n        saveProgress();', game)
+        self.assertIn('loadProgress();', game)
+        self.assertIn('Progresso retomado', game)
