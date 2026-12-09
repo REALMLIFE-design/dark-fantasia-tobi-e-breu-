@@ -2475,3 +2475,31 @@ class PortPotionShopSliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('save.putInteger("potion_count", potionCount);', game)
         self.assertIn('Math.min(MAX_POTIONS, save.getInteger("potion_count", 0))', game)
+
+
+class PortBreuFinalBossSliceContracts(unittest.TestCase):
+    """Contratos da fatia do chefão final Breu do porte libGDX (fase 14)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_breu_awakens_on_wave_ten(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private boolean breuAwakened = false;', game)
+        self.assertIn('private boolean breuDefeated = false;', game)
+        self.assertIn('if (waveCount == 10) {', game)
+        self.assertIn('enemy.maxHp += 300f;', game)
+        self.assertIn('enemy.damage += 25;', game)
+        self.assertIn('BREU DESPERTOU! O senhor das trevas lidera a onda final!', game)
+
+    def test_port_defeating_breu_grants_victory(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('breuAwakened && !breuDefeated && target.elite && waveCount == 10', game)
+        self.assertIn('breuDefeated = true;', game)
+        self.assertIn('BREU FOI DERROTADO! A lenda de Tobi e Breu completa seu ciclo', game)
+        self.assertIn('(breuDefeated ? "VITÓRIA! " : "")', game)
+
+    def test_port_victory_is_persisted(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('save.putBoolean("breu_defeated", breuDefeated);', game)
+        self.assertIn('save.getBoolean("breu_defeated", false)', game)
