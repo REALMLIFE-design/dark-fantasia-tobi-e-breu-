@@ -2303,3 +2303,30 @@ class PortHudJoystickSliceContracts(unittest.TestCase):
         self.assertIn('hero.instance.transform.setTranslation(hero.position);', game)
         self.assertIn('public boolean panStop(float x, float y, int pointer, int button)', game)
         self.assertIn('joystickActive = false;', game)
+
+
+class PortHeroProgressionSliceContracts(unittest.TestCase):
+    """Contratos da fatia de progressão do porte libGDX (fase 6)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_hero_has_growable_max_hp(self):
+        hero = (self.port / "PortHero.java").read_text(encoding="utf-8")
+        self.assertIn('public int maxHp = MAX_HP;', hero)
+        self.assertIn('hp = maxHp;', hero)
+
+    def test_port_level_up_every_five_defeats(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private static final int DEFEATS_PER_LEVEL = 5;', game)
+        self.assertIn('private static final int LEVEL_HP_BONUS = 20;', game)
+        self.assertIn('private void checkLevelUp()', game)
+        self.assertIn('checkLevelUp();', game)
+        self.assertIn('hero.maxHp += LEVEL_HP_BONUS;', game)
+
+    def test_port_progression_is_saved_and_loaded(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('save.putInteger("hero_level", heroLevel);', game)
+        self.assertIn('save.putInteger("hero_max_hp", hero.maxHp);', game)
+        self.assertIn('save.getInteger("hero_level", 1)', game)
+        self.assertIn('save.getInteger("hero_max_hp", PortHero.MAX_HP)', game)
