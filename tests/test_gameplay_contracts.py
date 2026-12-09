@@ -798,6 +798,7 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn('Environment.BG_COLOR if low_memory_android else Environment.BG_SKY', self.world)
         self.assertIn('e.background_color = Color("263b50")', self.world)
         self.assertIn('quest_panel.size = quest_panel.custom_minimum_size', self.world)
+        self.assertIn('player.camera.environment = world_environment.environment', self.world)
 
     def test_portrait_hud_uses_separated_touch_zones(self):
         self.assertIn('var center_x := minf(132.0, viewport_size.x * 0.28) if portrait else 150.0', self.world)
