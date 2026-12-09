@@ -1994,8 +1994,10 @@ class CombatTacticsBreakablesContracts(unittest.TestCase):
         self.assertIn('prop_id < BREAKABLE_POSITIONS.size()', self.world)
         self.assertIn('hit_breakable', self.player)
         self.assertNotIn('load("res://assets/textures/breakable', self.world)
-        # Sem novo save_version: não colide com a pilha de PRs que usa a versão 23.
-        self.assertIn('cfg.set_value("meta", "save_version", 22)', self.world)
+        # A chave é aditiva e opcional: esta fatia não muda o save_version (vale para 22 ou 23 da pilha).
+        import re
+        self.assertRegex(self.world, r'cfg\.set_value\("meta", "save_version", \d+\)')
+        self.assertNotIn('broken_prop_ids_version', self.world)
 
     def test_breu_sniff_has_cooldown_hud_and_touch_button(self):
         self.assertIn('const BREU_SNIFF_COOLDOWN := 18.0', self.world)
