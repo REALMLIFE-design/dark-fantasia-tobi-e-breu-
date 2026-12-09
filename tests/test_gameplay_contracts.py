@@ -391,6 +391,7 @@ class AndroidBuildContracts(unittest.TestCase):
         self.assertIn('Verificar abertura das cenas Godot', workflow)
         self.assertIn('--path "$PROJECT_PATH" --import --quit', workflow)
         self.assertIn('xvfb-run -a "$GODOT_BIN"', workflow)
+        self.assertIn('--audio-driver Dummy', workflow)
         self.assertIn('--rendering-method gl_compatibility', workflow)
         self.assertIn('res://scenes/${SCENE}.tscn', workflow)
 

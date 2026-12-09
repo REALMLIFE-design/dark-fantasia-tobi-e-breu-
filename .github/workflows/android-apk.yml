@@ -117,6 +117,7 @@ jobs:
             LOG_PATH="$RUNNER_TEMP/godot-${SCENE}.log"
             if ! xvfb-run -a "$GODOT_BIN" \
               --path "$PROJECT_PATH" \
+              --audio-driver Dummy \
               --rendering-method gl_compatibility \
               --rendering-driver opengl3 \
               --quit-after 120 \
