@@ -2607,6 +2607,7 @@ func _build_npcs() -> void:
 		princess_body.material_override = _painter_mat(Color("7c4a63"), 0.0, 0.8)
 	var princess_crown := _sphere(princess, "CoroaReal", Vector3(0.0, 2.35, 0.0), 0.2, Color("d8b355"), 2.2)
 	princess_crown.scale = Vector3(1.0, 0.6, 1.0)
+	princess_crown.material_override = _painter_mat(Color("d8b355"), 4.2, 0.08, 12, Color("6b5426"))
 	princess.set_meta("interact_name", "Princesa de Azulan")
 	var princess_sign := Label3D.new()
 	princess_sign.text = "PRINCESA DE AZULAN"
@@ -2621,8 +2622,10 @@ func _build_npcs() -> void:
 	if merchant_body:
 		merchant_body.material_override = _painter_mat(Color("8a6d3f"), 0.0, 0.8)
 	merchant.set_meta("interact_name", "Mercador Otílio")
-	_box(merchant, "MerchantCrate", Vector3(0.55, 0.35, 0.4), Vector3(0.7, 0.7, 0.7), Color("6d5233"))
-	_box(merchant, "MerchantAwning", Vector3(0.0, 2.55, 0.55), Vector3(2.2, 0.14, 1.6), Color("7a4a38"))
+	var merchant_crate := _box(merchant, "MerchantCrate", Vector3(0.55, 0.35, 0.4), Vector3(0.7, 0.7, 0.7), Color("6d5233"))
+	merchant_crate.material_override = _painter_mat(Color("6d5233"), 4.0, 0.10, 4, Color("4a3524"))
+	var merchant_awning := _box(merchant, "MerchantAwning", Vector3(0.0, 2.55, 0.55), Vector3(2.2, 0.14, 1.6), Color("7a4a38"))
+	merchant_awning.material_override = _painter_mat(Color("7a4a38"), 3.4, 0.12, 7, Color("54352c"))
 	var merchant_sign := Label3D.new()
 	merchant_sign.text = "MERCADO DO MOINHO"
 	merchant_sign.position = Vector3(0.0, 3.3, 0.0)
@@ -4024,6 +4027,10 @@ func _sync_guild_companion_followers() -> void:
 		companion.name = companion_name
 		companion.set_meta("interact_name", member_name)
 		companion.set_meta("guild_companion", true)
+		var companion_role := str(member.get("role", ""))
+		var companion_body := companion.get_node_or_null("Body") as MeshInstance3D
+		if companion_body:
+			companion_body.material_override = _painter_mat(_guild_role_tint(companion_role), 2.4, 0.1, 0, _guild_role_accent(companion_role))
 		var companion_sign := Label3D.new()
 		companion_sign.text = "%s  •  COMPANHIA" % member_name.to_upper()
 		companion_sign.position = Vector3(0.0, 3.2, 0.0)
@@ -4031,6 +4038,38 @@ func _sync_guild_companion_followers() -> void:
 		companion_sign.font_size = 34
 		companion_sign.modulate = Color("d9c9a8")
 		companion.add_child(companion_sign)
+
+
+func _guild_role_tint(role: String) -> Color:
+	match role:
+		"Curandeiro":
+			return Color("718b65")
+		"Batedor":
+			return Color("4e7180")
+		"Arcanista":
+			return Color("397e82")
+		"Guerreira Real":
+			return Color("7c4a63")
+		"Guerreiro":
+			return Color("8a4a3f")
+		_:
+			return Color("a66a53")
+
+
+func _guild_role_accent(role: String) -> Color:
+	match role:
+		"Curandeiro":
+			return Color("42593a")
+		"Batedor":
+			return Color("2d4753")
+		"Arcanista":
+			return Color("1f4a4d")
+		"Guerreira Real":
+			return Color("d8b355")
+		"Guerreiro":
+			return Color("4a2721")
+		_:
+			return Color("6b4433")
 
 
 func _update_guild_companion_followers(delta: float) -> void:

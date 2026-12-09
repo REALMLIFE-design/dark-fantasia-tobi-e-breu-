@@ -1993,3 +1993,38 @@ class PrincessPathConsequencesContracts(unittest.TestCase):
         self.assertIn('func _company_bond_level() -> int:', self.world)
         self.assertIn('func _merchant_interact() -> void:', self.world)
         self.assertIn('var princess_married := false', self.world)
+
+
+class MaterialTexturePolishContracts(unittest.TestCase):
+    def setUp(self):
+        self.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        self.audit = (ROOT / "docs" / "AUDITORIA-MATERIAIS-TEXTURAS-PTBR.md").read_text(encoding="utf-8")
+
+    def test_guild_companions_gain_role_based_painterly_materials(self):
+        self.assertIn('func _guild_role_tint(role: String) -> Color:', self.world)
+        self.assertIn('func _guild_role_accent(role: String) -> Color:', self.world)
+        self.assertIn('companion_body.material_override = _painter_mat(_guild_role_tint(companion_role), 2.4, 0.1, 0, _guild_role_accent(companion_role))', self.world)
+        self.assertIn('"Guerreira Real":', self.world)
+        self.assertIn('return Color("7c4a63")', self.world)
+        self.assertIn('return Color("d8b355")', self.world)
+
+    def test_princess_crown_and_merchant_stall_use_existing_painterly_shader(self):
+        self.assertIn('princess_crown.material_override = _painter_mat(Color("d8b355"), 4.2, 0.08, 12, Color("6b5426"))', self.world)
+        self.assertIn('merchant_crate.material_override = _painter_mat(Color("6d5233"), 4.0, 0.10, 4, Color("4a3524"))', self.world)
+        self.assertIn('merchant_awning.material_override = _painter_mat(Color("7a4a38"), 3.4, 0.12, 7, Color("54352c"))', self.world)
+
+    def test_audit_document_records_findings_and_before_after(self):
+        self.assertIn('Auditoria de materiais e texturas', self.audit)
+        self.assertIn('Nenhuma textura nova foi criada', self.audit)
+        self.assertIn('Antes', self.audit)
+        self.assertIn('Depois', self.audit)
+        self.assertIn('Limites honestos', self.audit)
+
+    def test_existing_materials_and_systems_are_preserved(self):
+        self.assertIn('func _painter_mat(color: Color, brush_scale := 3.0, brush_strength := 0.08, pattern_mode := 0, accent := Color("202a24")) -> ShaderMaterial:', self.world)
+        self.assertIn('herbalist_body.material_override = _painter_mat(Color("718b65"), 0.0, 0.82)', self.world)
+        self.assertIn('princess_body.material_override = _painter_mat(Color("7c4a63"), 0.0, 0.8)', self.world)
+        self.assertIn('merchant_body.material_override = _painter_mat(Color("8a6d3f"), 0.0, 0.8)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('func _princess_choose_path(chosen_path: String) -> void:', self.world)
+        self.assertIn('func _sync_guild_companion_followers() -> void:', self.world)
