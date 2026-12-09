@@ -2427,3 +2427,25 @@ class PortEliteBossSliceContracts(unittest.TestCase):
         self.assertIn('enemy.damage += 8;', game)
         self.assertIn('enemy.elite = true;', game)
         self.assertIn('UM GUARDI\u00c3O DE ELITE lidera o ataque!', game)
+
+
+class PortSoulFragmentsSliceContracts(unittest.TestCase):
+    """Contratos da fatia de Fragmentos de Alma do porte libGDX (fase 12)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def test_port_grants_soul_fragments_per_cleared_wave(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('private int soulFragments = 0;', game)
+        self.assertIn('soulFragments += 2 + waveCount;', game)
+        self.assertIn('Fragmentos de alma: " + soulFragments;', game)
+
+    def test_port_soul_fragments_are_persisted(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('save.putInteger("soul_fragments", soulFragments);', game)
+        self.assertIn('save.getInteger("soul_fragments", 0)', game)
+
+    def test_port_hud_shows_fragment_counter(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('" • Fragmentos: " + soulFragments;', game)
