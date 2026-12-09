@@ -17,7 +17,7 @@ import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.input.GestureDetector;
-import com.badlogic.gdx.input.GestureDetector.GestureListener;
+import com.badlogic.gdx.input.GestureDetector.GestureAdapter;
 import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Plane;
 import com.badlogic.gdx.math.Vector2;
@@ -92,7 +92,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         hudFont = new BitmapFont();
         hudFont.setColor(new Color(0.85f, 0.72f, 0.49f, 1f));
 
-        Gdx.input.setInputProcessor(new GestureDetector(new GestureListener() {
+        Gdx.input.setInputProcessor(new GestureDetector(new GestureAdapter() {
             @Override
             public boolean touchDown(float x, float y, int pointer, int button) {
                 setMoveTargetFromScreen(x, y);
@@ -103,35 +103,6 @@ public class DarkWorldGame extends ApplicationAdapter {
             public boolean pan(float x, float y, float deltaX, float deltaY) {
                 setMoveTargetFromScreen(x, y);
                 return true;
-            }
-
-            @Override
-            public boolean tap(float x, float y, int count, int button) {
-                return false;
-            }
-
-            @Override
-            public boolean longPress(float x, float y) {
-                return false;
-            }
-
-            @Override
-            public boolean fling(float velocityX, float velocityY, int button) {
-                return false;
-            }
-
-            @Override
-            public boolean zoom(float initialDistance, float distance) {
-                return false;
-            }
-
-            @Override
-            public boolean pinch(Vector2 initialPointer1, Vector2 initialPointer2, Vector2 pointer1, Vector2 pointer2) {
-                return false;
-            }
-
-            @Override
-            public void panStop(float x, float y, int pointer, int button) {
             }
         }));
     }
