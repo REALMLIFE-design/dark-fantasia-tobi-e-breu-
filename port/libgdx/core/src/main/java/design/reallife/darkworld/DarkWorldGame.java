@@ -76,6 +76,10 @@ public class DarkWorldGame extends ApplicationAdapter {
     private int potionCount = 0;
     private boolean breuAwakened = false;
     private boolean breuDefeated = false;
+    private String storyLine = null;
+    private float storyTimer = 0f;
+    private int storySeenCount = 0;
+    private static final float STORY_DISPLAY_SECONDS = 8f;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -118,6 +122,9 @@ public class DarkWorldGame extends ApplicationAdapter {
                 enemyBaseHpFor(type), enemyBaseDamageFor(type)));
         }
         loadProgress();
+        if (storySeenCount < 1) {
+            showStory(0);
+        }
 
         hudBatch = new SpriteBatch();
         hudFont = new BitmapFont();
@@ -243,6 +250,23 @@ public class DarkWorldGame extends ApplicationAdapter {
         return nearest;
     }
 
+    private void showStory(int chapterIndex) {
+        storyLine = PortStory.hudLineFor(chapterIndex);
+        storyTimer = STORY_DISPLAY_SECONDS;
+        if (chapterIndex + 1 > storySeenCount) {
+            storySeenCount = chapterIndex + 1;
+        }
+    }
+
+    private void updateStory(float delta) {
+        if (storyTimer > 0f) {
+            storyTimer -= delta;
+            if (storyTimer <= 0f) {
+                storyLine = null;
+            }
+        }
+    }
+
     private void updateWaveRespawn(float delta) {
         if (waveRespawnTimer < 0f) {
             boolean anyAlive = false;
@@ -265,6 +289,10 @@ public class DarkWorldGame extends ApplicationAdapter {
         waveRespawnTimer = -1f;
         waveCount++;
         soulFragments += 2 + waveCount;
+        int storyChapter = PortStory.chapterForWave(waveCount);
+        if (storyChapter >= 0) {
+            showStory(storyChapter);
+        }
         boolean eliteWave = waveCount % 5 == 0;
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -377,6 +405,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("soul_fragments", soulFragments);
         save.putInteger("potion_count", potionCount);
         save.putBoolean("breu_defeated", breuDefeated);
+        save.putInteger("story_seen_count", storySeenCount);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -415,6 +444,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         if (breuDefeated) {
             breuAwakened = true;
         }
+        storySeenCount = Math.max(0, Math.min(PortStory.CHAPTERS.length,
+            save.getInteger("story_seen_count", 0)));
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
             enemy.position.set(save.getFloat("enemy_" + i + "_x", enemy.position.x), enemy.position.y,
@@ -485,6 +516,7 @@ public class DarkWorldGame extends ApplicationAdapter {
             enemy.update(delta, hero.position, hero);
         }
         updateWaveRespawn(delta);
+        updateStory(delta);
 
         camera.position.set(hero.position.x, 12f, hero.position.z + 14f);
         camera.lookAt(hero.position);
@@ -510,6 +542,11 @@ public class DarkWorldGame extends ApplicationAdapter {
             + " • Nível " + heroLevel + " • Fragmentos: " + soulFragments;
         hudFont.draw(hudBatch, hpLine, 24f, Gdx.graphics.getHeight() - 24f);
         hudFont.draw(hudBatch, hudMessage, 24f, Gdx.graphics.getHeight() - 48f);
+        if (storyLine != null) {
+            hudFont.setColor(new Color(0.93f, 0.86f, 0.66f, 1f));
+            hudFont.draw(hudBatch, storyLine, 24f, Gdx.graphics.getHeight() - 72f);
+            hudFont.setColor(new Color(0.85f, 0.72f, 0.49f, 1f));
+        }
         if (joystickActive) {
             hudFont.draw(hudBatch, "(", joystickOrigin.x + joystickDirection.x - 12f,
                 Gdx.graphics.getHeight() - joystickOrigin.y + joystickDirection.y + 12f);

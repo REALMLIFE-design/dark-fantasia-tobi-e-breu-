@@ -2540,3 +2540,40 @@ class PortModelsSliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('heroModel.dispose();', game)
         self.assertIn('guardianModel.dispose();', game)
+
+
+class PortCampaignSliceContracts(unittest.TestCase):
+    """Fatia 16: campanha com capítulos verbatim de scripts/story_cutscenes.gd."""
+
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.port = self.root / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+        self.original = self.root / "scripts" / "story_cutscenes.gd"
+
+    def test_port_story_copies_original_chapters_verbatim(self):
+        story = (self.port / "PortStory.java").read_text(encoding="utf-8")
+        gd = self.original.read_text(encoding="utf-8")
+        for chapter in ["PRÓLOGO  •  UMA HISTÓRIA ANTIGA", "PRÓLOGO  •  A NOITE SEM ESTRELAS",
+                        "PRÓLOGO  •  DOIS AMIGOS", "CAPÍTULO I  •  O CHAMADO"]:
+            self.assertIn(chapter, story)
+            self.assertIn(chapter, gd, "capítulo precisa existir no jogo original")
+        self.assertIn("Coração Rubro", story)
+        self.assertIn("Mestre Azulan", story)
+        self.assertIn("Tobi encontrou Breu ainda pequeno, perdido perto da floresta", story)
+
+    def test_port_story_milestones_follow_wave_progression(self):
+        story = (self.port / "PortStory.java").read_text(encoding="utf-8")
+        self.assertIn("public static final int[] WAVE_FOR_CHAPTER", story)
+        self.assertIn("public static int chapterForWave(int waveCount)", story)
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn("PortStory.chapterForWave(waveCount)", game)
+        self.assertIn("showStory(0);", game)
+        self.assertIn("updateStory(delta);", game)
+        self.assertIn("if (storyLine != null) {", game)
+
+    def test_port_story_progress_persists_in_save(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('save.putInteger("story_seen_count", storySeenCount);', game)
+        self.assertIn('save.getInteger("story_seen_count", 0)', game)
+        self.assertIn("PortStory.CHAPTERS.length", game)
+        self.assertIn("private static final float STORY_DISPLAY_SECONDS = 8f;", game)
