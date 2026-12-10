@@ -3753,6 +3753,12 @@ func _show_menu_page(page: String) -> void:
 			title.text = "CONFIGURAÇÕES"
 			subtitle.text = "Ajuste a câmera e consulte os controles."
 			_menu_add_card(content, "GRÁFICOS • 4K ADAPTATIVO", "PC com tela 4K: renderização 3840×2160 automática. Outras telas de PC: 1920×1080. Android: resolução nativa do aparelho para preservar desempenho.")
+			_menu_add_card(content, "SISTEMA DE RENDERIZAÇÃO", "%s • %s\nPlaca: %s\nAPI: %s" % [
+				RenderingServer.get_current_rendering_method(),
+				RenderingServer.get_current_rendering_driver_name(),
+				RenderingServer.get_video_adapter_name(),
+				RenderingServer.get_video_adapter_api_version(),
+			])
 			_menu_add_card(content, "SENSIBILIDADE DA CÂMERA", "Arraste na metade direita da tela para girar a câmera. Ajuste a velocidade abaixo.")
 			var sensitivity := HSlider.new()
 			sensitivity.min_value = 0.003
@@ -4765,25 +4771,30 @@ func _hud_panel_texture_style(tint: Color) -> StyleBoxTexture:
 	return style
 
 
-func _hud_bar_frame_style() -> StyleBoxTexture:
-	var style := StyleBoxTexture.new()
-	style.texture = HUD_BAR_FRAME_TEXTURE
-	style.texture_margin_left = 34.0
-	style.texture_margin_right = 34.0
-	style.texture_margin_top = 18.0
-	style.texture_margin_bottom = 18.0
-	style.draw_center = true
+func _hud_bar_frame_style() -> StyleBox:
+	# Moldura lisa (sem textura de pedra/madeira) para combinar com os botões
+	# arredondados e os painéis translúcidos do HUD.
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.03, 0.045, 0.05, 0.92)
+	style.border_color = Color(HUD_STYLE.GOLD.r, HUD_STYLE.GOLD.g, HUD_STYLE.GOLD.b, 0.7)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
 	return style
 
 
-func _hud_bar_fill_style(texture: Texture2D) -> StyleBoxTexture:
-	var style := StyleBoxTexture.new()
-	style.texture = texture
-	style.texture_margin_left = 3.0
-	style.texture_margin_right = 3.0
-	style.texture_margin_top = 2.0
-	style.texture_margin_bottom = 2.0
-	style.draw_center = true
+func _hud_bar_fill_style(texture: Texture2D) -> StyleBox:
+	# As texturas antigas de madeira/pedra continuam no projeto, mas o preenchimento
+	# agora é uma cor limpa com brilho superior para leitura rápida no celular.
+	var fill: Color = HUD_STYLE.HEALTH
+	if texture == HUD_STAMINA_TEXTURE:
+		fill = Color("6fbf5b")
+	elif texture == HUD_XP_TEXTURE:
+		fill = HUD_STYLE.XP
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = fill.lightened(0.35)
+	style.border_width_top = 1
+	style.set_corner_radius_all(6)
 	return style
 
 
