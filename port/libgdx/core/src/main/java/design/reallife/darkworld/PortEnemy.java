@@ -20,8 +20,8 @@ public class PortEnemy {
     private static final float CHASE_SPEED = 3.2f;
     private static final float FLASH_DURATION = 0.18f;
 
-    public final Model model;
-    public final ModelInstance instance;
+    public Model model;
+    public ModelInstance instance;
     public final Vector3 position = new Vector3();
     public final String name;
     public final float baseMaxHp;
@@ -36,7 +36,7 @@ public class PortEnemy {
     private float flashTimer = 0f;
     private final Color baseColor;
     private final float baseY;
-    private final boolean ownsModel;
+    private boolean ownsModel;
 
     public PortEnemy(ModelBuilder builder, float x, float z, Color color) {
         this(builder, x, z, color, "Corrompido", 1.2f, CHASE_SPEED, 60f, 8);
