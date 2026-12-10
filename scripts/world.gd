@@ -354,6 +354,11 @@ func _ready() -> void:
 	print("TOBI_BREU_WORLD_READY low_memory_android=", low_memory_android, " quest_stage=", quest_stage)
 	if quest_stage == 0 and not STORY_CUTSCENES.intro_was_seen():
 		await STORY_CUTSCENES.play_intro(self)
+		# Depois da cinemática de abertura o jogador já está dentro da história:
+		# entrar direto no mundo evita um segundo "JOGAR" e telas vazias em
+		# aparelhos lentos. Quem já viu a introdução continua vendo o menu.
+		if not game_started:
+			_start_game()
 	print("TOBI_BREU_BOOT_READY")
 	# Diagnóstico de renderização para o smoke test Android: confirma que a
 	# câmera está ativa e que as malhas do mundo entraram na árvore.
