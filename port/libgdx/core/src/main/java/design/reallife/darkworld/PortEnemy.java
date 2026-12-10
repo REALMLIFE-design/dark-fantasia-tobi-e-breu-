@@ -88,6 +88,18 @@ public class PortEnemy {
         instance.transform.setTranslation(position);
     }
 
+    /**
+     * Transforma este inimigo no visual de Breu, o senhor das trevas:
+     * troca a malha pelo modelo sombrio compartilhado (a posse continua do jogo).
+     */
+    public void becomeBreu(Model breuMesh, float targetHeight) {
+        model = breuMesh;
+        instance = new ModelInstance(breuMesh);
+        PortModels.normalizeToHeight(instance, targetHeight);
+        instance.transform.setTranslation(position);
+        ownsModel = false;
+    }
+
     public void update(float delta, Vector3 heroPosition, PortHero hero) {
         if (dead) {
             return;
