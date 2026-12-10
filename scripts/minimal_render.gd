@@ -1,22 +1,39 @@
 extends Node3D
 
-# Teste isolado: um cubo vermelho e uma câmera, sem Environment, sem HUD e sem
-# nenhum sistema do jogo. Serve para saber se o GLES3 do Android desenha 3D.
+# Teste isolado de diagnóstico: dois cubos lado a lado.
+# - Cubo VERMELHO: material unshaded (fragment shader mínimo).
+# - Cubo AZUL: material padrão com iluminação (mesmo caminho do jogo real).
+# Se só o vermelho aparecer, o shader padrão do Godot está falhando no GLES3.
 func _ready() -> void:
 	var cam := Camera3D.new()
-	cam.position = Vector3(0, 2, 8)
-	cam.look_at(Vector3.ZERO)
+	cam.position = Vector3(0, 2.5, 10)
+	cam.look_at(Vector3(0, 0, 0))
 	add_child(cam)
 	cam.make_current()
 
-	var cube := MeshInstance3D.new()
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-45, -30, 0)
+	add_child(light)
+
 	var box := BoxMesh.new()
-	box.size = Vector3(4, 4, 4)
-	cube.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1, 0, 0, 1)
-	cube.material_override = mat
-	add_child(cube)
+	box.size = Vector3(3, 3, 3)
+
+	var unshaded := MeshInstance3D.new()
+	unshaded.mesh = box
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(1, 0, 0, 1)
+	red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	unshaded.material_override = red
+	unshaded.position = Vector3(-2.5, 0, 0)
+	add_child(unshaded)
+
+	var shaded := MeshInstance3D.new()
+	shaded.mesh = box
+	var blue := StandardMaterial3D.new()
+	blue.albedo_color = Color(0.1, 0.2, 1, 1)
+	shaded.material_override = blue
+	shaded.position = Vector3(2.5, 0, 0)
+	add_child(shaded)
 
 	await get_tree().process_frame
 	print("DARK_WORLD_LOGIN_GATE_READY")
