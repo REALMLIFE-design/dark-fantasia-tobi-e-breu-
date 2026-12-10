@@ -457,7 +457,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('river_boss_hp', self.world)
 
     def test_mobile_compatibility_renderer_and_landscape(self):
-        self.assertIn('renderer/rendering_method.mobile="gl_compatibility"', self.project)
+        self.assertIn('renderer/rendering_method.mobile="mobile"', self.project)
         self.assertIn('window/handheld/orientation=0', self.project)
 
     def test_leviathan_alternates_slam_attack_with_larger_telegraph(self):
