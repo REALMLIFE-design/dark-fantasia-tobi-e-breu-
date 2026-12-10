@@ -308,7 +308,7 @@ func _ready() -> void:
 	# Bind the world profile directly to the active camera as well as the
 	# WorldEnvironment node; some Android GLES compatibility drivers ignore the
 	# scene-level environment during the first frames after scene replacement.
-	if is_instance_valid(player.camera) and is_instance_valid(world_environment):
+	if is_instance_valid(player.camera) and is_instance_valid(world_environment) and not low_memory_android:
 		player.camera.environment = world_environment.environment
 	player.camera_sensitivity = camera_sensitivity_setting
 	player.hp = clampi(saved_player_hp, 1, player.max_hp)
@@ -957,8 +957,11 @@ func _build_environment() -> void:
 		e.fog_light_color = Color("8c9b9b")
 		e.fog_density = 0.009
 		e.fog_sun_scatter = 0.18
-	world_environment.environment = e
-	add_child(world_environment)
+	# Experimento de diagnóstico: no Android o Environment pode ativar um
+	# variant de shader que falha em drivers GLES e apaga a cena inteira.
+	if not low_memory_android:
+		world_environment.environment = e
+		add_child(world_environment)
 	sun_light = DirectionalLight3D.new()
 	sun_light.rotation_degrees = Vector3(-42, -28, 0)
 	sun_light.light_color = Color("ffe0b5")
