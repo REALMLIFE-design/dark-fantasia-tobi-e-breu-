@@ -78,7 +78,7 @@ jobs:
             set -euo pipefail
             adb wait-for-device
             adb shell wm size 1280x720 >/dev/null 2>&1 || true
-            APK="$(find "$GITHUB_WORKSPACE/port-apk" -name '*.apk' | head -1)"
+            APK="$(find /home/runner/work/dark-fantasia-tobi-e-breu-/dark-fantasia-tobi-e-breu-/port-apk -name '*.apk' | head -1)"
             test -n "$APK"
             adb install -r --streaming "$APK"
             adb shell am force-stop "$PACKAGE_ID" || true
