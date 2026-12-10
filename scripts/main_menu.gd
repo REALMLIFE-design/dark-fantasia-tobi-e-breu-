@@ -56,11 +56,22 @@ func _build_menu() -> void:
 	image_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.add_child(image_wash)
 
-	var cold_wash := ColorRect.new()
-	cold_wash.color = Color(0.10, 0.22, 0.29, 0.34)
+	var cold_gradient := Gradient.new()
+	cold_gradient.set_color(0, Color(0.10, 0.22, 0.29, 0.34))
+	cold_gradient.set_color(1, Color(0.10, 0.22, 0.29, 0.0))
+	var cold_texture := GradientTexture2D.new()
+	cold_texture.gradient = cold_gradient
+	cold_texture.width = 256
+	cold_texture.height = 4
+	cold_texture.fill_from = Vector2(0.0, 0.0)
+	cold_texture.fill_to = Vector2(1.0, 0.0)
+	var cold_wash := TextureRect.new()
+	cold_wash.texture = cold_texture
+	cold_wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cold_wash.stretch_mode = TextureRect.STRETCH_SCALE
 	cold_wash.anchor_left = 0.0
 	cold_wash.anchor_top = 0.0
-	cold_wash.anchor_right = 0.58
+	cold_wash.anchor_right = 1.0
 	cold_wash.anchor_bottom = 1.0
 	cold_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.add_child(cold_wash)

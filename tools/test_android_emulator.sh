@@ -125,6 +125,12 @@ for page in 1 2 3 4; do
     exit 1
   fi
   sleep 1
+  if [[ "$page" == "1" ]]; then
+    # Prova visual da introdução: a captura acontece depois do fade-in da
+    # primeira página, antes do toque que a avança.
+    adb exec-out screencap -p > "$RUNNER_TEMP/android-intro.png" || true
+    [[ -s "$RUNNER_TEMP/android-intro.png" ]] || { echo "ERRO: captura da introdução vazia"; exit 1; }
+  fi
   adb shell input tap 640 653
   sleep 1
   assert_game_running
