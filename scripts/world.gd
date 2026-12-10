@@ -35,6 +35,7 @@ class LoadingSpinner extends Control:
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const PAINTER_SHADER = preload("res://scripts/painter_material.gdshader")
+const TEST_MARKER_SHADER = preload("res://scripts/test_render_marker.gdshader")
 const SURFACE_ALBEDO_ATLAS = preload("res://assets/textures/surface_albedo_atlas.png")
 const SURFACE_ROUGHNESS_ATLAS = preload("res://assets/textures/surface_roughness_atlas.png")
 const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")
@@ -313,6 +314,8 @@ func _ready() -> void:
 	player.hp = clampi(saved_player_hp, 1, player.max_hp)
 	player.global_position = checkpoint_position
 	_sync_guild_companion_followers()
+	if low_memory_android:
+		_add_render_marker()
 	_build_hud()
 	if quest_stage == 12:
 		boss_hud_panel.visible = true
@@ -724,6 +727,20 @@ func _mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
 	m.roughness = roughness
 	m.metallic = 0.0
 	return m
+
+
+func _add_render_marker() -> void:
+	var marker := MeshInstance3D.new()
+	marker.name = "RenderDiagnosticMarker"
+	var box := BoxMesh.new()
+	box.size = Vector3(6, 6, 6)
+	marker.mesh = box
+	marker.position = player.global_position + Vector3(0, 2, -10)
+	var marker_material := ShaderMaterial.new()
+	marker_material.shader = TEST_MARKER_SHADER
+	marker.material_override = marker_material
+	add_child(marker)
+	print("TOBI_BREU_MARKER_ADDED pos=", marker.global_position)
 
 
 func _painter_mat(color: Color, brush_scale := 3.0, brush_strength := 0.08, pattern_mode := 0, accent := Color("202a24")) -> ShaderMaterial:
