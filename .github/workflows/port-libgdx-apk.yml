@@ -44,3 +44,48 @@ jobs:
           name: dark-world-port-debug-apk
           path: port/libgdx/android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  emulator-shot:
+    needs: build-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PACKAGE_ID: design.reallife.darkworld
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar APK compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: dark-world-port-debug-apk
+          path: ${{ runner.temp }}/port-apk
+
+      - name: Rodar jogo no emulador e capturar tela
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-boot-timeout: 900
+          script: |
+            set -euo pipefail
+            adb wait-for-device
+            adb shell wm size 1280x720 >/dev/null 2>&1 || true
+            APK="$(find "$RUNNER_TEMP/port-apk" -name '*.apk' | head -1)"
+            test -n "$APK"
+            adb install -r --streaming "$APK"
+            adb shell am force-stop "$PACKAGE_ID" || true
+            adb shell am start -n "$PACKAGE_ID/design.reallife.darkworld.AndroidLauncher"
+            sleep 30
+            adb exec-out screencap -p > "$RUNNER_TEMP/port-world.png"
+            test -s "$RUNNER_TEMP/port-world.png"
+            echo "PORT_SCREENSHOT=$RUNNER_TEMP/port-world.png"
+
+      - name: Salvar captura do porte
+        uses: actions/upload-artifact@v4
+        with:
+          name: port-world-screenshot
+          path: ${{ runner.temp }}/port-world.png
+          if-no-files-found: error
