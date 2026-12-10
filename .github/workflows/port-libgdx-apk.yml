@@ -59,7 +59,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: dark-world-port-debug-apk
-          path: ${{ runner.temp }}/port-apk
+          path: ${{ github.workspace }}/port-apk
 
       - name: Rodar jogo no emulador e capturar tela
         uses: reactivecircus/android-emulator-runner@v2
@@ -78,7 +78,7 @@ jobs:
             set -euo pipefail
             adb wait-for-device
             adb shell wm size 1280x720 >/dev/null 2>&1 || true
-            APK="$(find "$RUNNER_TEMP/port-apk" -name '*.apk' | head -1)"
+            APK="$(find "$GITHUB_WORKSPACE/port-apk" -name '*.apk' | head -1)"
             test -n "$APK"
             adb install -r --streaming "$APK"
             adb shell am force-stop "$PACKAGE_ID" || true
