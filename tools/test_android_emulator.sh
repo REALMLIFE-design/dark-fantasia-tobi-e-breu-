@@ -107,16 +107,29 @@ if ! wait_for_marker "TOBI_BREU_WORLD_READY" 180; then
   exit 1
 fi
 # Avança as quatro páginas da introdução para validar também a entrada na gameplay.
+# Cada toque só é enviado depois que a página correspondente apareceu: em
+# aparelhos/drivers lentos (Vulkan por software) toques enviados durante o
+# fade-in eram descartados e a introdução nunca terminava.
 sleep 2
 for page in 1 2 3 4; do
   if adb logcat -d -t 12000 2>/dev/null | grep -Fq "TOBI_BREU_BOOT_READY"; then
     break
   fi
+  if ! wait_for_marker "TOBI_BREU_INTRO_PAGE_READY=$page" 60; then
+    if adb logcat -d -t 12000 2>/dev/null | grep -Fq "TOBI_BREU_BOOT_READY"; then
+      break
+    fi
+    adb logcat -d -t 12000 > "$FAILURE_LOG_PATH" || true
+    cat "$FAILURE_LOG_PATH"
+    echo "ERRO: a introdução não chegou à página $page"
+    exit 1
+  fi
+  sleep 1
   adb shell input tap 640 653
   sleep 1
   assert_game_running
 done
-if ! wait_for_marker "TOBI_BREU_BOOT_READY" 20; then
+if ! wait_for_marker "TOBI_BREU_BOOT_READY" 45; then
   adb logcat -d -t 12000 > "$FAILURE_LOG_PATH" || true
   cat "$FAILURE_LOG_PATH"
   echo "ERRO: a introdução não terminou e a gameplay não ficou pronta"
