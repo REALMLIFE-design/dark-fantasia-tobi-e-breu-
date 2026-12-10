@@ -1,4 +1,4 @@
-# Dark World — porte libGDX (arco de jogo completo em 3D)
+# Dark World — porte libGDX (jogo completo em 3D)
 
 Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: libGDX/Java, versão exclusivamente 3D). O jogo original em Godot 4.3 permanece **intacto** nas branches de feature; este projeto vive apenas nas branches `port/**`. Plano completo em `docs/PLANO-PORTE-OUTRO-MOTOR-PTBR.md`.
 
@@ -10,6 +10,8 @@ Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: lib
 - **Bestiário original**: Goblin (rápido/fraco), Corrompido (padrão) e Guardião (lento/forte), com cor, tamanho, vida e dano próprios.
 - **Modelos 3D originais**: Tobi (cavaleiro da espada erguida) e os inimigos (caranguejo do rio = Goblin, afogado = Corrompido, cervo guardião = Guardião) usam os GLB do próprio repositório via gdx-gltf, normalizados por altura; se um modelo falhar ao carregar, o jogo usa um bloco provisório e nunca quebra.
 - **Campanha original**: os capítulos de `scripts/story_cutscenes.gd` aparecem no HUD conforme a progressão — PRÓLOGO no início da aventura, "A Noite Sem Estrelas" na onda 1, "Dois Amigos" na onda 3 e "O Chamado" na onda 5 (primeira onda de elite); progresso da história fica no save.
+- **Mundo vivo**: chão texturizado com a textura original (`terra_pedras`), obeliscos rúnicos marcando os 6 spawns e 8 árvores antigas cercando o mapa — cenário todo com GLBs e texturas do repositório.
+- **Névoa de Breu**: ao despertar na onda 10, o mundo escurece em 3 segundos (luz e céu), e o chefe assume o modelo sombrio em escala maior.
 - **Ondas infinitas**: mapa limpo → nova onda em 4s nos spawns originais; dificuldade escala por onda (+15 vida, +2 dano).
 - **Guardião de Elite** lidera cada quinta onda (pisca em dourado).
 - **BREU, o chefão final**, desperta na onda 10; derrotá-lo dá a **VITÓRIA** (persistida), e o endgame continua infinito.

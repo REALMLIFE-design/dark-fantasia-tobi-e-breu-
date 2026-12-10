@@ -6,6 +6,7 @@ import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.VertexAttributes.Usage;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -15,6 +16,7 @@ import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.graphics.g3d.ModelBatch;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.input.GestureDetector;
@@ -59,7 +61,13 @@ public class DarkWorldGame extends ApplicationAdapter {
     private Model goblinModel;
     private Model corruptedModel;
     private Model guardianModel;
+    private Model obeliskModel;
+    private Model treeModel;
+    private Model breuModel;
+    private Texture groundTexture;
     private ModelInstance ground;
+    private final Array<ModelInstance> scenery = new Array<>();
+    private float atmosphereProgress = 0f;
     private final Array<PortEnemy> enemies = new Array<>();
     private PortHero hero;
     private final Vector3 moveTarget = new Vector3();
@@ -80,6 +88,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private float storyTimer = 0f;
     private int storySeenCount = 0;
     private static final float STORY_DISPLAY_SECONDS = 8f;
+    private static final float ATMOSPHERE_FADE_SECONDS = 3f;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -100,9 +109,14 @@ public class DarkWorldGame extends ApplicationAdapter {
         camera.update();
 
         ModelBuilder builder = new ModelBuilder();
+        groundTexture = new Texture(Gdx.files.internal("textures/ground_albedo.jpg"));
+        groundTexture.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+        TextureAttribute groundMap = TextureAttribute.createDiffuse(groundTexture);
+        groundMap.scaleU = 18f;
+        groundMap.scaleV = 18f;
         groundModel = builder.createBox(GROUND_HALF * 2f, 0.5f, GROUND_HALF * 2f,
-            new Material(ColorAttribute.createDiffuse(new Color(0.23f, 0.33f, 0.19f, 1f))),
-            Usage.Position | Usage.Normal);
+            new Material(groundMap),
+            Usage.Position | Usage.Normal | Usage.TextureCoordinates);
         ground = new ModelInstance(groundModel);
         ground.transform.setTranslation(0f, -0.25f, 0f);
 
@@ -113,6 +127,23 @@ public class DarkWorldGame extends ApplicationAdapter {
         goblinModel = PortModels.loadOrBox("models/crab_river.glb", builder, enemyColorFor("Goblin"), 1.0f);
         corruptedModel = PortModels.loadOrBox("models/wraith_drowned.glb", builder, enemyColorFor("Corrompido"), 1.2f);
         guardianModel = PortModels.loadOrBox("models/guardian_stag.glb", builder, enemyColorFor("Guardião"), 1.6f);
+        obeliskModel = PortModels.loadOrBox("models/rune_obelisk.glb", builder, new Color(0.4f, 0.36f, 0.5f, 1f), 1.4f);
+        treeModel = PortModels.loadOrBox("models/ancient_tree.glb", builder, new Color(0.2f, 0.3f, 0.2f, 1f), 2f);
+        breuModel = PortModels.loadOrBox("models/wraith_drowned.glb", builder, new Color(0.1f, 0.08f, 0.15f, 1f), 1.2f);
+        for (float[] spot : ENEMY_SPAWN_SPOTS) {
+            ModelInstance obelisk = new ModelInstance(obeliskModel);
+            PortModels.normalizeToHeight(obelisk, 3.4f);
+            obelisk.transform.setTranslation(spot[0] + 3f, 0f, spot[1] + 3f);
+            scenery.add(obelisk);
+        }
+        float[][] treeSpots = {{-30f, -30f}, {30f, -30f}, {-30f, 30f}, {30f, 30f},
+            {0f, -44f}, {0f, 44f}, {-44f, 0f}, {44f, 0f}};
+        for (float[] spot : treeSpots) {
+            ModelInstance tree = new ModelInstance(treeModel);
+            PortModels.normalizeToHeight(tree, 7.5f);
+            tree.transform.setTranslation(spot[0], 0f, spot[1]);
+            scenery.add(tree);
+        }
         for (int i = 0; i < ENEMY_SPAWN_SPOTS.length; i++) {
             String type = ENEMY_TYPES[i];
             Model typeModel = "Goblin".equals(type) ? goblinModel
@@ -267,6 +298,14 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
     }
 
+    /** A névoa de Breu escurece o mundo (lore: "uma névoa cinzenta despertou"). */
+    private void updateAtmosphere(float delta) {
+        float target = breuAwakened ? 1f : 0f;
+        if (atmosphereProgress < target) {
+            atmosphereProgress = Math.min(target, atmosphereProgress + delta / ATMOSPHERE_FADE_SECONDS);
+        }
+    }
+
     private void updateWaveRespawn(float delta) {
         if (waveRespawnTimer < 0f) {
             boolean anyAlive = false;
@@ -305,6 +344,7 @@ public class DarkWorldGame extends ApplicationAdapter {
                 if (waveCount == 10) {
                     enemy.maxHp += 300f;
                     enemy.damage += 25;
+                    enemy.becomeBreu(breuModel, 4.4f);
                     breuAwakened = true;
                 }
             }
@@ -517,17 +557,27 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
         updateWaveRespawn(delta);
         updateStory(delta);
+        updateAtmosphere(delta);
 
         camera.position.set(hero.position.x, 12f, hero.position.z + 14f);
         camera.lookAt(hero.position);
         camera.update();
 
+        float calm = 1f - atmosphereProgress;
+        environment.set(new ColorAttribute(ColorAttribute.AmbientLight,
+            0.45f * calm + 0.16f * atmosphereProgress,
+            0.44f * calm + 0.15f * atmosphereProgress,
+            0.5f * calm + 0.2f * atmosphereProgress, 1f));
         Gdx.gl.glViewport(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-        Gdx.gl.glClearColor(0.09f, 0.08f, 0.12f, 1f);
+        Gdx.gl.glClearColor(
+            0.09f * calm + 0.03f * atmosphereProgress,
+            0.08f * calm + 0.03f * atmosphereProgress,
+            0.12f * calm + 0.07f * atmosphereProgress, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
 
         modelBatch.begin(camera);
         modelBatch.render(ground, environment);
+        modelBatch.render(scenery, environment);
         modelBatch.render(hero.instance, environment);
         for (PortEnemy enemy : enemies) {
             if (!enemy.dead) {
@@ -574,11 +624,15 @@ public class DarkWorldGame extends ApplicationAdapter {
     public void dispose() {
         saveProgress();
         modelBatch.dispose();
+        groundTexture.dispose();
         groundModel.dispose();
         heroModel.dispose();
         goblinModel.dispose();
         corruptedModel.dispose();
         guardianModel.dispose();
+        obeliskModel.dispose();
+        treeModel.dispose();
+        breuModel.dispose();
         hero.dispose();
         for (PortEnemy enemy : enemies) {
             enemy.dispose();

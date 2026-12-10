@@ -20,8 +20,8 @@ public class PortEnemy {
     private static final float CHASE_SPEED = 3.2f;
     private static final float FLASH_DURATION = 0.18f;
 
-    public final Model model;
-    public final ModelInstance instance;
+    public Model model;
+    public ModelInstance instance;
     public final Vector3 position = new Vector3();
     public final String name;
     public final float baseMaxHp;
@@ -36,7 +36,7 @@ public class PortEnemy {
     private float flashTimer = 0f;
     private final Color baseColor;
     private final float baseY;
-    private final boolean ownsModel;
+    private boolean ownsModel;
 
     public PortEnemy(ModelBuilder builder, float x, float z, Color color) {
         this(builder, x, z, color, "Corrompido", 1.2f, CHASE_SPEED, 60f, 8);
@@ -86,6 +86,18 @@ public class PortEnemy {
         hp = maxHp;
         position.set(x, baseY, z);
         instance.transform.setTranslation(position);
+    }
+
+    /**
+     * Transforma este inimigo no visual de Breu, o senhor das trevas:
+     * troca a malha pelo modelo sombrio compartilhado (a posse continua do jogo).
+     */
+    public void becomeBreu(Model breuMesh, float targetHeight) {
+        model = breuMesh;
+        instance = new ModelInstance(breuMesh);
+        PortModels.normalizeToHeight(instance, targetHeight);
+        instance.transform.setTranslation(position);
+        ownsModel = false;
     }
 
     public void update(float delta, Vector3 heroPosition, PortHero hero) {

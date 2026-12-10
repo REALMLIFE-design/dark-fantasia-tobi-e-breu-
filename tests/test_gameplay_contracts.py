@@ -2577,3 +2577,59 @@ class PortCampaignSliceContracts(unittest.TestCase):
         self.assertIn('save.getInteger("story_seen_count", 0)', game)
         self.assertIn("PortStory.CHAPTERS.length", game)
         self.assertIn("private static final float STORY_DISPLAY_SECONDS = 8f;", game)
+
+
+class PortCompleteGameContracts(unittest.TestCase):
+    """Pacote completo: chão texturizado, cenário original, névoa de Breu e Breu modelado."""
+
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.port = self.root / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+        self.assets = self.root / "port" / "libgdx" / "android" / "assets"
+        self.original = self.root / "assets"
+
+    def test_port_ground_uses_original_texture(self):
+        self.assertTrue((self.assets / "textures" / "ground_albedo.jpg").exists())
+        self.assertTrue((self.original / "textures" / "polyhaven" / "terra_pedras" / "albedo.jpg").exists())
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('new Texture(Gdx.files.internal("textures/ground_albedo.jpg"))', game)
+        self.assertIn("Texture.TextureWrap.Repeat", game)
+        self.assertIn("groundMap.scaleU = 18f;", game)
+        self.assertIn("Usage.TextureCoordinates", game)
+        self.assertIn("groundTexture.dispose();", game)
+
+    def test_port_scenery_uses_original_glbs(self):
+        self.assertTrue((self.assets / "models" / "rune_obelisk.glb").exists())
+        self.assertTrue((self.assets / "models" / "ancient_tree.glb").exists())
+        self.assertTrue((self.original / "plugin_imports" / "thrixel" / "rune_obelisk.glb").exists())
+        self.assertTrue((self.original / "plugin_imports" / "thrixel" / "ancient_tree.glb").exists())
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn('PortModels.loadOrBox("models/rune_obelisk.glb"', game)
+        self.assertIn('PortModels.loadOrBox("models/ancient_tree.glb"', game)
+        self.assertIn("modelBatch.render(scenery, environment);", game)
+        self.assertIn("obeliskModel.dispose();", game)
+        self.assertIn("treeModel.dispose();", game)
+
+    def test_port_breu_mist_darkens_world(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn("private void updateAtmosphere(float delta) {", game)
+        self.assertIn("private static final float ATMOSPHERE_FADE_SECONDS = 3f;", game)
+        self.assertIn("float target = breuAwakened ? 1f : 0f;", game)
+        self.assertIn("float calm = 1f - atmosphereProgress;", game)
+        self.assertIn("updateAtmosphere(delta);", game)
+
+    def test_port_breu_gets_shadow_lord_model(self):
+        enemy = (self.port / "PortEnemy.java").read_text(encoding="utf-8")
+        self.assertIn("public void becomeBreu(Model breuMesh, float targetHeight) {", enemy)
+        self.assertIn("ownsModel = false;", enemy)
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn("enemy.becomeBreu(breuModel, 4.4f);", game)
+        self.assertIn('PortModels.loadOrBox("models/wraith_drowned.glb", builder, new Color(0.1f, 0.08f, 0.15f, 1f)', game)
+        self.assertIn("breuModel.dispose();", game)
+
+    def test_port_no_existing_content_removed(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        # Sistemas anteriores preservados (regra: não apagar nada)
+        for kept in ["updateWaveRespawn", "updateStory", "saveProgress", "loadProgress",
+                     "ENEMY_SPAWN_SPOTS", "PortStory.chapterForWave", "usePotion"]:
+            self.assertIn(kept, game)
