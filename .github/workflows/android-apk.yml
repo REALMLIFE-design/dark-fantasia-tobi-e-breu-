@@ -267,11 +267,6 @@ jobs:
             exit 1
           fi
 
-      - name: Sonda de esqueleto do Tobi (temporária)
-        run: |
-          timeout 120 "$GODOT_BIN" --headless --path "$PROJECT_PATH" --script res://tools/pose_probe.gd 2>&1 | tee "$RUNNER_TEMP/pose-probe.log" || true
-          grep -a "PROBE" "$RUNNER_TEMP/pose-probe.log" || true
-
       - name: Testar inicialização da cena principal no Godot
         timeout-minutes: 3
         run: |

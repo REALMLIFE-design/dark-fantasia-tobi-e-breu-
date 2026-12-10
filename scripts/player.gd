@@ -62,7 +62,11 @@ func _ready() -> void:
 	visual.add_child(attack_visual)
 	_create_shadow_pulse_visual()
 	_make_character()
-	_try_attach_meshy_hero()
+	# O Tobi autoral é o personagem ativo: ele tem animação procedural completa
+	# (idle, corrida, ataque, pulo e dano) e braços na posição de descanso.
+	# O herói Quaternius externo continua no projeto como candidato visual, mas
+	# ainda vem em T-pose e será religado quando receber uma animação de idle.
+	# _try_attach_meshy_hero()
 	_cache_damage_flash_materials(visual)
 	camera_pivot = Node3D.new()
 	camera_pivot.position.y = 1.45
