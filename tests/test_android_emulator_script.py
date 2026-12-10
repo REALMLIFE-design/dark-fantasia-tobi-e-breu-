@@ -102,7 +102,7 @@ if args[:2] == ['logcat', '-d'] and state.exists() and state.read_text() == 'yes
         self.assertIn('adb shell input tap 640 653', script)
         self.assertLess(script.index('adb shell input tap 640 423'), script.index('adb shell input tap 640 256'))
         self.assertLess(script.index('adb shell input tap 640 256'), script.index('TOBI_BREU_WORLD_READY'))
-        self.assertLess(script.index('adb shell input tap 640 340'), script.index('TOBI_BREU_GAME_STARTED'))
+        self.assertLess(script.index('adb shell input tap 640 340'), script.index('wait_for_marker "TOBI_BREU_GAME_STARTED" 30'))
         self.assertNotIn('adb shell input tap 640 505', script)
 
     def test_requires_the_3d_world_ready_marker_before_passing(self):
