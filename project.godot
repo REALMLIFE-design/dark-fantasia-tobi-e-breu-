@@ -22,7 +22,6 @@ window/stretch/mode="viewport"
 window/stretch/aspect="expand"
 
 [rendering]
-limits/opengl/max_lights_per_object=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/screen_space_aa=1

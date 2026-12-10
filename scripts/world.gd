@@ -35,7 +35,6 @@ class LoadingSpinner extends Control:
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const PAINTER_SHADER = preload("res://scripts/painter_material.gdshader")
-const MOBILE_WORLD_SHADER = preload("res://scripts/mobile_world.gdshader")
 const SURFACE_ALBEDO_ATLAS = preload("res://assets/textures/surface_albedo_atlas.png")
 const SURFACE_ROUGHNESS_ATLAS = preload("res://assets/textures/surface_roughness_atlas.png")
 const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")
@@ -308,16 +307,12 @@ func _ready() -> void:
 	# Bind the world profile directly to the active camera as well as the
 	# WorldEnvironment node; some Android GLES compatibility drivers ignore the
 	# scene-level environment during the first frames after scene replacement.
-	# No Android basta o WorldEnvironment da cena; sobrescrever o environment
-	# da câmera ativa um variant de shader que quebra no Compatibility GLES.
-	if is_instance_valid(player.camera) and is_instance_valid(world_environment) and not low_memory_android:
+	if is_instance_valid(player.camera) and is_instance_valid(world_environment):
 		player.camera.environment = world_environment.environment
 	player.camera_sensitivity = camera_sensitivity_setting
 	player.hp = clampi(saved_player_hp, 1, player.max_hp)
 	player.global_position = checkpoint_position
 	_sync_guild_companion_followers()
-	if low_memory_android:
-		_apply_mobile_world_materials()
 	_build_hud()
 	if quest_stage == 12:
 		boss_hud_panel.visible = true
@@ -731,36 +726,6 @@ func _mat(color: Color, roughness := 0.92) -> StandardMaterial3D:
 	return m
 
 
-func _apply_mobile_world_materials() -> void:
-	# Fallback para GLES Compatibility: um shader de um uniform por cor, em vez
-	# do shader de cena completo que estoura GL_MAX_FRAGMENT_UNIFORM_VECTORS em
-	# alguns drivers Android/SwiftShader e apaga todas as malhas.
-	var cache: Dictionary = {}
-	var count := 0
-	for node in find_children("*", "MeshInstance3D", true, false):
-		var source: Material = node.material_override
-		if source == null:
-			source = node.material
-		var color := Color("526b46")
-		if source is StandardMaterial3D:
-			color = (source as StandardMaterial3D).albedo_color
-		elif source is ShaderMaterial:
-			var tint_value: Variant = (source as ShaderMaterial).get_shader_parameter("base_tint")
-			if tint_value is Color:
-				color = tint_value
-		var key := "%d_%d_%d_%d" % [int(color.r * 255.0), int(color.g * 255.0),
-			int(color.b * 255.0), int(color.a * 255.0)]
-		var material: ShaderMaterial = cache.get(key)
-		if material == null:
-			material = ShaderMaterial.new()
-			material.shader = MOBILE_WORLD_SHADER
-			material.set_shader_parameter("tint", color)
-			cache[key] = material
-		node.material_override = material
-		count += 1
-	print("TOBI_BREU_MOBILE_MATERIALS=", cache.size(), " meshes=", count)
-
-
 func _painter_mat(color: Color, brush_scale := 3.0, brush_strength := 0.08, pattern_mode := 0, accent := Color("202a24")) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = PAINTER_SHADER
@@ -944,9 +909,7 @@ func _build_environment() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("9a9bb0")
 	e.ambient_light_energy = 0.72
-	# Reflexo de fundo embolasa o shader do Compatibility renderer no Android;
-	# sem céu procedural ele não agrega nada ao visual.
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if low_memory_android else Environment.REFLECTION_SOURCE_BG
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	# Filme/ajustes ficam só no desktop: no Compatibility de Android podem
 	# estourar o branco e apagar completamente a cena 3D.
 	if not low_memory_android:
