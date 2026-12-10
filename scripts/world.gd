@@ -3753,11 +3753,19 @@ func _show_menu_page(page: String) -> void:
 			title.text = "CONFIGURAÇÕES"
 			subtitle.text = "Ajuste a câmera e consulte os controles."
 			_menu_add_card(content, "GRÁFICOS • 4K ADAPTATIVO", "PC com tela 4K: renderização 3840×2160 automática. Outras telas de PC: 1920×1080. Android: resolução nativa do aparelho para preservar desempenho.")
-			_menu_add_card(content, "SISTEMA DE RENDERIZAÇÃO", "%s • %s\nPlaca: %s\nAPI: %s" % [
-				RenderingServer.get_current_rendering_method(),
-				RenderingServer.get_current_rendering_driver_name(),
-				RenderingServer.get_video_adapter_name(),
-				RenderingServer.get_video_adapter_api_version(),
+			var renderer_method := str(ProjectSettings.get_setting(
+				"rendering/renderer/rendering_method.mobile",
+				ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility")
+			))
+			if OS.get_name() != "Android":
+				renderer_method = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", renderer_method))
+			var driver_info := OS.get_video_adapter_driver_info()
+			var gpu_name := str(driver_info[1]) if driver_info.size() >= 2 else "desconhecida"
+			var gpu_version := str(driver_info[2]) if driver_info.size() >= 3 else "desconhecida"
+			_menu_add_card(content, "SISTEMA DE RENDERIZAÇÃO", "%s\nPlaca: %s\nDriver: %s" % [
+				renderer_method,
+				gpu_name,
+				gpu_version,
 			])
 			_menu_add_card(content, "SENSIBILIDADE DA CÂMERA", "Arraste na metade direita da tela para girar a câmera. Ajuste a velocidade abaixo.")
 			var sensitivity := HSlider.new()
