@@ -375,18 +375,26 @@ func _print_render_diag() -> void:
 	var cam_pos := cam.global_position if is_instance_valid(cam) else Vector3.ZERO
 	var cam_rot := cam.global_rotation_degrees if is_instance_valid(cam) else Vector3.ZERO
 	var ground_info := "none"
+	var ground_node: MeshInstance3D = null
 	for node in find_children("*", "MeshInstance3D", true, false):
 		if node.mesh is PlaneMesh and (node.mesh as PlaneMesh).size.x >= 300.0:
+			ground_node = node
 			ground_info = "pos=%s visible=%s in_tree=%s" % [node.global_position, node.visible, node.is_visible_in_tree()]
 			break
+	var tree_info := "none"
+	if is_instance_valid(cam) and ground_node != null:
+		tree_info = "cam_path=%s cam_view=%s cam_world=%d ground_view=%s ground_world=%d view_size=%s window=%s" % [
+			cam.get_path(), cam.get_viewport().name, cam.get_world_3d().get_instance_id(),
+			ground_node.get_viewport().name, ground_node.get_world_3d().get_instance_id(),
+			cam.get_viewport().size, get_window().size]
 	var cam_flags := "none"
 	if is_instance_valid(cam):
 		cam_flags = "cull=%d near=%.2f far=%.2f env=%s" % [cam.cull_mask, cam.near, cam.far,
 			is_instance_valid(cam.environment)]
 	print("TOBI_BREU_RENDER_DIAG camera=", is_instance_valid(cam), " pos=", cam_pos,
 		" rot=", cam_rot, " meshes=", mesh_count, " visible=", visible_count,
-		" ground=", ground_info, " ", cam_flags, " low_memory=", low_memory_android,
-		" game_started=", game_started)
+		" ground=", ground_info, " ", cam_flags, " ", tree_info,
+		" low_memory=", low_memory_android, " game_started=", game_started)
 
 
 
