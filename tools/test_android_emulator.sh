@@ -176,7 +176,9 @@ if ! wait_for_marker "TOBI_BREU_GAME_STARTED" 30; then
   exit 1
 fi
 # Captura limpa do mundo 3D logo ao entrar na gameplay (antes de mover/atacar).
-sleep 2
+# O Vulkan por software do emulador roda a poucos quadros por segundo; esperar
+# apenas 2s pegava o quadro do fade da introdução em vez do mundo já limpo.
+sleep 45
 adb exec-out screencap -p > "$RUNNER_TEMP/android-world-start.png" || true
 # Exercise live gameplay controls: move with the joystick, then use the sword.
 adb shell input swipe 150 600 205 600 700
