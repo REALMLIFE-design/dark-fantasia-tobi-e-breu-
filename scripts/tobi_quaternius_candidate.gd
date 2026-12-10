@@ -65,8 +65,29 @@ func _build_candidate() -> void:
 		push_error("Tobi Quaternius: montagem incompleta (%d/%d peças); usando o personagem de segurança." % [attached_piece_count, PIECES.size()])
 		return
 
+	_relax_arms()
 	set_meta("tobi_quaternius_ready", true)
 	print("TOBI_QUATERNIUS_SCENE_READY: %d/%d peças" % [attached_piece_count, PIECES.size()])
+
+
+func _relax_arms() -> void:
+	# Os GLBs do kit vêm em T-pose. Baixamos os braços para uma pose de descanso
+	# natural: no rig Quaternius o eixo local +Y acompanha o braço e o +Z aponta
+	# para a frente, então girar em Z no sentido oposto em cada lado abaixa os braços.
+	var relaxed := 0
+	for arm in [["upperarm_l", -1.0], ["upperarm_r", 1.0]]:
+		var bone_name: String = arm[0]
+		var direction: float = arm[1]
+		var bone_index := _base_skeleton.find_bone(bone_name)
+		if bone_index < 0:
+			continue
+		_base_skeleton.set_bone_pose_rotation(
+			bone_index,
+			Quaternion(Vector3(0.0, 0.0, 1.0), deg_to_rad(68.0) * direction)
+		)
+		relaxed += 1
+	if relaxed == 2:
+		print("TOBI_QUATERNIUS_ARMS_RELAXED")
 
 
 func _attach_piece(piece_data: Dictionary) -> bool:
