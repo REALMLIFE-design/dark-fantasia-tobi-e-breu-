@@ -1,0 +1,182 @@
+[
+  {
+    "asset": "forest_floor",
+    "page": "https://polyhaven.com/a/forest_floor",
+    "map": "Diffuse",
+    "file": "assets/textures/polyhaven/forest_floor/albedo.jpg",
+    "bytes": 1329853,
+    "md5": "d67f308e4b8be6a65989e8dc76ec40fe",
+    "license": "CC0"
+  },
+  {
+    "asset": "forest_floor",
+    "page": "https://polyhaven.com/a/forest_floor",
+    "map": "nor_gl",
+    "file": "assets/textures/polyhaven/forest_floor/normal.jpg",
+    "bytes": 1380104,
+    "md5": "7cb480d082527766acdf3b6c8cba50f4",
+    "license": "CC0"
+  },
+  {
+    "asset": "forest_floor",
+    "page": "https://polyhaven.com/a/forest_floor",
+    "map": "Rough",
+    "file": "assets/textures/polyhaven/forest_floor/roughness.jpg",
+    "bytes": 736353,
+    "md5": "446092b42424c7bcf15994d651949546",
+    "license": "CC0"
+  },
+  {
+    "asset": "forest_floor",
+    "page": "https://polyhaven.com/a/forest_floor",
+    "map": "AO",
+    "file": "assets/textures/polyhaven/forest_floor/ao.jpg",
+    "bytes": 785094,
+    "md5": "882d6f7e0b0a1a27de4eb4ecfdc12649",
+    "license": "CC0"
+  },
+  {
+    "asset": "mossy_rock",
+    "page": "https://polyhaven.com/a/mossy_rock",
+    "map": "Diffuse",
+    "file": "assets/textures/polyhaven/mossy_rock/albedo.jpg",
+    "bytes": 1124438,
+    "md5": "a57fbbf55269eb64f8d40708fe3af26c",
+    "license": "CC0"
+  },
+  {
+    "asset": "mossy_rock",
+    "page": "https://polyhaven.com/a/mossy_rock",
+    "map": "nor_gl",
+    "file": "assets/textures/polyhaven/mossy_rock/normal.jpg",
+    "bytes": 995727,
+    "md5": "59370f9b3d068271c2bccfb414dc325b",
+    "license": "CC0"
+  },
+  {
+    "asset": "mossy_rock",
+    "page": "https://polyhaven.com/a/mossy_rock",
+    "map": "Rough",
+    "file": "assets/textures/polyhaven/mossy_rock/roughness.jpg",
+    "bytes": 780918,
+    "md5": "7eadb38815ad2569104d827ad8ac1572",
+    "license": "CC0"
+  },
+  {
+    "asset": "mossy_rock",
+    "page": "https://polyhaven.com/a/mossy_rock",
+    "map": "AO",
+    "file": "assets/textures/polyhaven/mossy_rock/ao.jpg",
+    "bytes": 533103,
+    "md5": "3f9fe340bcb5d2b6848b04959e2c68fb",
+    "license": "CC0"
+  },
+  {
+    "asset": "pine_bark",
+    "page": "https://polyhaven.com/a/pine_bark",
+    "map": "Diffuse",
+    "file": "assets/textures/polyhaven/pine_bark/albedo.jpg",
+    "bytes": 837641,
+    "md5": "7bb38cccfc647aeaf2f5b6488c815e75",
+    "license": "CC0"
+  },
+  {
+    "asset": "pine_bark",
+    "page": "https://polyhaven.com/a/pine_bark",
+    "map": "nor_gl",
+    "file": "assets/textures/polyhaven/pine_bark/normal.jpg",
+    "bytes": 1178440,
+    "md5": "7b971070fc986e517b5d2795cec0f4e0",
+    "license": "CC0"
+  },
+  {
+    "asset": "pine_bark",
+    "page": "https://polyhaven.com/a/pine_bark",
+    "map": "Rough",
+    "file": "assets/textures/polyhaven/pine_bark/roughness.jpg",
+    "bytes": 506697,
+    "md5": "f5ba950ee648056809153e0506f8a2e2",
+    "license": "CC0"
+  },
+  {
+    "asset": "pine_bark",
+    "page": "https://polyhaven.com/a/pine_bark",
+    "map": "AO",
+    "file": "assets/textures/polyhaven/pine_bark/ao.jpg",
+    "bytes": 784749,
+    "md5": "84d55f7cd6b091853c5936b27119fd84",
+    "license": "CC0"
+  },
+  {
+    "asset": "medieval_red_brick",
+    "page": "https://polyhaven.com/a/medieval_red_brick",
+    "map": "Diffuse",
+    "file": "assets/textures/polyhaven/medieval_red_brick/albedo.jpg",
+    "bytes": 872053,
+    "md5": "217f3e9db4fa2a89dfa49d5bf5e5bf97",
+    "license": "CC0"
+  },
+  {
+    "asset": "medieval_red_brick",
+    "page": "https://polyhaven.com/a/medieval_red_brick",
+    "map": "nor_gl",
+    "file": "assets/textures/polyhaven/medieval_red_brick/normal.jpg",
+    "bytes": 1186400,
+    "md5": "e4e1bde5cf80bd1aa9c4614d2d06ef53",
+    "license": "CC0"
+  },
+  {
+    "asset": "medieval_red_brick",
+    "page": "https://polyhaven.com/a/medieval_red_brick",
+    "map": "Rough",
+    "file": "assets/textures/polyhaven/medieval_red_brick/roughness.jpg",
+    "bytes": 432817,
+    "md5": "5af35ac7a1933a1f08fc5c83959b4edf",
+    "license": "CC0"
+  },
+  {
+    "asset": "medieval_red_brick",
+    "page": "https://polyhaven.com/a/medieval_red_brick",
+    "map": "AO",
+    "file": "assets/textures/polyhaven/medieval_red_brick/ao.jpg",
+    "bytes": 741491,
+    "md5": "48e92a14955331ed7898f0cee38eaabe",
+    "license": "CC0"
+  },
+  {
+    "asset": "rusty_metal_02",
+    "page": "https://polyhaven.com/a/rusty_metal_02",
+    "map": "Diffuse",
+    "file": "assets/textures/polyhaven/rusty_metal_02/albedo.jpg",
+    "bytes": 564932,
+    "md5": "476bff9959bc727bd4b83c0a9ac4aeaa",
+    "license": "CC0"
+  },
+  {
+    "asset": "rusty_metal_02",
+    "page": "https://polyhaven.com/a/rusty_metal_02",
+    "map": "nor_gl",
+    "file": "assets/textures/polyhaven/rusty_metal_02/normal.jpg",
+    "bytes": 403156,
+    "md5": "8d6dc7e26f2708ec59e2a739711c612b",
+    "license": "CC0"
+  },
+  {
+    "asset": "rusty_metal_02",
+    "page": "https://polyhaven.com/a/rusty_metal_02",
+    "map": "Rough",
+    "file": "assets/textures/polyhaven/rusty_metal_02/roughness.jpg",
+    "bytes": 135023,
+    "md5": "75551ad404e29489f9b75876da95a13a",
+    "license": "CC0"
+  },
+  {
+    "asset": "rusty_metal_02",
+    "page": "https://polyhaven.com/a/rusty_metal_02",
+    "map": "AO",
+    "file": "assets/textures/polyhaven/rusty_metal_02/ao.jpg",
+    "bytes": 458330,
+    "md5": "1ed11506b232ffe9ab1396683966f9f1",
+    "license": "CC0"
+  }
+]

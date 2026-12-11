@@ -1,6 +1,6 @@
-# Tobi modular — candidato Quaternius
+# Tobi modular — Tobi ativo com Quaternius
 
-Esta pasta recebe um personagem montado com peças 3D prontas do Quaternius, sem substituir o Tobi atual.
+Esta pasta contém o Tobi montado com peças 3D Quaternius, texturas de cor, normal e ORM, e animações da Universal Animation Library. O personagem autoral original continua no script como fallback.
 
 ## Composição
 - Cabeça e rig: Universal Base Characters / Regular Male OnlyHead.
@@ -11,10 +11,11 @@ Esta pasta recebe um personagem montado com peças 3D prontas do Quaternius, sem
 ## Licenças e fontes
 - Universal Base Characters: https://quaternius.com/packs/universalbasecharacters.html
 - Modular Character Outfits - Fantasy: https://quaternius.com/packs/modularcharacteroutfitsfantasy.html
-- Os dois pacotes declaram CC0 1.0 nas páginas oficiais.
+- Os pacotes de personagem, roupa e animação declaram CC0 1.0 nas páginas oficiais.
 
-## Estado
-- Candidato isolado: não altera a cena principal nem remove o modelo antigo.
-- A montagem usa as malhas rigadas do mesmo conjunto humanoide.
-- Animações, escala final, encaixe das peças e aparência precisam ser conferidos no Godot antes de qualquer troca do personagem ativo.
-- O workflow importa os arquivos glTF, buffers e texturas originais para esta pasta.
+## Animação e escala
+- O Tobi usa o rig humanoide de 65 ossos do pacote Quaternius; a biblioteca de animação usa a mesma hierarquia e os mesmos nomes de ossos.
+- Idle, corrida, pulo, ataque, esquiva, dano e derrota são retargeteados para o esqueleto do personagem.
+- O modelo ativo recebe um pequeno ajuste vertical para uma silhueta mais alta. O personagem procedural fica disponível como fallback.
+- O workflow importa os arquivos glTF, buffers e texturas originais para esta pasta; as animações ficam em `animations/`.
+- A cena ainda precisa ser aberta e inspecionada no Godot 4.3 para validar visualmente o retarget e a montagem.

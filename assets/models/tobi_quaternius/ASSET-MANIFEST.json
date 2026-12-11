@@ -148,5 +148,23 @@
     "file": "T_Regular_Male_Roughness.png",
     "bytes": 3160102,
     "sha256": "086c2eb25bddfdb77d8e639ccbffb8df723ef4a1910d8e1b217e852f8668bfe5"
+  },
+  {
+    "group": "animations",
+    "file": "animations/UAL1_Standard.glb",
+    "bytes": 7618436,
+    "sha256": "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"
+  },
+  {
+    "group": "animations",
+    "file": "animations/LICENSE.txt",
+    "bytes": 332,
+    "sha256": "6d01f55c6e4c49a2c9963e147e561945ae2c83958c8ca667d90a6bffdbfac061"
+  },
+  {
+    "group": "animations",
+    "file": "animations/README.md",
+    "bytes": 339,
+    "sha256": "223be8271f8aac6f4961345d414d3a0b3b2ae49692ac9d33da7e7a816d9d7bc5"
   }
 ]

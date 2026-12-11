@@ -1,0 +1,7 @@
+Ultimate Animated Animal Pack (selected models: Wolf, Fox, Deer)
+
+Original creator: Quaternius
+Official pack page and license: https://quaternius.com/packs/ultimateanimatedanimals.html
+License stated on the creator's page: CC0 1.0 Universal.
+
+The original models were downloaded from the public Quaternius Showcase mirror at https://github.com/trebeljahr/quaternius-showcase; that repository's LICENSES.md identifies animals_pack with the same official Quaternius source and CC0 license. The showcase site's MIT license covers its code only, not these models.

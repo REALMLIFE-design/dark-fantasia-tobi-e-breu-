@@ -1,3 +1,10 @@
+## Trabalho interno — 2026-12-11: Tobi humanoide texturizado
+- Backup local dos scripts e documentos antes das alterações em `dark-world-backups/20261211T190000Z/before-tobi-pbr-animation/`.
+- O Tobi ativo agora tenta usar o modelo modular Quaternius, com materiais texturizados de cor, normal e ORM; o personagem procedural original permanece como fallback.
+- Adicionada a biblioteca Universal Animation Library CC0 do ZIP fornecido pelo usuário; oito movimentos são retargeteados para o rig compatível de 65 ossos.
+- Escala vertical do modelo ajustada em 8% para uma silhueta mais alta. Breu, controles, colisões, saves e identidade do mundo não foram modificados por esta integração.
+- Validador estático aprovado. `git diff --check` aprovado. A suíte pytest não rodou (módulo indisponível); não há executável Godot instalado, então compilação GDScript, inspeção visual e runtime Android continuam pendentes.
+
 ## Trabalho interno — 2026-12-08 (sem nova versão pública): atributos de Tobi
 - Backup verificado: branch remota `backup/pre-character-attributes-2026-12-08` (d5bc754a). Nada foi apagado.
 - Cada nível concede 1 ponto de atributo (nível−1 no total, também para saves antigos). Gasto na página HABILIDADES do menu: Força (+2 de dano), Vigor (+6 de vida máxima) e Fôlego (+1,5 de vigor/s), máximo 10 em cada.
@@ -243,3 +250,14 @@
 - Cobertura automatizada para os valores de relevo por tipo de material.
 - Aqueduct: grafo PBR de pedra criado e exportado com base color, height, normal OpenGL, roughness e AO em 1024²; os PNGs externos ainda não foram incorporados ao pacote Godot porque a transferência não foi concluída.
 - Context7 consultado para conferir os recursos de shader espacial e derivadas do Godot; compilação/renderização real ainda requer o editor Godot 4.
+
+## 2026-12-11 — Integração de modelos e materiais
+- Importada uma seleção verificada do Stylized Nature MegaKit baixado no celular, com binários, texturas e licença CC0 preservados.
+- Modelos de árvores, vegetação, cogumelos e rochas são carregados por proximidade na floresta; o Android usa um limite reduzido.
+- Materiais PBR Poly Haven agora texturizam o chão, as pedras da trilha, os troncos e o portal de pedra; mapas de oclusão ambiental são usados quando presentes.
+- Verificação em execução Godot pendente: o executável Godot não está disponível neste ambiente.
+- Integrados cinco props 3D do pacote CC0 baixado no celular em pontos já existentes da vila, alquimia, pântano e castelo; no Android são carregados somente o baú e o caldeirão.
+- NPCs principais receberam o rig humanoide texturizado CC0 com tonalidades próprias e animação de espera; os modelos geométricos anteriores permanecem como fallback se uma peça falhar ao carregar.
+- Bosque recebe cervos, lobos e raposas animados com materiais coloridos do pacote CC0 Ultimate Animated Animal; a carga acontece ao se aproximar e fica limitada a três animais no Android.
+- Sete tipos de inimigo agora usam GLBs Quaternius texturizados com animações de espera, movimento, ataque, dano e morte quando disponíveis; a geometria antiga continua como fallback.
+- O brilho de dano também alcança materiais importados com textura, por meio de cópias de material por instância.

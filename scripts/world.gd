@@ -34,6 +34,7 @@ class LoadingSpinner extends Control:
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
+const QUATERNIUS_CHARACTER_SCRIPT = preload("res://scripts/tobi_quaternius_candidate.gd")
 const PAINTER_SHADER = preload("res://scripts/painter_material.gdshader")
 const SURFACE_ALBEDO_ATLAS = preload("res://assets/textures/surface_albedo_atlas.png")
 const SURFACE_ROUGHNESS_ATLAS = preload("res://assets/textures/surface_roughness_atlas.png")
@@ -197,6 +198,7 @@ var ashen_reward_claimed := false
 var itch_dungeon_stream_requested := false
 var itch_dungeon_assets_loaded := false
 var nature_models_stream_requested := false
+var wildlife_models_stream_requested := false
 const ITCH_DUNGEON_MODEL_PATHS := [
 	"res://assets/external_packs/itch_dark_dungeon/cracked-runic-circle.glb",
 	"res://assets/external_packs/itch_dark_dungeon/crimson-obsidian-sentinel.glb",
@@ -267,6 +269,7 @@ func _ready() -> void:
 	else:
 		print("TOBI_BREU_ANDROID_OPTIONAL_PLUGIN_MODELS_DEFERRED")
 	await DARK_FANTASY_PROP_PACK.build_all(self)
+	await _build_downloaded_fantasy_props()
 	await get_tree().process_frame
 	if not low_memory_android:
 		await _build_visible_3dassets_showcase()
@@ -449,45 +452,44 @@ func _pbr_surface_material(folder: String, uv_scale: Vector3, tint: Color = Colo
 	var roughness_map := load(base_path + "roughness.jpg") as Texture2D
 	if roughness_map:
 		material.roughness_texture = roughness_map
+	var ao_map := load(base_path + "ao.jpg") as Texture2D
+	if ao_map:
+		material.ao_enabled = true
+		material.ao_texture = ao_map
 	return material
 
 
 func _downloaded_brick_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = DOWNLOADED_BRICK_ALBEDO
-	material.normal_enabled = true
-	material.normal_texture = DOWNLOADED_BRICK_NORMAL
-	material.normal_scale = 0.45
-	material.roughness = 0.88
-	material.uv1_scale = Vector3(1.4, 1.4, 1.0)
-	return material
+	return _pbr_surface_material("medieval_red_brick", Vector3(1.4, 1.4, 1.0), Color("b8aea0"))
 
 
 func _build_downloaded_nature_models() -> void:
 	# Conteúdo opcional de regiões distantes é carregado em lotes, quando o jogador se aproxima.
 	# Nenhum modelo é removido; cada lote cede um frame para evitar congelar a gameplay.
 	var models := EXTERNAL_ASSET_LOADER.list_models("quaternius_stylized_nature")
-	if not models.is_empty():
+	var candidates := PackedStringArray()
+	for model_path in models:
+		var file_name := model_path.get_file().to_lower()
+		# Apenas árvores, arbustos, plantas, flores e rochas combinam com esta área.
+		if "tree" in file_name or "bush" in file_name or "plant" in file_name or "flower" in file_name or "rock" in file_name or "grass" in file_name or "fern" in file_name or "mushroom" in file_name:
+			candidates.append(model_path)
+	if not candidates.is_empty():
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 20261121
-		var placed := 0
-		for model_path in models:
-			var file_name := model_path.get_file().to_lower()
-			# Apenas árvores, arbustos, plantas, flores e rochas combinam com esta área.
-			if not ("tree" in file_name or "bush" in file_name or "plant" in file_name or "flower" in file_name or "rock" in file_name or "grass" in file_name):
-				continue
+		var instance_limit := 8 if low_memory_android else 20
+		for placed in range(instance_limit):
+			var model_path: String = candidates[placed % candidates.size()]
 			var row := placed / 6
 			var column := placed % 6
 			var x := -190.0 + float(column) * 18.0 + rng.randf_range(-5.0, 5.0)
 			var z := -205.0 + float(row) * 18.0 + rng.randf_range(-5.0, 5.0)
-			var scale_factor := rng.randf_range(0.85, 1.35)
+			var scale_factor := rng.randf_range(0.85, 1.2)
 			var instance := EXTERNAL_ASSET_LOADER.instantiate_model(self, model_path, Vector3(x, 0.0, z), Vector3.ONE * scale_factor)
 			if instance != null:
 				instance.rotation.y = rng.randf_range(0.0, TAU)
-				placed += 1
 				await get_tree().process_frame
-			if placed >= 24:
-				break
+	if low_memory_android:
+		return
 
 	# LazyTextures: selecionar apenas modelos de natureza/pedra e posicioná-los
 	# como detalhes adicionais, sem tocar nos marcos, NPCs ou construções existentes.
@@ -512,6 +514,71 @@ func _build_downloaded_nature_models() -> void:
 			break
 
 	# 3DAssets.dev is placed as a complete pack by _build_visible_3dassets_showcase().
+
+
+func _build_downloaded_wildlife_models() -> void:
+	# Animais CC0 com materiais coloridos dão vida à floresta sem substituir Breu nem inimigos.
+	var wildlife := [
+		{"name": "Deer", "position": Vector3(-147.0, 0.0, -96.0), "scale": 0.62},
+		{"name": "Wolf", "position": Vector3(-172.0, 0.0, -113.0), "scale": 0.58},
+		{"name": "Fox", "position": Vector3(-141.0, 0.0, -121.0), "scale": 0.62},
+		{"name": "Deer", "position": Vector3(-168.0, 0.0, -88.0), "scale": 0.58},
+		{"name": "Wolf", "position": Vector3(-183.0, 0.0, -101.0), "scale": 0.56}
+	]
+	var instance_limit := 3 if low_memory_android else wildlife.size()
+	for index in range(instance_limit):
+		var animal: Dictionary = wildlife[index]
+		var instance := EXTERNAL_ASSET_LOADER.instantiate_by_name(
+			self,
+			"quaternius_animals",
+			str(animal["name"]),
+			animal["position"],
+			Vector3.ONE * float(animal["scale"])
+		)
+		if instance == null:
+			continue
+		instance.name = "ForestWildlife_%s_%02d" % [str(animal["name"]), index]
+		instance.rotation.y = float(index) * 1.17
+		_play_wildlife_idle(instance)
+		await get_tree().process_frame
+
+
+func _play_wildlife_idle(node: Node) -> void:
+	if node is AnimationPlayer:
+		var animation_player := node as AnimationPlayer
+		for animation_name in animation_player.get_animation_list():
+			if "|idle" in animation_name.to_lower():
+				var idle_animation := animation_player.get_animation(animation_name)
+				if idle_animation != null:
+					idle_animation.loop_mode = Animation.LOOP_LINEAR
+				animation_player.play(animation_name)
+				return
+	for child in node.get_children():
+		_play_wildlife_idle(child)
+
+
+func _build_downloaded_fantasy_props() -> void:
+	# Props 3D CC0 do pacote local detalham a vila, a alquimia e o pátio do castelo.
+	# Em celulares, limitamos a carga às peças mais leves e úteis para a aventura.
+	var props := [
+		{"name": "Chest_Wood", "position": Vector3(-119.0, 0.0, 89.0), "scale": 0.9, "mobile": true},
+		{"name": "Barrel_Apples", "position": Vector3(-109.0, 0.0, 90.0), "scale": 0.85, "mobile": false},
+		{"name": "Cauldron", "position": Vector3(11.0, 0.0, -92.0), "scale": 0.9, "mobile": true},
+		{"name": "Potion_1", "position": Vector3(-103.0, 1.22, 84.0), "scale": 0.65, "mobile": false},
+		{"name": "Torch_Metal", "position": Vector3(247.0, 0.0, -283.0), "scale": 0.9, "mobile": false}
+	]
+	for prop: Dictionary in props:
+		if low_memory_android and not bool(prop["mobile"]):
+			continue
+		var instance := EXTERNAL_ASSET_LOADER.instantiate_by_name(
+			self,
+			"quaternius_fantasy_props",
+			str(prop["name"]),
+			prop["position"],
+			Vector3.ONE * float(prop["scale"])
+		)
+		if instance != null:
+			await get_tree().process_frame
 
 
 func _build_visible_3dassets_showcase() -> void:
@@ -987,7 +1054,7 @@ func _build_landscape() -> void:
 	ground.position.y = -0.12
 	# The moss PBR set was previously kept in a far-off test patch. It now textures
 	# the walkable forest floor with a restrained tile scale and normal detail.
-	ground.material_override = _pbr_surface_material("pedra_musgo", Vector3(82.0, 82.0, 1.0), Color("9eaa91"))
+	ground.material_override = _pbr_surface_material("forest_floor", Vector3(82.0, 82.0, 1.0), Color("a0a28e"))
 	add_child(ground)
 	var static_body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
@@ -1019,6 +1086,7 @@ func _build_landscape() -> void:
 		var z := -34.0 + float(i) * 3.1
 		var rock := _sphere(self, "TrailStone", Vector3(side * randf_range(7.0, 13.0), 0.28, z), randf_range(0.35, 0.8), Color("625f55"), 0.75)
 		rock.scale = Vector3(1.35,0.7,0.9)
+		rock.material_override = _pbr_surface_material("mossy_rock", Vector3(1.2, 1.2, 1.0), Color("b5b19f"))
 	# Vegetação de primeiro plano em MultiMesh: muito mais cheia sem criar
 	# centenas de nós individuais nem sacrificar o desempenho no Android.
 	var grass_mesh := SphereMesh.new()
@@ -1884,7 +1952,7 @@ func _build_tree(pos: Vector3, scale_factor := 1.0) -> void:
 	tree.scale = Vector3.ONE * scale_factor
 	add_child(tree)
 
-	var bark := _painter_mat(Color("49372d"), 4.6, 0.16, 4, Color("2d2925"))
+	var bark := _pbr_surface_material("pine_bark", Vector3(1.5, 3.0, 1.0), Color("b0a18b"))
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.20
 	trunk_mesh.bottom_radius = 0.48
@@ -1973,9 +2041,12 @@ func _build_ruins_and_props() -> void:
 	broken_lintel.rotation.z = 0.22
 	_build_gothic_gate_accents()
 	# weathered trail lanterns help navigation in the dusk
+	var rusty_iron := _pbr_surface_material("rusty_metal_02", Vector3(1.2, 2.0, 1.0), Color("a99a84"))
 	for z in [-15.0, 1.0, 18.0, 34.0]:
 		var post := _box(self, "LanternPost", Vector3(5.6,1.25,z), Vector3(0.18,2.5,0.18), Color("49372d"))
-		_box(self, "LanternHousing", Vector3(5.6,2.55,z), Vector3(0.62,0.72,0.62), Color("5a4939"))
+		post.material_override = rusty_iron
+		var housing := _box(self, "LanternHousing", Vector3(5.6,2.55,z), Vector3(0.62,0.72,0.62), Color("5a4939"))
+		housing.material_override = rusty_iron
 		_sphere(self, "LanternGlow", Vector3(5.6,2.55,z), 0.22, Color("e5a45e"), 0.32)
 	# village ruins and a warm camp
 	_box(self,"RuinedWall",Vector3(-13,1.5,-4),Vector3(9,3,1),Color("777166"))
@@ -2734,10 +2805,31 @@ func _make_person(label: String, pos: Vector3, is_master := false) -> Node3D:
 	root.position = pos
 	add_child(root)
 	var tunic := Color("4e7180") if is_master else Color("a66a53")
+	# Mantém os meshes simples como fallback local caso qualquer peça do rig não importe.
 	_sphere(root,"Body",Vector3(0,0.95,0),0.48,tunic,1.25)
 	_sphere(root,"Head",Vector3(0,1.85,0),0.48,Color("d6a77c"),0.95)
 	_sphere(root,"Hood",Vector3(0,2.25,-0.08),0.53,Color("34434a") if is_master else Color("5b493b"),0.55)
 	_box(root,"Legs",Vector3(0,0.28,0),Vector3(0.55,0.55,0.42),Color("403a38"))
+	var outfit_tint := Color(0.78, 0.90, 1.0) if is_master else Color(1.0, 0.82, 0.72)
+	match label:
+		"Guardião do Rio": outfit_tint = Color(0.65, 1.0, 0.88)
+		"Nara Herbalista": outfit_tint = Color(0.72, 1.0, 0.70)
+		"Princesa de Azulan": outfit_tint = Color(1.0, 0.72, 0.90)
+		"Mercador Otílio": outfit_tint = Color(1.0, 0.88, 0.62)
+	var detailed_person := QUATERNIUS_CHARACTER_SCRIPT.new() as Node3D
+	detailed_person.name = "DetailedRangerCharacter"
+	detailed_person.scale = Vector3(1.0, 1.08, 1.0)
+	detailed_person.set_meta("outfit_tint", outfit_tint)
+	detailed_person.set_meta("enable_animations", false)
+	detailed_person.set_meta("idle_animation_only", true)
+	root.add_child(detailed_person)
+	if detailed_person.has_meta("tobi_quaternius_ready"):
+		for fallback_part in ["Body", "Head", "Hood", "Legs"]:
+			var fallback_mesh := root.get_node_or_null(fallback_part) as MeshInstance3D
+			if fallback_mesh:
+				fallback_mesh.visible = false
+	else:
+		detailed_person.queue_free()
 	return root
 
 func _build_npcs() -> void:
@@ -5010,9 +5102,13 @@ func _process(delta: float) -> void:
 	_update_camera_culling(delta)
 	# Modelos opcionais entram somente quando o jogador alcança a área correspondente.
 	# A carga em thread mantém a exploração jogável enquanto GLBs e texturas são preparados.
-	if not low_memory_android and not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < 90.0:
+	var nature_stream_radius := 70.0 if low_memory_android else 90.0
+	if not nature_models_stream_requested and player.global_position.distance_to(Vector3(-145.0, 0.0, -145.0)) < nature_stream_radius:
 		nature_models_stream_requested = true
 		_build_downloaded_nature_models()
+	if not wildlife_models_stream_requested and player.global_position.distance_to(Vector3(-158.0, 0.0, -104.0)) < nature_stream_radius:
+		wildlife_models_stream_requested = true
+		_build_downloaded_wildlife_models()
 	if not low_memory_android and not itch_dungeon_stream_requested and player.global_position.distance_to(Vector3(226.0, 0.0, 89.0)) < 82.0:
 		_start_itch_dungeon_streaming()
 	if not low_memory_android and itch_dungeon_stream_requested and not itch_dungeon_assets_loaded:

@@ -65,11 +65,9 @@ func _ready() -> void:
 	visual.add_child(attack_visual)
 	_create_shadow_pulse_visual()
 	_make_character()
-	# O Tobi autoral é o personagem ativo: ele tem animação procedural completa
-	# (idle, corrida, ataque, pulo e dano) e braços na posição de descanso.
-	# O herói Quaternius externo continua no projeto como candidato visual, mas
-	# ainda vem em T-pose e será religado quando receber uma animação de idle.
-	# _try_attach_meshy_hero()
+	# O modelo modular Quaternius usa o rig 65-bones que compartilha com a
+	# biblioteca CC0 de animações. O Tobi procedural permanece como fallback.
+	_try_attach_meshy_hero()
 	_cache_damage_flash_materials(visual)
 	camera_pivot = Node3D.new()
 	camera_pivot.position.y = 1.45
@@ -94,7 +92,8 @@ func _try_attach_meshy_hero() -> void:
 			quaternius_hero.name = "TobiQuaterniusHero"
 			quaternius_hero.position = Vector3.ZERO
 			quaternius_hero.rotation.y = PI
-			quaternius_hero.scale = Vector3.ONE
+			# Proporção humana um pouco mais alta, sem alterar o personagem de Breu.
+			quaternius_hero.scale = Vector3(1.0, 1.08, 1.0)
 			visual.add_child(quaternius_hero)
 			if quaternius_hero.has_meta("tobi_quaternius_ready"):
 				visual.set_meta("external_tobi_model", quaternius_hero)
@@ -433,6 +432,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.z = lerpf(visual.rotation.z, 1.25, delta * 2.5)
 		left_arm.rotation.x = -0.35
 		right_arm.rotation.x = -0.35
+	_update_external_tobi_animation(moving)
 	if is_instance_valid(cat):
 		cat.position.x = -0.9 + sin(anim_time * 2.0) * 0.06
 		cat.position.y = 0.0 if is_instance_valid(breu_animation) else absf(sin(anim_time * (7.0 if moving else 2.8))) * (0.07 if moving else 0.025)
@@ -469,6 +469,28 @@ func _physics_process(delta: float) -> void:
 		attack_visual.rotation.y = sin((1.0 - attack_flash / 0.28) * PI) * 1.35
 	else:
 		attack_visual.rotation.y = 0.0
+
+
+func _update_external_tobi_animation(moving: bool) -> void:
+	if not visual.has_meta("external_tobi_model"):
+		return
+	var hero := visual.get_meta("external_tobi_model") as Node3D
+	if not is_instance_valid(hero) or not hero.has_method("set_motion"):
+		return
+	var motion := "idle"
+	if hp <= 0 or death_pose:
+		motion = "death"
+	elif hit_reaction > 0.0:
+		motion = "hit"
+	elif attack_flash > 0.0:
+		motion = "attack"
+	elif dodge_time > 0.0:
+		motion = "dodge"
+	elif not is_on_floor():
+		motion = "jump"
+	elif moving:
+		motion = "run"
+	hero.call("set_motion", motion)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:

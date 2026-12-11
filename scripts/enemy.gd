@@ -1,6 +1,15 @@
 extends CharacterBody3D
 
 const PLUGIN_ASSET_LOADER = preload("res://scripts/plugin_asset_loader.gd")
+const QUATERNIUS_ENEMY_MODELS := {
+	1: "res://assets/external_packs/quaternius_monsters/quaternius-orc.glb",
+	3: "res://assets/external_packs/quaternius_monsters/quaternius-alien.glb",
+	4: "res://assets/external_packs/quaternius_monsters/quaternius-mushroom-king.glb",
+	5: "res://assets/external_packs/quaternius_monsters/quaternius-orc-skull.glb",
+	6: "res://assets/external_packs/quaternius_monsters/quaternius-green-blob.glb",
+	10: "res://assets/external_packs/quaternius_monsters/quaternius-demon.glb",
+	11: "res://assets/external_packs/quaternius_monsters/quaternius-blue-demon.glb"
+}
 var hp := 70
 var dead := false
 var attack_timer := 0.0
@@ -20,6 +29,9 @@ var attack_damage := 9
 var attack_range := 1.65
 var hit_flash_materials: Array[StandardMaterial3D] = []
 var hit_flash_base_colors: Array[Color] = []
+var hit_flash_tints: Array[Color] = []
+var imported_animation_player: AnimationPlayer
+var imported_current_animation := ""
 var hit_recoil := 0.0
 var attack_pose := 0.0
 var death_time := 0.42
@@ -393,6 +405,7 @@ func _try_attach_imported_enemy_model() -> void:
 	# GLBs externos substituem a aparência procedural somente quando o binário existe.
 	# Sem o arquivo, o modelo procedural original permanece visível como fallback.
 	var asset_key := ""
+	var model_path := str(QUATERNIUS_ENEMY_MODELS.get(enemy_kind, ""))
 	var imported_scale := Vector3.ONE
 	match enemy_kind:
 		7:
@@ -403,23 +416,78 @@ func _try_attach_imported_enemy_model() -> void:
 		9:
 			asset_key = "thrixel_stag_guardian"
 		_:
-			return
-	var packed_scene := PLUGIN_ASSET_LOADER.load_optional_scene(asset_key)
+			if model_path.is_empty():
+				return
+	var packed_scene: PackedScene
+	if not model_path.is_empty():
+		packed_scene = load(model_path) as PackedScene
+	else:
+		packed_scene = PLUGIN_ASSET_LOADER.load_optional_scene(asset_key)
 	if packed_scene == null:
 		return
 	var imported_model := packed_scene.instantiate() as Node3D
 	if imported_model == null:
 		push_warning("O modelo 3D do inimigo não tem raiz Node3D: " + asset_key)
 		return
-	imported_model.name = "ImportedEnemyModel_" + asset_key
+	imported_model.name = "ImportedEnemyModel_" + (asset_key if not asset_key.is_empty() else model_path.get_file().get_basename())
 	imported_model.position = Vector3.ZERO
 	imported_model.scale = imported_scale
 	for child in visual.get_children():
 		_set_enemy_fallback_meshes_visible(child, false)
 	visual.add_child(imported_model)
+	imported_animation_player = _find_enemy_animation_player(imported_model)
 	visual.set_meta("imported_enemy_model", imported_model)
-	visual.set_meta("imported_enemy_asset_key", asset_key)
-	print("THRIXEL_ENEMY_MODEL_ATTACHED: ", asset_key)
+	visual.set_meta("imported_enemy_asset_key", asset_key if not asset_key.is_empty() else model_path)
+	_play_imported_enemy_animation(["Idle", "Flying_Idle"])
+	print("ENEMY_3D_MODEL_ATTACHED: ", asset_key if not asset_key.is_empty() else model_path)
+
+
+func _find_enemy_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_enemy_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _play_imported_enemy_animation(preferred_names: Array[String]) -> void:
+	if not is_instance_valid(imported_animation_player):
+		return
+	var animation_names := imported_animation_player.get_animation_list()
+	for preferred in preferred_names:
+		var preferred_lower := preferred.to_lower()
+		for animation_name in animation_names:
+			var animation_lower := animation_name.to_lower()
+			if animation_lower == preferred_lower or animation_lower.ends_with("|" + preferred_lower):
+				if imported_current_animation != animation_name or not imported_animation_player.is_playing():
+					imported_current_animation = animation_name
+					var animation := imported_animation_player.get_animation(animation_name)
+					if animation != null:
+						animation.loop_mode = Animation.LOOP_LINEAR if preferred_lower in ["idle", "walk", "run", "gallop", "flying_idle"] else Animation.LOOP_NONE
+					imported_animation_player.play(animation_name, 0.12)
+				return
+
+
+func _update_imported_enemy_animation(moving: bool, winding_up: bool) -> void:
+	if not is_instance_valid(imported_animation_player):
+		return
+	if dead:
+		_play_imported_enemy_animation(["Death"])
+	elif stagger_timer > 0.0 or hit_recoil > 0.0:
+		_play_imported_enemy_animation(["HitReact", "HitRecieve", "Idle_HitReact_Left", "Idle"])
+	elif winding_up:
+		if enemy_kind == 6 or enemy_kind == 10:
+			_play_imported_enemy_animation(["Bite_Front", "Attack", "Weapon", "Punch", "Flying_Idle"])
+		elif enemy_kind == 1 or enemy_kind == 5:
+			_play_imported_enemy_animation(["Weapon", "Attack", "Punch"])
+		else:
+			_play_imported_enemy_animation(["Punch", "Weapon", "Attack", "Bite_Front"])
+	elif moving:
+		_play_imported_enemy_animation(["Run", "Walk", "Gallop", "Flying_Idle", "Idle"])
+	else:
+		_play_imported_enemy_animation(["Idle", "Flying_Idle"])
 
 
 func _set_enemy_fallback_meshes_visible(node: Node, should_be_visible: bool) -> void:
@@ -622,6 +690,7 @@ func _create_stagger_marker() -> void:
 func _physics_process(delta: float) -> void:
 	if dead:
 		attack_telegraph.visible = false
+		_play_imported_enemy_animation(["Death"])
 		death_time -= delta
 		visual.scale = visual.scale.lerp(Vector3.ZERO, delta * 7.0)
 		visual.rotation.z = move_toward(visual.rotation.z, 1.15, delta * 3.5)
@@ -701,6 +770,7 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor(): velocity.y -= 18.0 * delta
 	move_and_slide()
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.25 and not winding_up
+	_update_imported_enemy_animation(moving, winding_up)
 	var gait := sin(idle_time * (9.0 if moving else 1.8) + phase) if moving else 0.0
 	visual.position.y = (sin(idle_time * 2.4 + phase) * 0.13 if enemy_kind == 7 else (sin(idle_time * 3.1 + phase) * 0.16 if enemy_kind == 10 else absf(gait) * (0.055 if moving else 0.012) + sin(idle_time * 2.0 + phase) * 0.012))
 	visual.rotation.z = lerpf(visual.rotation.z, -0.045 if moving else 0.0, delta * 5.0)
@@ -795,19 +865,32 @@ func _cache_hit_flash_materials(node: Node) -> void:
 		var mesh_instance := node as MeshInstance3D
 		var source_material := mesh_instance.material_override as StandardMaterial3D
 		if source_material:
-			var flash_material := source_material.duplicate() as StandardMaterial3D
-			mesh_instance.material_override = flash_material
-			hit_flash_materials.append(flash_material)
-			hit_flash_base_colors.append(flash_material.albedo_color)
+			_register_hit_flash_material(mesh_instance, source_material, -1)
+		elif mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var surface_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+				if surface_material:
+					_register_hit_flash_material(mesh_instance, surface_material, surface_index)
 	for child in node.get_children():
 		_cache_hit_flash_materials(child)
+
+
+func _register_hit_flash_material(mesh_instance: MeshInstance3D, source: StandardMaterial3D, surface_index: int) -> void:
+	var flash_material := source.duplicate() as StandardMaterial3D
+	if surface_index < 0:
+		mesh_instance.material_override = flash_material
+	else:
+		mesh_instance.set_surface_override_material(surface_index, flash_material)
+	hit_flash_materials.append(flash_material)
+	hit_flash_base_colors.append(flash_material.albedo_color)
+	hit_flash_tints.append(Color(1.0, 0.34, 0.30) if flash_material.albedo_texture != null else Color.WHITE)
 
 func _update_hit_flash_materials() -> void:
 	var strength := clampf(hit_flash / 0.14, 0.0, 1.0)
 	for i in range(hit_flash_materials.size()):
 		var material := hit_flash_materials[i]
 		if is_instance_valid(material):
-			material.albedo_color = hit_flash_base_colors[i].lerp(Color.WHITE, strength * 0.88)
+			material.albedo_color = hit_flash_base_colors[i].lerp(hit_flash_tints[i], strength * 0.92)
 
 func _spawn_damage_number(amount: int) -> void:
 	if not is_instance_valid(visual): return
