@@ -274,8 +274,9 @@ func _try_attach_detailed_breu() -> void:
 		push_warning("Modelo CC0 de Breu inválido; mantendo o modelo autoral.")
 		return
 	detailed_cat.name = "BreuDetailedCC0"
-	detailed_cat.scale = Vector3.ONE * 1.18
+	detailed_cat.scale = Vector3.ONE * 1.62
 	cat.add_child(detailed_cat)
+	_tint_breu_model(detailed_cat)
 	breu_animation = _find_animation_player(detailed_cat)
 	if breu_animation == null or not breu_animation.has_animation("idle"):
 		detailed_cat.queue_free()
@@ -288,6 +289,22 @@ func _try_attach_detailed_breu() -> void:
 	breu_animation.play("idle")
 	breu_current_animation = "idle"
 	print("BREU_CC0_MODEL_READY animations=", breu_animation.get_animation_list())
+
+
+func _tint_breu_model(node: Node) -> void:
+	# Preserve Vuena's painted albedo and ORM maps while shifting the orange fur
+	# into Breu's established charcoal-blue shadow-cat palette.
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface_index in range(mesh_instance.mesh.get_surface_count()):
+				var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+				if source_material != null:
+					var dark_material := source_material.duplicate() as StandardMaterial3D
+					dark_material.albedo_color *= Color("33394f")
+					mesh_instance.set_surface_override_material(surface_index, dark_material)
+	for child in node.get_children():
+		_tint_breu_model(child)
 
 
 func _find_animation_player(node: Node) -> AnimationPlayer:

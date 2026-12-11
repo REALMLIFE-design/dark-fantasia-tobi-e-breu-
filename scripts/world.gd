@@ -38,6 +38,7 @@ const PAINTER_SHADER = preload("res://scripts/painter_material.gdshader")
 const SURFACE_ALBEDO_ATLAS = preload("res://assets/textures/surface_albedo_atlas.png")
 const SURFACE_ROUGHNESS_ATLAS = preload("res://assets/textures/surface_roughness_atlas.png")
 const WORLD_ATLAS_TEXTURE = preload("res://assets/maps/dark_world_atlas.jpg")
+const MOUNTAIN_RIDGE_PATH := "res://assets/models/tevy_mountain_ridge/mountain-ridge-lod2.glb"
 const PLUGIN_ASSET_LOADER = preload("res://scripts/plugin_asset_loader.gd")
 const DARK_FANTASY_PROP_PACK = preload("res://scripts/dark_fantasy_prop_pack.gd")
 const EXTERNAL_ASSET_LOADER = preload("res://scripts/external_asset_pack_loader.gd")
@@ -1051,14 +1052,28 @@ func _build_open_world_expansion() -> void:
 			var angle := TAU * float(j) / 7.0
 			var tree_pos: Vector3 = clearings[i] + Vector3(cos(angle) * 20.0, 0.0, sin(angle) * 17.0)
 			_build_tree(tree_pos, randf_range(0.8, 1.25))
-	# Distant jagged mountain wall frames the map with a clear fantasy skyline.
-	for i in range(32):
-		var angle := TAU * float(i) / 32.0
-		var width := 34.0 + float((i * 7) % 5) * 7.0
-		var height := 52.0 + float((i * 11) % 7) * 8.0
-		_add_jagged_mountain(self, "OuterMountain_%02d" % i,
-			Vector3(cos(angle) * 320.0, -1.0, sin(angle) * 320.0), width, height,
-			Color("354444") if i % 3 else Color("414e4d"))
+	# A real, textured CC0 mountain ridge gives the world a natural skyline.
+	var ridge_scene := load(MOUNTAIN_RIDGE_PATH) as PackedScene
+	if ridge_scene != null:
+		for i in range(6):
+			var angle := TAU * float(i) / 6.0
+			var ridge := ridge_scene.instantiate() as Node3D
+			if ridge == null:
+				continue
+			ridge.name = "OuterMountainRidge_%02d" % i
+			ridge.position = Vector3(cos(angle) * 335.0, 0.0, sin(angle) * 335.0)
+			ridge.rotation.y = angle + PI * 0.5
+			ridge.scale = Vector3.ONE * 0.16
+			add_child(ridge)
+	else:
+		# Additive fallback if the external ridge cannot be imported on a device.
+		for i in range(20):
+			var angle := TAU * float(i) / 20.0
+			var width := 55.0 + float((i * 7) % 5) * 8.0
+			var height := 32.0 + float((i * 11) % 6) * 6.0
+			_add_jagged_mountain(self, "OuterMountain_%02d" % i,
+				Vector3(cos(angle) * 320.0, -1.0, sin(angle) * 320.0), width, height,
+				Color("4b5c59") if i % 3 else Color("566461"))
 
 
 func _add_jagged_mountain(parent: Node3D, mountain_name: String, origin: Vector3, width: float, height: float, tint: Color) -> MeshInstance3D:
@@ -2999,34 +3014,33 @@ func _build_hud() -> void:
 	quest_panel.position = Vector2(12, 10)
 	var hud_viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var hud_compact := hud_viewport_size.x < 700.0
-	quest_panel.custom_minimum_size = Vector2(minf(280.0, maxf(238.0, hud_viewport_size.x * 0.40)), 82 if not hud_compact else 88)
+	quest_panel.custom_minimum_size = Vector2(minf(250.0, maxf(226.0, hud_viewport_size.x * 0.36)), 68 if not hud_compact else 78)
 	quest_panel.size = quest_panel.custom_minimum_size
 	quest_panel.add_theme_stylebox_override("panel", quest_panel_style)
+	quest_panel_style.content_margin_left = 9
+	quest_panel_style.content_margin_right = 9
+	quest_panel_style.content_margin_top = 5
+	quest_panel_style.content_margin_bottom = 5
 	ui_root.add_child(quest_panel)
 	var quest_box := VBoxContainer.new()
 	quest_box.add_theme_constant_override("separation", 2)
 	quest_panel.add_child(quest_box)
 	var title := Label.new()
 	title.text = "TOBI  •  BREU"
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", 10)
 	title.add_theme_constant_override("outline_size", 2)
 	title.add_theme_color_override("font_outline_color", Color(0.015, 0.012, 0.008, 0.95))
 	title.add_theme_color_override("font_color", Color("d8b77c"))
 	quest_box.add_child(title)
-	var quest_kicker := Label.new()
-	quest_kicker.text = "JORNADA ATUAL"
-	quest_kicker.add_theme_font_size_override("font_size", 8)
-	quest_kicker.add_theme_color_override("font_color", Color("8e9a8d"))
-	quest_box.add_child(quest_kicker)
 	quest_label = Label.new()
 	quest_label.text = quest_text
-	quest_label.add_theme_font_size_override("font_size", 12)
+	quest_label.add_theme_font_size_override("font_size", 11)
 	quest_label.add_theme_color_override("font_color", Color("eee5d3"))
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_box.add_child(quest_label)
 	objective_label = Label.new()
 	objective_label.text = "Objetivo: encontre Mestre Azulan"
-	objective_label.add_theme_font_size_override("font_size", 10)
+	objective_label.add_theme_font_size_override("font_size", 9)
 	objective_label.add_theme_color_override("font_color", Color("c6b18b"))
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_box.add_child(objective_label)
@@ -3034,7 +3048,7 @@ func _build_hud() -> void:
 	# Player status card with distinct health and stamina tracks.
 	var status_panel := PanelContainer.new()
 	status_panel.name = "PlayerStatusCard"
-	status_panel.position = Vector2(12, 104)
+	status_panel.position = Vector2(10, 92)
 	status_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 78 if not hud_compact else 72)
 	status_panel.size = status_panel.custom_minimum_size
 	status_panel.add_theme_stylebox_override("panel", status_panel_style)
@@ -3078,7 +3092,7 @@ func _build_hud() -> void:
 	# Level and resources are grouped into one small readable strip.
 	var progress_panel := PanelContainer.new()
 	progress_panel.name = "ProgressCard"
-	progress_panel.position = Vector2(12, 184)
+	progress_panel.position = Vector2(10, 170)
 	progress_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 58)
 	progress_panel.size = progress_panel.custom_minimum_size
 	progress_panel.add_theme_stylebox_override("panel", progress_panel_style)
@@ -3393,16 +3407,16 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 	var quest := ui_root.get_node_or_null("QuestCard") as PanelContainer
 	if quest:
 		quest.position = Vector2(10, 10)
-		quest.custom_minimum_size = Vector2(minf(280.0, viewport_size.x * (0.40 if not portrait else 0.78)), 82.0 if not portrait else 88.0)
+		quest.custom_minimum_size = Vector2(minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74)), 68.0 if not portrait else 78.0)
 		quest.size.x = quest.custom_minimum_size.x
 	var status := ui_root.get_node_or_null("PlayerStatusCard") as PanelContainer
 	if status:
-		status.position = Vector2(10, 104)
+		status.position = Vector2(10, 92)
 		status.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
 		status.size.x = status.custom_minimum_size.x
 	var progress := ui_root.get_node_or_null("ProgressCard") as PanelContainer
 	if progress:
-		progress.position = Vector2(10, 184)
+		progress.position = Vector2(10, 170)
 		progress.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
 		progress.size.x = progress.custom_minimum_size.x
 	var combo := ui_root.get_node_or_null("ComboLabel") as Label
