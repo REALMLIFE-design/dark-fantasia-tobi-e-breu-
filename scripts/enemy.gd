@@ -439,6 +439,8 @@ func _try_attach_imported_enemy_model() -> void:
 	visual.set_meta("imported_enemy_model", imported_model)
 	visual.set_meta("imported_enemy_asset_key", asset_key if not asset_key.is_empty() else model_path)
 	_play_imported_enemy_animation(["Idle", "Flying_Idle"])
+	if asset_key.begins_with("thrixel_"):
+		print("THRIXEL_ENEMY_MODEL_ATTACHED: ", asset_key)
 	print("ENEMY_3D_MODEL_ATTACHED: ", asset_key if not asset_key.is_empty() else model_path)
 
 
