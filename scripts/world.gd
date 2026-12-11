@@ -49,6 +49,8 @@ const HUD_HEALTH_TEXTURE = preload("res://assets/ui/dark_fantasy_hud/health_fill
 const HUD_STAMINA_TEXTURE = preload("res://assets/ui/dark_fantasy_hud/stamina_fill.png")
 const HUD_XP_TEXTURE = preload("res://assets/ui/dark_fantasy_hud/xp_fill.png")
 const HUD_BOSS_TEXTURE = preload("res://assets/ui/dark_fantasy_hud/health_fill.png")
+const DOWNLOADED_BRICK_ALBEDO = preload("res://assets/textures/runtime/round_stone_albedo.png")
+const DOWNLOADED_BRICK_NORMAL = preload("res://assets/textures/runtime/round_stone_normal.png")
 const HUD_POTION_ICON = preload("res://assets/ui/dark_fantasy_hud/potion_icon.png")
 const HUD_FORGE_ICON = preload("res://assets/ui/dark_fantasy_hud/forge_icon.png")
 const ASHEN_VILLAGE = preload("res://scripts/ashen_village.gd")
@@ -395,7 +397,7 @@ func _print_render_diag() -> void:
 
 
 func _build_downloaded_pbr_surface_patches() -> void:
-	# Mapas PBR CC0 em pequenas áreas de transição: o terreno painterly original permanece intacto.
+	# Mapas PBR CC0 em áreas de transição entre biomas.
 	var patches := [
 		{"folder": "lama", "position": Vector3(-27.0, 0.012, -111.0), "size": Vector2(9.0, 12.0)},
 		{"folder": "lama", "position": Vector3(27.0, 0.012, -111.0), "size": Vector2(9.0, 12.0)},
@@ -429,6 +431,36 @@ func _build_downloaded_pbr_surface_patches() -> void:
 		patch.position = patch_data["position"]
 		patch.material_override = material
 		add_child(patch)
+
+
+func _pbr_surface_material(folder: String, uv_scale: Vector3, tint: Color = Color.WHITE) -> StandardMaterial3D:
+	var base_path := "res://assets/textures/polyhaven/" + folder + "/"
+	var albedo := load(base_path + "albedo.jpg") as Texture2D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.albedo_texture = albedo
+	material.roughness = 0.92
+	material.uv1_scale = uv_scale
+	var normal := load(base_path + "normal.jpg") as Texture2D
+	if normal:
+		material.normal_enabled = true
+		material.normal_texture = normal
+		material.normal_scale = 0.55
+	var roughness_map := load(base_path + "roughness.jpg") as Texture2D
+	if roughness_map:
+		material.roughness_texture = roughness_map
+	return material
+
+
+func _downloaded_brick_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = DOWNLOADED_BRICK_ALBEDO
+	material.normal_enabled = true
+	material.normal_texture = DOWNLOADED_BRICK_NORMAL
+	material.normal_scale = 0.45
+	material.roughness = 0.88
+	material.uv1_scale = Vector3(1.4, 1.4, 1.0)
+	return material
 
 
 func _build_downloaded_nature_models() -> void:
@@ -953,7 +985,9 @@ func _build_landscape() -> void:
 	plane.size = Vector2(700, 700)
 	ground.mesh = plane
 	ground.position.y = -0.12
-	ground.material_override = _painter_mat(Color("34483a"), 2.2, 0.10, 1, Color("263a2e"))
+	# The moss PBR set was previously kept in a far-off test patch. It now textures
+	# the walkable forest floor with a restrained tile scale and normal detail.
+	ground.material_override = _pbr_surface_material("pedra_musgo", Vector3(82.0, 82.0, 1.0), Color("9eaa91"))
 	add_child(ground)
 	var static_body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
@@ -975,7 +1009,9 @@ func _build_landscape() -> void:
 		shrub.scale = Vector3(1.5, 0.8, 1.0)
 	# path
 	var path := _box(self, "OldTrail", Vector3(0, 0.015, 5), Vector3(8, 0.06, 500), Color("75634c"))
-	path.material_override = _painter_mat(Color("75634c"), 5.0, 0.07, 2, Color("493f34"))
+	# Put the downloaded seamless soil texture directly on the main trail the
+	# player sees from the opening, instead of hiding it in a remote biome.
+	path.material_override = _pbr_surface_material("terra_pedras", Vector3(1.8, 112.0, 1.0), Color("c3b9a6"))
 	path.rotation.y = -0.08
 	# Low-cost rock clusters and painterly ground accents frame the playable trail.
 	for i in range(22):
@@ -1926,10 +1962,15 @@ func _build_ruins_and_props() -> void:
 	for p in [Vector3(-16,0,-12),Vector3(17,0,-19),Vector3(-22,0,22),Vector3(23,0,28),Vector3(-34,0,2),Vector3(34,0,-2),Vector3(10,0,40),Vector3(-12,0,-42)]:
 		_build_tree(p, randf_range(0.8,1.35))
 	# broken stone gate, readable landmark
+	var downloaded_bricks := _downloaded_brick_material()
 	for x in [-5.5,5.5]:
-		_box(self,"GatePillar",Vector3(x,2.6,-27),Vector3(2.2,5.2,2.0),Color("77746a"))
-	_box(self,"GateLintel",Vector3(0,5.0,-27),Vector3(13,1.6,2.4),Color("817c70"))
-	_box(self,"BrokenLintel",Vector3(2.8,6.1,-27),Vector3(4.2,0.7,2.1),Color("6c6b63")).rotation.z = 0.22
+		var gate_pillar := _box(self,"GatePillar",Vector3(x,2.6,-27),Vector3(2.2,5.2,2.0),Color("77746a"))
+		gate_pillar.material_override = downloaded_bricks
+	var gate_lintel := _box(self,"GateLintel",Vector3(0,5.0,-27),Vector3(13,1.6,2.4),Color("817c70"))
+	gate_lintel.material_override = downloaded_bricks
+	var broken_lintel := _box(self,"BrokenLintel",Vector3(2.8,6.1,-27),Vector3(4.2,0.7,2.1),Color("6c6b63"))
+	broken_lintel.material_override = downloaded_bricks
+	broken_lintel.rotation.z = 0.22
 	_build_gothic_gate_accents()
 	# weathered trail lanterns help navigation in the dusk
 	for z in [-15.0, 1.0, 18.0, 34.0]:
@@ -2993,13 +3034,11 @@ func _build_hud() -> void:
 	ui_root.z_index = 1
 	hud.add_child(ui_root)
 
-	# Cartões compactos com moldura texturizada; os controles de toque continuam
-	# circulares para evitar a aparência de botões quadrados.
-	# Use a moldura texturizada já incluída no projeto para integrar o HUD ao
-	# visual de fantasia, mantendo a transparência e os cartões compactos.
-	var quest_panel_style := _hud_panel_texture_style(Color(0.82, 0.82, 0.82, 0.94))
-	var status_panel_style := _hud_panel_texture_style(Color(0.82, 0.82, 0.82, 0.94))
-	var progress_panel_style := _hud_panel_texture_style(Color(0.78, 0.78, 0.78, 0.92))
+	# Dark-fantasy cards stay compact and translucent; painted bar fills carry
+	# texture while touch actions keep their round silhouettes.
+	var quest_panel_style := HUD_STYLE.panel_box(0.88, 12, 1)
+	var status_panel_style := HUD_STYLE.panel_box(0.88, 12, 1)
+	var progress_panel_style := HUD_STYLE.panel_box(0.84, 10, 1)
 	progress_panel_style.content_margin_top = 4.0
 	progress_panel_style.content_margin_bottom = 4.0
 	var button_normal := HUD_STYLE.round_button_box(Color(0.055, 0.075, 0.085, 0.80), HUD_STYLE.GOLD, 18)
@@ -3016,7 +3055,7 @@ func _build_hud() -> void:
 	quest_panel.position = Vector2(12, 10)
 	var hud_viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var hud_compact := hud_viewport_size.x < 700.0
-	quest_panel.custom_minimum_size = Vector2(minf(250.0, maxf(226.0, hud_viewport_size.x * 0.36)), 68 if not hud_compact else 78)
+	quest_panel.custom_minimum_size = Vector2(minf(218.0, maxf(202.0, hud_viewport_size.x * 0.30)), 64 if not hud_compact else 74)
 	quest_panel.size = quest_panel.custom_minimum_size
 	quest_panel.add_theme_stylebox_override("panel", quest_panel_style)
 	quest_panel_style.content_margin_left = 9
@@ -3050,8 +3089,8 @@ func _build_hud() -> void:
 	# Player status card with distinct health and stamina tracks.
 	var status_panel := PanelContainer.new()
 	status_panel.name = "PlayerStatusCard"
-	status_panel.position = Vector2(10, 92)
-	status_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 78 if not hud_compact else 72)
+	status_panel.position = Vector2(10, 82)
+	status_panel.custom_minimum_size = Vector2(minf(224.0, maxf(210.0, hud_viewport_size.x * 0.32)), 72 if not hud_compact else 68)
 	status_panel.size = status_panel.custom_minimum_size
 	status_panel.add_theme_stylebox_override("panel", status_panel_style)
 	ui_root.add_child(status_panel)
@@ -3075,7 +3114,7 @@ func _build_hud() -> void:
 	health_value_label.name = "HealthValue"
 	status_head.add_child(health_value_label)
 	health_bar = ProgressBar.new()
-	health_bar.custom_minimum_size = Vector2(minf(230.0, maxf(194.0, hud_viewport_size.x * 0.64)), 16)
+	health_bar.custom_minimum_size = Vector2(minf(194.0, maxf(184.0, hud_viewport_size.x * 0.29)), 16)
 	health_bar.max_value = player.max_hp
 	health_bar.value = player.hp
 	health_bar.show_percentage = false
@@ -3083,7 +3122,7 @@ func _build_hud() -> void:
 	health_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_HEALTH_TEXTURE))
 	status_box.add_child(health_bar)
 	stamina_bar = ProgressBar.new()
-	stamina_bar.custom_minimum_size = Vector2(minf(230.0, maxf(194.0, hud_viewport_size.x * 0.64)), 9)
+	stamina_bar.custom_minimum_size = Vector2(minf(194.0, maxf(184.0, hud_viewport_size.x * 0.29)), 9)
 	stamina_bar.max_value = 100
 	stamina_bar.value = 100
 	stamina_bar.show_percentage = false
@@ -3094,8 +3133,8 @@ func _build_hud() -> void:
 	# Level and resources are grouped into one small readable strip.
 	var progress_panel := PanelContainer.new()
 	progress_panel.name = "ProgressCard"
-	progress_panel.position = Vector2(10, 170)
-	progress_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 58)
+	progress_panel.position = Vector2(10, 158)
+	progress_panel.custom_minimum_size = Vector2(minf(224.0, maxf(210.0, hud_viewport_size.x * 0.32)), 52)
 	progress_panel.size = progress_panel.custom_minimum_size
 	progress_panel.add_theme_stylebox_override("panel", progress_panel_style)
 	ui_root.add_child(progress_panel)
@@ -3110,7 +3149,7 @@ func _build_hud() -> void:
 	xp_bar = ProgressBar.new()
 	xp_bar.max_value = maxi(1, xp_needed - ((level - 1) * 100))
 	xp_bar.value = current_level_xp
-	xp_bar.custom_minimum_size = Vector2(minf(230.0, maxf(194.0, hud_viewport_size.x * 0.64)), 10)
+	xp_bar.custom_minimum_size = Vector2(minf(194.0, maxf(184.0, hud_viewport_size.x * 0.29)), 10)
 	xp_bar.show_percentage = false
 	xp_bar.add_theme_stylebox_override("background", _hud_bar_frame_style())
 	xp_bar.add_theme_stylebox_override("fill", _hud_bar_fill_style(HUD_XP_TEXTURE))
@@ -3409,27 +3448,27 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 	var quest := ui_root.get_node_or_null("QuestCard") as PanelContainer
 	if quest:
 		quest.position = Vector2(10, 10)
-		quest.custom_minimum_size = Vector2(minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74)), 68.0 if not portrait else 78.0)
+		quest.custom_minimum_size = Vector2(minf(218.0, viewport_size.x * (0.30 if not portrait else 0.68)), 64.0 if not portrait else 74.0)
 		quest.size.x = quest.custom_minimum_size.x
 	var status := ui_root.get_node_or_null("PlayerStatusCard") as PanelContainer
 	if status:
-		status.position = Vector2(10, 92)
-		status.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
+		status.position = Vector2(10, 82)
+		status.custom_minimum_size.x = minf(224.0, viewport_size.x * (0.32 if not portrait else 0.72))
 		status.size.x = status.custom_minimum_size.x
 	var progress := ui_root.get_node_or_null("ProgressCard") as PanelContainer
 	if progress:
-		progress.position = Vector2(10, 170)
-		progress.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
+		progress.position = Vector2(10, 158)
+		progress.custom_minimum_size.x = minf(224.0, viewport_size.x * (0.32 if not portrait else 0.72))
 		progress.size.x = progress.custom_minimum_size.x
 	var combo := ui_root.get_node_or_null("ComboLabel") as Label
 	if combo:
-		combo.position = Vector2(14, 302)
+		combo.position = Vector2(14, 218)
 	var grove := ui_root.get_node_or_null("WhisperGroveLabel") as Label
 	if grove:
-		grove.position = Vector2(14, 302)
+		grove.position = Vector2(14, 218)
 	var shadow := ui_root.get_node_or_null("ShadowSkillLabel") as Label
 	if shadow:
-		shadow.position = Vector2(14, 322)
+		shadow.position = Vector2(14, 238)
 
 
 func _build_menus() -> void:
@@ -4862,18 +4901,14 @@ func _hud_bar_frame_style() -> StyleBox:
 
 
 func _hud_bar_fill_style(texture: Texture2D) -> StyleBox:
-	# As texturas antigas de madeira/pedra continuam no projeto, mas o preenchimento
-	# agora é uma cor limpa com brilho superior para leitura rápida no celular.
-	var fill: Color = HUD_STYLE.HEALTH
-	if texture == HUD_STAMINA_TEXTURE:
-		fill = Color("6fbf5b")
-	elif texture == HUD_XP_TEXTURE:
-		fill = HUD_STYLE.XP
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = fill.lightened(0.35)
-	style.border_width_top = 1
-	style.set_corner_radius_all(6)
+	# Use the bundled painted fill strips instead of flat color rectangles.
+	var style := StyleBoxTexture.new()
+	style.texture = texture
+	style.texture_margin_left = 6.0
+	style.texture_margin_right = 6.0
+	style.texture_margin_top = 3.0
+	style.texture_margin_bottom = 3.0
+	style.draw_center = true
 	return style
 
 
