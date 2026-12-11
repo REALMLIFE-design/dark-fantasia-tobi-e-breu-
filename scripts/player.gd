@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const PLUGIN_ASSET_LOADER = preload("res://scripts/plugin_asset_loader.gd")
+const BREU_DETAILED_MODEL_PATH := "res://assets/models/vuena_cc0_cat/animal_cat.glb"
 var world: Node3D
 var speed := 6.2
 var jump_velocity := 7.0
@@ -17,6 +18,8 @@ var attack_flash := 0.0
 var hit_targets: Array[Node] = []
 var attack_visual: Node3D
 var cat: Node3D
+var breu_animation: AnimationPlayer
+var breu_current_animation := ""
 var anim_time := 0.0
 var invulnerable := 0.0
 var stamina := 100.0
@@ -257,6 +260,53 @@ func _make_character() -> void:
 	visual.set_meta("left_leg", left_leg); visual.set_meta("right_leg", right_leg)
 	visual.set_meta("cape", cape_pivot); visual.set_meta("head", head_pivot)
 	cat.set_meta("tail", tail_pivot); cat.set_meta("head", cat_head_pivot); cat.set_meta("paws", paw_pivots)
+	_try_attach_detailed_breu()
+
+
+func _try_attach_detailed_breu() -> void:
+	# Keep the authored cat and its articulated animation as a fallback.
+	var packed := load(BREU_DETAILED_MODEL_PATH) as PackedScene
+	if packed == null:
+		push_warning("Modelo CC0 de Breu indisponível; mantendo o modelo autoral.")
+		return
+	var detailed_cat := packed.instantiate() as Node3D
+	if detailed_cat == null:
+		push_warning("Modelo CC0 de Breu inválido; mantendo o modelo autoral.")
+		return
+	detailed_cat.name = "BreuDetailedCC0"
+	detailed_cat.scale = Vector3.ONE * 1.18
+	cat.add_child(detailed_cat)
+	breu_animation = _find_animation_player(detailed_cat)
+	if breu_animation == null or not breu_animation.has_animation("idle"):
+		detailed_cat.queue_free()
+		breu_animation = null
+		push_warning("Animação idle do modelo CC0 ausente; mantendo o modelo autoral.")
+		return
+	# The imported model now supplies the textured body, while the original pivots
+	# remain in the scene as a complete fallback and preserve old animation hooks.
+	_set_mesh_visibility(cat, false, detailed_cat)
+	breu_animation.play("idle")
+	breu_current_animation = "idle"
+	print("BREU_CC0_MODEL_READY animations=", breu_animation.get_animation_list())
+
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
+
+
+func _set_mesh_visibility(node: Node, visible: bool, ignored: Node = null) -> void:
+	for child in node.get_children():
+		if child == ignored:
+			continue
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).visible = visible
+		_set_mesh_visibility(child, visible, ignored)
 
 func _add_visual_part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, part_scale := Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.position = pos; mi.scale = part_scale; mi.material_override = _mat(color); parent.add_child(mi)
@@ -368,7 +418,12 @@ func _physics_process(delta: float) -> void:
 		right_arm.rotation.x = -0.35
 	if is_instance_valid(cat):
 		cat.position.x = -0.9 + sin(anim_time * 2.0) * 0.06
-		cat.position.y = absf(sin(anim_time * (7.0 if moving else 2.8))) * (0.07 if moving else 0.025)
+		cat.position.y = 0.0 if is_instance_valid(breu_animation) else absf(sin(anim_time * (7.0 if moving else 2.8))) * (0.07 if moving else 0.025)
+		if is_instance_valid(breu_animation):
+			var desired_breu_animation := "jump" if not is_on_floor() else ("walk" if moving else "idle")
+			if desired_breu_animation != breu_current_animation and breu_animation.has_animation(desired_breu_animation):
+				breu_animation.play(desired_breu_animation)
+				breu_current_animation = desired_breu_animation
 		var tail_pivot: Node3D = cat.get_meta("tail")
 		var cat_head: Node3D = cat.get_meta("head")
 		tail_pivot.rotation.x = sin(anim_time * 3.0) * (0.42 if moving else 0.25)

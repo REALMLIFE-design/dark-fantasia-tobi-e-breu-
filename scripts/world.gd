@@ -1051,11 +1051,66 @@ func _build_open_world_expansion() -> void:
 			var angle := TAU * float(j) / 7.0
 			var tree_pos: Vector3 = clearings[i] + Vector3(cos(angle) * 20.0, 0.0, sin(angle) * 17.0)
 			_build_tree(tree_pos, randf_range(0.8, 1.25))
-	# Distant mountain wall makes the larger map read as a continuous landmass.
+	# Distant jagged mountain wall frames the map with a clear fantasy skyline.
 	for i in range(32):
 		var angle := TAU * float(i) / 32.0
-		var peak := _sphere(self, "OuterMountain_%02d" % i, Vector3(cos(angle) * 320.0, 18.0, sin(angle) * 320.0), 1.0, Color("303e3d"), 42.0 + float(i % 5) * 5.0)
-		peak.scale = Vector3(1.8, 1.0, 1.25)
+		var width := 34.0 + float((i * 7) % 5) * 7.0
+		var height := 52.0 + float((i * 11) % 7) * 8.0
+		_add_jagged_mountain(self, "OuterMountain_%02d" % i,
+			Vector3(cos(angle) * 320.0, -1.0, sin(angle) * 320.0), width, height,
+			Color("354444") if i % 3 else Color("414e4d"))
+
+
+func _add_jagged_mountain(parent: Node3D, mountain_name: String, origin: Vector3, width: float, height: float, tint: Color) -> MeshInstance3D:
+	# A small faceted ridge mesh replaces the round placeholder hills. The painter
+	# shader supplies the same stone grain used by the existing biome landmarks.
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var base_ring: Array[Vector3] = []
+	var shoulder_ring: Array[Vector3] = []
+	var segments := 6
+	for i in range(segments):
+		var angle := TAU * float(i) / float(segments)
+		var irregularity := 0.82 + float((i * 5 + int(height)) % 4) * 0.055
+		base_ring.append(Vector3(cos(angle) * width * irregularity, 0.0, sin(angle) * width * 0.62 * irregularity))
+		shoulder_ring.append(Vector3(cos(angle) * width * 0.48 * irregularity, height * (0.36 + float(i % 3) * 0.045), sin(angle) * width * 0.31 * irregularity))
+	var summit := Vector3(width * 0.10, height, -width * 0.08)
+	for i in range(segments):
+		var next := (i + 1) % segments
+		var facets: Array = [
+			PackedVector3Array([base_ring[i], base_ring[next], shoulder_ring[next]]),
+			PackedVector3Array([base_ring[i], shoulder_ring[next], shoulder_ring[i]]),
+			PackedVector3Array([shoulder_ring[i], shoulder_ring[next], summit])
+		]
+		for facet: PackedVector3Array in facets:
+			var a: Vector3 = facet[0]
+			var b: Vector3 = facet[1]
+			var c: Vector3 = facet[2]
+			var outward := Vector3((a.x + b.x + c.x) / 3.0, 0.0, (a.z + b.z + c.z) / 3.0)
+			if (b - a).cross(c - a).dot(outward) < 0.0:
+				var swap := b
+				b = c
+				c = swap
+			var facet_normal := (b - a).cross(c - a).normalized()
+			var first := vertices.size()
+			vertices.append_array(PackedVector3Array([a, b, c]))
+			normals.append_array(PackedVector3Array([facet_normal, facet_normal, facet_normal]))
+			indices.append_array(PackedInt32Array([first, first + 1, first + 2]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mountain := MeshInstance3D.new()
+	mountain.name = mountain_name
+	mountain.position = origin
+	mountain.mesh = mesh
+	mountain.material_override = _painter_mat(tint, 2.8, 0.12, 8, tint.darkened(0.28))
+	parent.add_child(mountain)
+	return mountain
 
 
 func _build_outer_regions() -> void:
@@ -2941,37 +2996,37 @@ func _build_hud() -> void:
 	# Quest card — compact hierarchy instead of a large block of plain text.
 	var quest_panel := PanelContainer.new()
 	quest_panel.name = "QuestCard"
-	quest_panel.position = Vector2(18, 16)
+	quest_panel.position = Vector2(12, 10)
 	var hud_viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	var hud_compact := hud_viewport_size.x < 700.0
-	quest_panel.custom_minimum_size = Vector2(minf(330.0, maxf(248.0, hud_viewport_size.x * 0.78)), 112 if not hud_compact else 104)
+	quest_panel.custom_minimum_size = Vector2(minf(280.0, maxf(238.0, hud_viewport_size.x * 0.40)), 82 if not hud_compact else 88)
 	quest_panel.size = quest_panel.custom_minimum_size
 	quest_panel.add_theme_stylebox_override("panel", quest_panel_style)
 	ui_root.add_child(quest_panel)
 	var quest_box := VBoxContainer.new()
-	quest_box.add_theme_constant_override("separation", 5)
+	quest_box.add_theme_constant_override("separation", 2)
 	quest_panel.add_child(quest_box)
 	var title := Label.new()
-	title.text = "TOBI  &  BREU"
-	title.add_theme_font_size_override("font_size", 18)
+	title.text = "TOBI  •  BREU"
+	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_constant_override("outline_size", 2)
 	title.add_theme_color_override("font_outline_color", Color(0.015, 0.012, 0.008, 0.95))
 	title.add_theme_color_override("font_color", Color("d8b77c"))
 	quest_box.add_child(title)
 	var quest_kicker := Label.new()
-	quest_kicker.text = "DARK FANTASY   •   JORNADA ATUAL"
-	quest_kicker.add_theme_font_size_override("font_size", 9)
+	quest_kicker.text = "JORNADA ATUAL"
+	quest_kicker.add_theme_font_size_override("font_size", 8)
 	quest_kicker.add_theme_color_override("font_color", Color("8e9a8d"))
 	quest_box.add_child(quest_kicker)
 	quest_label = Label.new()
 	quest_label.text = quest_text
-	quest_label.add_theme_font_size_override("font_size", 15)
+	quest_label.add_theme_font_size_override("font_size", 12)
 	quest_label.add_theme_color_override("font_color", Color("eee5d3"))
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_box.add_child(quest_label)
 	objective_label = Label.new()
 	objective_label.text = "Objetivo: encontre Mestre Azulan"
-	objective_label.add_theme_font_size_override("font_size", 12)
+	objective_label.add_theme_font_size_override("font_size", 10)
 	objective_label.add_theme_color_override("font_color", Color("c6b18b"))
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_box.add_child(objective_label)
@@ -2979,7 +3034,7 @@ func _build_hud() -> void:
 	# Player status card with distinct health and stamina tracks.
 	var status_panel := PanelContainer.new()
 	status_panel.name = "PlayerStatusCard"
-	status_panel.position = Vector2(18, 138)
+	status_panel.position = Vector2(12, 104)
 	status_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 78 if not hud_compact else 72)
 	status_panel.size = status_panel.custom_minimum_size
 	status_panel.add_theme_stylebox_override("panel", status_panel_style)
@@ -3023,7 +3078,7 @@ func _build_hud() -> void:
 	# Level and resources are grouped into one small readable strip.
 	var progress_panel := PanelContainer.new()
 	progress_panel.name = "ProgressCard"
-	progress_panel.position = Vector2(18, 224)
+	progress_panel.position = Vector2(12, 184)
 	progress_panel.custom_minimum_size = Vector2(minf(260.0, maxf(224.0, hud_viewport_size.x * 0.72)), 58)
 	progress_panel.size = progress_panel.custom_minimum_size
 	progress_panel.add_theme_stylebox_override("panel", progress_panel_style)
@@ -3337,17 +3392,17 @@ func _apply_mobile_hud_layout(ui_root: Control) -> void:
 		pause.add_theme_font_size_override("font_size", 21)
 	var quest := ui_root.get_node_or_null("QuestCard") as PanelContainer
 	if quest:
-		quest.position = Vector2(12, 12)
-		quest.custom_minimum_size.x = minf(300.0, viewport_size.x * (0.43 if not portrait else 0.78))
+		quest.position = Vector2(10, 10)
+		quest.custom_minimum_size = Vector2(minf(280.0, viewport_size.x * (0.40 if not portrait else 0.78)), 82.0 if not portrait else 88.0)
 		quest.size.x = quest.custom_minimum_size.x
 	var status := ui_root.get_node_or_null("PlayerStatusCard") as PanelContainer
 	if status:
-		status.position = Vector2(12, 132)
+		status.position = Vector2(10, 104)
 		status.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
 		status.size.x = status.custom_minimum_size.x
 	var progress := ui_root.get_node_or_null("ProgressCard") as PanelContainer
 	if progress:
-		progress.position = Vector2(12, 216)
+		progress.position = Vector2(10, 184)
 		progress.custom_minimum_size.x = minf(250.0, viewport_size.x * (0.36 if not portrait else 0.74))
 		progress.size.x = progress.custom_minimum_size.x
 	var combo := ui_root.get_node_or_null("ComboLabel") as Label
