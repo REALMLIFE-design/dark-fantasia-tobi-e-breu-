@@ -2993,11 +2993,13 @@ func _build_hud() -> void:
 	ui_root.z_index = 1
 	hud.add_child(ui_root)
 
-	# Interface limpa e arredondada: vidro escuro, borda dourada fina e cantos
-	# suaves. Sem molduras de madeira/pedra nos botões nem nos painéis.
-	var quest_panel_style := HUD_STYLE.panel_box(0.88, 14, 1)
-	var status_panel_style := HUD_STYLE.panel_box(0.88, 14, 1)
-	var progress_panel_style := HUD_STYLE.panel_box(0.84, 12, 1)
+	# Cartões compactos com moldura texturizada; os controles de toque continuam
+	# circulares para evitar a aparência de botões quadrados.
+	# Use a moldura texturizada já incluída no projeto para integrar o HUD ao
+	# visual de fantasia, mantendo a transparência e os cartões compactos.
+	var quest_panel_style := _hud_panel_texture_style(Color(0.82, 0.82, 0.82, 0.94))
+	var status_panel_style := _hud_panel_texture_style(Color(0.82, 0.82, 0.82, 0.94))
+	var progress_panel_style := _hud_panel_texture_style(Color(0.78, 0.78, 0.78, 0.92))
 	progress_panel_style.content_margin_top = 4.0
 	progress_panel_style.content_margin_bottom = 4.0
 	var button_normal := HUD_STYLE.round_button_box(Color(0.055, 0.075, 0.085, 0.80), HUD_STYLE.GOLD, 18)
