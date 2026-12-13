@@ -2203,9 +2203,12 @@ class WeekendDungeonExpeditionContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
         self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
         self.assertIn('if save_version > 23:', self.world)
-        self.assertIn('relic_id < 3 and not echo_crystal_ids.has(relic_id)', self.world)
-        self.assertIn('relic_id < 3 and not ashen_rune_ids.has(relic_id)', self.world)
-        self.assertIn('relic_id < 3 and not silence_sigil_ids.has(relic_id)', self.world)
+        self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
+        self.assertIn('rune_id < 3 and not ashen_rune_ids.has(rune_id)', self.world)
+        self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
+        self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "silence_sigil_ids", [])', self.world)
 
 
 class CharacterAttributesContracts(unittest.TestCase):
