@@ -191,6 +191,12 @@ var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
 var ashen_reward_claimed := false
+var echo_crystal_ids: Array[int] = []
+var echo_crystal_reward_claimed := false
+var ashen_rune_ids: Array[int] = []
+var ashen_rune_reward_claimed := false
+var silence_sigil_ids: Array[int] = []
+var silence_sigil_reward_claimed := false
 var itch_dungeon_stream_requested := false
 var itch_dungeon_assets_loaded := false
 var nature_models_stream_requested := false
@@ -1613,9 +1619,12 @@ func _build_cave_complex() -> void:
 			var wall := _sphere(cave, "CaveInteriorWall", Vector3(side * 9.0, 2.0, -5.0 - float(i) * 7.0), 1.0, Color("394341"), 1.0)
 			wall.scale = Vector3(3.0, 5.0, 4.2)
 	for i in range(6):
-		var crystal := _sphere(cave, "EchoCrystal", Vector3(-5.0 + float(i) * 2.0, 1.3 + float(i % 2), -20.0 - float(i % 3) * 4.0), 0.7, Color("6b9c9b"), 2.8)
+		var crystal_name := "EchoCrystal_%d" % i if i < 3 else "EchoCrystalGlow_%d" % i
+		var crystal := _sphere(cave, crystal_name, Vector3(-5.0 + float(i) * 2.0, 1.3 + float(i % 2), -20.0 - float(i % 3) * 4.0), 0.7, Color("6b9c9b"), 2.8)
 		crystal.scale = Vector3(0.55, 1.6, 0.6)
 		crystal.material_override = _painter_mat(Color("6b9c9b"), 7.0, 0.22)
+		if i < 3:
+			crystal.visible = not echo_crystal_ids.has(i)
 	_add_region_title("CAVERNA DO ECO", Vector3(-220.0, 12.0, -255.0), Color("a9c9c1"))
 
 func _start_itch_dungeon_streaming() -> void:
@@ -1702,6 +1711,12 @@ func _build_ancient_dungeon() -> void:
 			_box(dungeon, "DungeonPillar_%d" % chamber, Vector3(x, 2.6, z - 5.0), Vector3(1.3, 5.2, 1.3), Color("777164"))
 	var altar := _box(dungeon, "AshenAltar", Vector3(0.0, 1.0, -60.0), Vector3(5.0, 2.0, 3.0), Color("71604f"))
 	altar.material_override = _painter_mat(Color("71604f"), 5.0, 0.14)
+	var rune_positions := [Vector3(-7.0, 1.0, -20.0), Vector3(7.0, 1.0, -39.0), Vector3(0.0, 1.0, -58.0)]
+	for i in range(rune_positions.size()):
+		var rune := _sphere(dungeon, "AshenRune_%d" % i, rune_positions[i], 0.82, Color("a27b61"), 1.5)
+		rune.scale = Vector3(0.8, 1.2, 0.8)
+		rune.material_override = _painter_mat(Color("a27b61"), 8.0, 0.2, 13, Color("463b3b"))
+		rune.visible = not ashen_rune_ids.has(i)
 	_add_region_title("MASMORRA DAS CINZAS", Vector3(226.0, 12.0, 94.0), Color("d1b99c"))
 	# O pacote do itch.io é carregado sob demanda quando o jogador chega à masmorra.
 
@@ -1720,6 +1735,12 @@ func _build_royal_castle() -> void:
 			roof.scale = Vector3(1.0, 1.3, 1.0)
 	_box(castle, "CastleGate", Vector3(0.0, 4.0, 10.4), Vector3(8.0, 8.0, 0.5), Color("29292d"))
 	_box(castle, "CastleBridge", Vector3(0.0, 0.3, 20.0), Vector3(12.0, 0.6, 15.0), Color("77746c"))
+	var sigil_positions := [Vector3(-12.0, 1.0, -12.0), Vector3(12.0, 1.0, -12.0), Vector3(0.0, 1.0, 17.0)]
+	for i in range(sigil_positions.size()):
+		var sigil := _sphere(castle, "SilenceSigil_%d" % i, sigil_positions[i], 0.82, Color("8b7f91"), 1.7)
+		sigil.scale = Vector3(0.85, 1.1, 0.85)
+		sigil.material_override = _painter_mat(Color("8b7f91"), 8.0, 0.18, 13, Color("39343f"))
+		sigil.visible = not silence_sigil_ids.has(i)
 	_add_region_title("CASTELO DO SILÊNCIO", Vector3(250.0, 25.0, -300.0), Color("d7b7b5"))
 
 func _build_guild_relics() -> void:
@@ -4960,8 +4981,14 @@ func _process(delta: float) -> void:
 		var relic := get_node_or_null("GuildRelic_%d" % relic_id)
 		if relic and relic.visible:
 			nearest_guild_relic_distance = minf(nearest_guild_relic_distance, player.global_position.distance_to(relic.global_position))
+	var echo_crystal_distance := _nearest_expedition_relic_distance("CavernaDoEco", "EchoCrystal", 3)
+	var ashen_rune_distance := _nearest_expedition_relic_distance("MasmorraDasCinzas", "AshenRune", 3)
+	var silence_sigil_distance := _nearest_expedition_relic_distance("CasteloDoSilencio", "SilenceSigil", 3)
 	if guild_distance < 4.5: prompt_label.text = "E: QUADRO DA GUILDA DOS VIGIAS"
 	elif nearest_guild_relic_distance < 3.8: prompt_label.text = "E: RECUPERAR SELO ANTIGO"
+	elif echo_crystal_distance < 4.0: prompt_label.text = "E: RECUPERAR CRISTAL DO ECO  •  (%d/3)" % echo_crystal_ids.size()
+	elif ashen_rune_distance < 4.0: prompt_label.text = "E: DECIFRAR RUNA DAS CINZAS  •  (%d/3)" % ashen_rune_ids.size()
+	elif silence_sigil_distance < 4.0: prompt_label.text = "E: RECUPERAR SELO DO SILÊNCIO  •  (%d/3)" % silence_sigil_ids.size()
 	elif nearest < 4.0: prompt_label.text = "E: FALAR COM AZULAN  •  U: FORJAR ESPADA"
 	elif alchemy_distance < 4.0: prompt_label.text = "E: PREPARAR POÇÃO  •  2 ERVAS + 1 ESSÊNCIA"
 	elif herbalist_distance < 4.5: prompt_label.text = "E: FALAR COM NARA  •  POÇÃO: 2 FRAGMENTOS"
@@ -5238,7 +5265,49 @@ func _open_river_chest(chest_id: int) -> void:
 	_update_inventory()
 	_save_game()
 
+func _nearest_expedition_relic_distance(region_path: String, prefix: String, count: int) -> float:
+	var nearest_distance := 999.0
+	for relic_id in range(count):
+		var relic := get_node_or_null("%s/%s_%d" % [region_path, prefix, relic_id])
+		if relic and relic.visible:
+			nearest_distance = minf(nearest_distance, player.global_position.distance_to(relic.global_position))
+	return nearest_distance
+
+
+func _interact_expedition_relics(region_path: String, prefix: String, ids_property: String, claimed_property: String, display_name: String, reward_xp: int, reward_shards: int, reward_essence: int, reward_potions: int) -> bool:
+	var collected_ids: Array = get(ids_property)
+	for relic_id in range(3):
+		var relic := get_node_or_null("%s/%s_%d" % [region_path, prefix, relic_id])
+		if relic == null or not relic.visible or player.global_position.distance_to(relic.global_position) >= 4.0:
+			continue
+		if not collected_ids.has(relic_id):
+			collected_ids.append(relic_id)
+			collected_ids.sort()
+		relic.visible = false
+		_grant_xp(30)
+		dark_essence += 1
+		if collected_ids.size() >= 3 and not bool(get(claimed_property)):
+			set(claimed_property, true)
+			_grant_xp(reward_xp)
+			shards += reward_shards
+			dark_essence += reward_essence
+			potions += reward_potions
+			toast_label.text = "%s CONCLUÍDA! +%d XP • %d Fragmentos • %d Essências • %d Poções" % [display_name.to_upper(), reward_xp + 90, reward_shards, reward_essence + 3, reward_potions]
+		else:
+			toast_label.text = "%s RECUPERADO (%d/3) • +30 XP • Essência Sombria +1" % [display_name, collected_ids.size()]
+		_update_inventory()
+		_save_game()
+		return true
+	return false
+
+
 func _interact() -> void:
+	if _interact_expedition_relics("CavernaDoEco", "EchoCrystal", "echo_crystal_ids", "echo_crystal_reward_claimed", "Ecos da Caverna", 120, 4, 2, 1):
+		return
+	if _interact_expedition_relics("MasmorraDasCinzas", "AshenRune", "ashen_rune_ids", "ashen_rune_reward_claimed", "Runas das Cinzas", 150, 5, 3, 2):
+		return
+	if _interact_expedition_relics("CasteloDoSilencio", "SilenceSigil", "silence_sigil_ids", "silence_sigil_reward_claimed", "Selos do Silêncio", 180, 6, 4, 2):
+		return
 	var final_altar := get_node_or_null("TronoObsidiano/FinalCheckpointAltar")
 	if final_altar and player.global_position.distance_to(final_altar.global_position) < 5.0:
 		if quest_stage < 21:
@@ -6105,6 +6174,12 @@ func _save_game() -> void:
 	cfg.set_value("progress", "ancient_waystone_ids", ancient_waystone_ids)
 	cfg.set_value("progress", "ashen_relic_ids", ashen_relic_ids)
 	cfg.set_value("progress", "ashen_reward_claimed", ashen_reward_claimed)
+	cfg.set_value("progress", "echo_crystal_ids", echo_crystal_ids)
+	cfg.set_value("progress", "echo_crystal_reward_claimed", echo_crystal_reward_claimed)
+	cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)
+	cfg.set_value("progress", "ashen_rune_reward_claimed", ashen_rune_reward_claimed)
+	cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)
+	cfg.set_value("progress", "silence_sigil_reward_claimed", silence_sigil_reward_claimed)
 	cfg.set_value("progress", "shrine_used", get_node_or_null("OldShrine").get_meta("used", false) if get_node_or_null("OldShrine") else false)
 	# Grava em arquivo temporário e valida antes de substituir o progresso atual.
 	var temp_path := save_path + ".tmp"
@@ -6298,6 +6373,27 @@ func _load_save() -> void:
 			ashen_relic_ids.append(ashen_id)
 	ashen_relic_ids.sort()
 	ashen_reward_claimed = bool(cfg.get_value("progress", "ashen_reward_claimed", false))
+	echo_crystal_ids.clear()
+	for saved_id in cfg.get_value("progress", "echo_crystal_ids", []):
+		var relic_id := int(saved_id)
+		if relic_id >= 0 and relic_id < 3 and not echo_crystal_ids.has(relic_id):
+			echo_crystal_ids.append(relic_id)
+	echo_crystal_ids.sort()
+	echo_crystal_reward_claimed = bool(cfg.get_value("progress", "echo_crystal_reward_claimed", false))
+	ashen_rune_ids.clear()
+	for saved_id in cfg.get_value("progress", "ashen_rune_ids", []):
+		var relic_id := int(saved_id)
+		if relic_id >= 0 and relic_id < 3 and not ashen_rune_ids.has(relic_id):
+			ashen_rune_ids.append(relic_id)
+	ashen_rune_ids.sort()
+	ashen_rune_reward_claimed = bool(cfg.get_value("progress", "ashen_rune_reward_claimed", false))
+	silence_sigil_ids.clear()
+	for saved_id in cfg.get_value("progress", "silence_sigil_ids", []):
+		var relic_id := int(saved_id)
+		if relic_id >= 0 and relic_id < 3 and not silence_sigil_ids.has(relic_id):
+			silence_sigil_ids.append(relic_id)
+	silence_sigil_ids.sort()
+	silence_sigil_reward_claimed = bool(cfg.get_value("progress", "silence_sigil_reward_claimed", false))
 	saved_player_hp = int(cfg.get_value("progress", "player_hp", 100))
 	var checkpoint_x := float(cfg.get_value("progress", "checkpoint_x", 0.0))
 	var checkpoint_z := float(cfg.get_value("progress", "checkpoint_z", 15.0))
