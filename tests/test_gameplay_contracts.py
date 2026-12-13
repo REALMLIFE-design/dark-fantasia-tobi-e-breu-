@@ -30,6 +30,18 @@ class GameplayContracts(unittest.TestCase):
         self.assertNotIn('"HouseSolidWalls"', world)
         self.assertNotIn('"MillHouseCollision"', world)
 
+    def test_all_six_mill_village_houses_share_the_enterable_interior_layout(self):
+        world = self.world
+        mill_builder = world.split('func _build_mill_village() -> void:', 1)[1].split('func _build_', 1)[0]
+        positions = mill_builder.split('var house_positions := [', 1)[1].split(']', 1)[0]
+        self.assertEqual(positions.count('Vector3('), 6)
+        self.assertIn('for i in range(house_positions.size()):', mill_builder)
+        self.assertIn('"MillInteriorFloor"', mill_builder)
+        self.assertIn('doorway_width := 1.2', mill_builder)
+        self.assertIn('"MillInteriorFrontWallCollision"', mill_builder)
+        self.assertNotIn('"MillHouseCollision"', mill_builder)
+
+
     def test_bluetooth_and_usb_controller_has_full_gameplay_mapping(self):
         project = self.project
         for action in ("move_forward", "move_back", "move_left", "move_right"):
