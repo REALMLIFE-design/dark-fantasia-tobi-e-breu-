@@ -1473,9 +1473,46 @@ func _build_mill_village() -> void:
 		var depth := 4.0 + float(i % 2) * 0.55
 		var wall_color := Color("75624b") if i % 2 == 0 else Color("625b4c")
 		_box(house, "StoneFoundation", Vector3(0.0, 0.35, 0.0), Vector3(width + 0.35, 0.7, depth + 0.35), Color("575950"))
-		var walls := _box(house, "TimberAndPlasterWalls", Vector3(0.0, 1.95, 0.0), Vector3(width, 3.2, depth), wall_color)
-		_add_box_collision(house, "MillHouseCollision", Vector3(0.0, 1.95, 0.0), Vector3(width, 3.2, depth))
-		_box(house, "FrontDoor", Vector3(0.0, 1.0, depth * 0.51), Vector3(0.95, 2.0, 0.12), Color("3f3027"))
+		# Abertura central real: o jogador pode atravessar a fachada e explorar
+		# o interior das casas da vila sem carregar outra cena.
+		_box(house, "MillInteriorFloor", Vector3(0.0, 0.12, 0.0), Vector3(width - 0.3, 0.24, depth - 0.3), wall_color.darkened(0.22))
+		var wall_thickness := 0.28
+		var side_wall_size := Vector3(wall_thickness, 3.2, depth)
+		for side in [-1.0, 1.0]:
+			var side_pos := Vector3(side * (width - wall_thickness) * 0.5, 1.75, 0.0)
+			_box(house, "MillInteriorSideWall", side_pos, side_wall_size, wall_color)
+			_add_box_collision(house, "MillInteriorSideWallCollision", side_pos, side_wall_size)
+		var rear_pos := Vector3(0.0, 1.75, -depth * 0.5)
+		var rear_size := Vector3(width, 3.2, wall_thickness)
+		_box(house, "MillInteriorRearWall", rear_pos, rear_size, wall_color)
+		_add_box_collision(house, "MillInteriorRearWallCollision", rear_pos, rear_size)
+		var doorway_width := 1.2
+		var segment_width := (width - doorway_width) * 0.5
+		for side in [-1.0, 1.0]:
+			var segment_pos := Vector3(side * (doorway_width * 0.5 + segment_width * 0.5), 1.75, depth * 0.5)
+			var segment_size := Vector3(segment_width, 3.2, wall_thickness)
+			_box(house, "MillInteriorFrontWall", segment_pos, segment_size, wall_color)
+			_add_box_collision(house, "MillInteriorFrontWallCollision", segment_pos, segment_size)
+		var lintel_pos := Vector3(0.0, 2.92, depth * 0.5)
+		var lintel_size := Vector3(doorway_width, 0.56, wall_thickness)
+		_box(house, "MillDoorwayLintel", lintel_pos, lintel_size, wall_color.darkened(0.12))
+		_add_box_collision(house, "MillDoorwayLintelCollision", lintel_pos, lintel_size)
+		for side in [-1.0, 1.0]:
+			_box(house, "MillTimberDoorFrame", Vector3(side * doorway_width * 0.5, 1.46, depth * 0.5 + 0.04), Vector3(0.16, 2.92, 0.22), Color("49372b"))
+		var bed_pos := Vector3(-width * 0.22, 0.42, -depth * 0.2)
+		_box(house, "MillInteriorBed", bed_pos, Vector3(1.35, 0.62, 1.45), Color("80684f"))
+		_add_box_collision(house, "MillInteriorBedCollision", bed_pos, Vector3(1.35, 0.72, 1.45))
+		var table_pos := Vector3(width * 0.2, 0.48, -depth * 0.12)
+		_box(house, "MillInteriorTable", table_pos, Vector3(0.95, 0.85, 0.78), Color("654a35"))
+		_add_box_collision(house, "MillInteriorTableCollision", table_pos, Vector3(0.95, 0.9, 0.78))
+		_box(house, "MillInteriorChest", Vector3(width * 0.2, 0.38, -depth * 0.39), Vector3(0.78, 0.72, 0.58), Color("765438"))
+		var interior_light := OmniLight3D.new()
+		interior_light.name = "MillInteriorWarmLight"
+		interior_light.position = Vector3(0.0, 2.5, -0.2)
+		interior_light.light_color = Color("e6b879")
+		interior_light.light_energy = 0.38
+		interior_light.omni_range = 4.8
+		house.add_child(interior_light)
 		var roof := _box(house, "SteepRoof", Vector3(0.0, 3.75, 0.0), Vector3(width + 1.0, 0.55, depth + 1.0), Color("704b3e") if i % 2 == 0 else Color("665747"))
 		roof.rotation.z = 0.08 if i % 2 == 0 else -0.08
 		_box(house, "RoofRidge", Vector3(0.0, 4.08, 0.0), Vector3(width + 1.1, 0.25, 0.48), Color("493a32"))
@@ -1558,9 +1595,49 @@ func _build_settlement(settlement_name: String, center: Vector3, title_text: Str
 		root.add_child(house)
 		var w := 4.2 + float(i % 3) * 0.55
 		var d := 4.0 + float(i % 2) * 0.6
-		_box(house, "StoneAndTimberWalls", Vector3(0.0, 1.7, 0.0), Vector3(w, 3.4, d), wall_color)
-		_add_box_collision(house, "HouseSolidWalls", Vector3(0.0, 1.7, 0.0), Vector3(w, 3.4, d))
-		_box(house, "TimberFrontDoor", Vector3(0.0, 1.05, d * 0.51), Vector3(1.05, 2.1, 0.12), Color("49382e"))
+		# Casas principais são realmente exploráveis: paredes separadas deixam uma
+		# abertura de porta contínua, em vez de uma caixa sólida bloqueando a entrada.
+		_box(house, "InteriorStoneFloor", Vector3(0.0, 0.12, 0.0), Vector3(w - 0.3, 0.24, d - 0.3), wall_color.darkened(0.22))
+		var wall_thickness := 0.28
+		var side_wall_size := Vector3(wall_thickness, 3.4, d)
+		for side in [-1.0, 1.0]:
+			var side_wall_pos := Vector3(side * (w - wall_thickness) * 0.5, 1.7, 0.0)
+			_box(house, "InteriorSideWall", side_wall_pos, side_wall_size, wall_color)
+			_add_box_collision(house, "InteriorSideWallCollision", side_wall_pos, side_wall_size)
+		var rear_wall_pos := Vector3(0.0, 1.7, -d * 0.5)
+		var rear_wall_size := Vector3(w, 3.4, wall_thickness)
+		_box(house, "InteriorRearWall", rear_wall_pos, rear_wall_size, wall_color)
+		_add_box_collision(house, "InteriorRearWallCollision", rear_wall_pos, rear_wall_size)
+		var doorway_width := 1.25
+		var front_segment_width := (w - doorway_width) * 0.5
+		for side in [-1.0, 1.0]:
+			var front_segment_pos := Vector3(side * (doorway_width * 0.5 + front_segment_width * 0.5), 1.7, d * 0.5)
+			var front_segment_size := Vector3(front_segment_width, 3.4, wall_thickness)
+			_box(house, "InteriorFrontWall", front_segment_pos, front_segment_size, wall_color)
+			_add_box_collision(house, "InteriorFrontWallCollision", front_segment_pos, front_segment_size)
+		var doorway_lintel_pos := Vector3(0.0, 3.08, d * 0.5)
+		var doorway_lintel_size := Vector3(doorway_width, 0.64, wall_thickness)
+		_box(house, "DoorwayLintel", doorway_lintel_pos, doorway_lintel_size, wall_color.darkened(0.12))
+		_add_box_collision(house, "DoorwayLintelCollision", doorway_lintel_pos, doorway_lintel_size)
+		for side in [-1.0, 1.0]:
+			_box(house, "TimberDoorFrame", Vector3(side * doorway_width * 0.5, 1.48, d * 0.5 + 0.04), Vector3(0.16, 2.96, 0.22), Color("49382e"))
+		# Mobiliário simples, com colisões próprias, dá função ao interior sem
+		# acrescentar outra cena pesada ou alterar o estilo painterly do povoado.
+		var bed_pos := Vector3(-w * 0.22, 0.43, -d * 0.22)
+		_box(house, "InteriorBedFrame", bed_pos, Vector3(1.45, 0.38, 1.55), Color("49382e"))
+		_box(house, "InteriorBedCover", bed_pos + Vector3(0.0, 0.24, 0.0), Vector3(1.34, 0.16, 1.42), Color("8a715c"))
+		_add_box_collision(house, "InteriorBedCollision", bed_pos, Vector3(1.45, 0.75, 1.55))
+		var table_pos := Vector3(w * 0.2, 0.48, -d * 0.12)
+		_box(house, "InteriorTable", table_pos, Vector3(1.0, 0.85, 0.82), Color("654a35"))
+		_add_box_collision(house, "InteriorTableCollision", table_pos, Vector3(1.0, 0.9, 0.82))
+		_box(house, "InteriorChest", Vector3(w * 0.2, 0.38, -d * 0.39), Vector3(0.82, 0.72, 0.62), Color("765438"))
+		var interior_light := OmniLight3D.new()
+		interior_light.name = "InteriorWarmLight"
+		interior_light.position = Vector3(0.0, 2.65, -0.25)
+		interior_light.light_color = Color("e6b879")
+		interior_light.light_energy = 0.42
+		interior_light.omni_range = 5.0
+		house.add_child(interior_light)
 		_box(house, "RoofFront", Vector3(0.0, 3.65, 0.0), Vector3(w + 1.0, 0.45, d + 1.0), roof_color).rotation.z = 0.06 if i % 2 == 0 else -0.06
 		_box(house, "RoofRidge", Vector3(0.0, 4.0, 0.0), Vector3(w + 1.2, 0.28, 0.55), roof_color.darkened(0.18))
 		for side in [-1.0, 1.0]:
