@@ -23,7 +23,12 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('"InteriorBedFrame"', world)
         self.assertIn('"InteriorTable"', world)
         self.assertIn('"InteriorWarmLight"', world)
+        self.assertIn('"MillInteriorFloor"', world)
+        self.assertIn('"MillInteriorFrontWallCollision"', world)
+        self.assertIn('"MillInteriorBed"', world)
+        self.assertIn('"MillInteriorWarmLight"', world)
         self.assertNotIn('"HouseSolidWalls"', world)
+        self.assertNotIn('"MillHouseCollision"', world)
 
     def test_bluetooth_and_usb_controller_has_full_gameplay_mapping(self):
         project = self.project
