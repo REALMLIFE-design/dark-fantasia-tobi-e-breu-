@@ -6374,24 +6374,24 @@ func _load_save() -> void:
 	ashen_relic_ids.sort()
 	ashen_reward_claimed = bool(cfg.get_value("progress", "ashen_reward_claimed", false))
 	echo_crystal_ids.clear()
-	for saved_id in cfg.get_value("progress", "echo_crystal_ids", []):
-		var relic_id := int(saved_id)
-		if relic_id >= 0 and relic_id < 3 and not echo_crystal_ids.has(relic_id):
-			echo_crystal_ids.append(relic_id)
+	for saved_echo_id in cfg.get_value("progress", "echo_crystal_ids", []):
+		var echo_id := int(saved_echo_id)
+		if echo_id >= 0 and echo_id < 3 and not echo_crystal_ids.has(echo_id):
+			echo_crystal_ids.append(echo_id)
 	echo_crystal_ids.sort()
 	echo_crystal_reward_claimed = bool(cfg.get_value("progress", "echo_crystal_reward_claimed", false))
 	ashen_rune_ids.clear()
-	for saved_id in cfg.get_value("progress", "ashen_rune_ids", []):
-		var relic_id := int(saved_id)
-		if relic_id >= 0 and relic_id < 3 and not ashen_rune_ids.has(relic_id):
-			ashen_rune_ids.append(relic_id)
+	for saved_rune_id in cfg.get_value("progress", "ashen_rune_ids", []):
+		var rune_id := int(saved_rune_id)
+		if rune_id >= 0 and rune_id < 3 and not ashen_rune_ids.has(rune_id):
+			ashen_rune_ids.append(rune_id)
 	ashen_rune_ids.sort()
 	ashen_rune_reward_claimed = bool(cfg.get_value("progress", "ashen_rune_reward_claimed", false))
 	silence_sigil_ids.clear()
-	for saved_id in cfg.get_value("progress", "silence_sigil_ids", []):
-		var relic_id := int(saved_id)
-		if relic_id >= 0 and relic_id < 3 and not silence_sigil_ids.has(relic_id):
-			silence_sigil_ids.append(relic_id)
+	for saved_sigil_id in cfg.get_value("progress", "silence_sigil_ids", []):
+		var sigil_id := int(saved_sigil_id)
+		if sigil_id >= 0 and sigil_id < 3 and not silence_sigil_ids.has(sigil_id):
+			silence_sigil_ids.append(sigil_id)
 	silence_sigil_ids.sort()
 	silence_sigil_reward_claimed = bool(cfg.get_value("progress", "silence_sigil_reward_claimed", false))
 	saved_player_hp = int(cfg.get_value("progress", "player_hp", 100))
