@@ -12,6 +12,19 @@ class GameplayContracts(unittest.TestCase):
         cls.enemy = (ROOT / 'scripts/enemy.gd').read_text(encoding='utf-8')
 
 
+    def test_main_settlement_houses_have_walkable_doorways_and_furnished_interiors(self):
+        world = self.world
+        self.assertIn('func _build_settlement(', world)
+        self.assertIn('"InteriorStoneFloor"', world)
+        self.assertIn('"InteriorSideWallCollision"', world)
+        self.assertIn('"InteriorRearWallCollision"', world)
+        self.assertIn('"InteriorFrontWallCollision"', world)
+        self.assertIn('doorway_width := 1.25', world)
+        self.assertIn('"InteriorBedFrame"', world)
+        self.assertIn('"InteriorTable"', world)
+        self.assertIn('"InteriorWarmLight"', world)
+        self.assertNotIn('"HouseSolidWalls"', world)
+
     def test_bluetooth_and_usb_controller_has_full_gameplay_mapping(self):
         project = self.project
         for action in ("move_forward", "move_back", "move_left", "move_right"):
