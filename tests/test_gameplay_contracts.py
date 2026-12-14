@@ -2515,7 +2515,7 @@ class FrontierHuntContracts(unittest.TestCase):
 
     def test_guild_has_a_distinct_three_target_frontier_contract(self):
         self.assertIn('"id": 3, "kind": "FRONTEIRA"', self.world)
-        self.assertIn('"Vigia das Raízes e os dois Corvos Glaciais"', self.world)
+        self.assertIn('Derrote o Vigia das Raízes e os dois Corvos Glaciais', self.world)
         self.assertIn('"FRONTEIRA":', self.world)
         self.assertIn('return "Alvos de fronteira %d/%d"', self.world)
         self.assertIn('frontier_hunt_ids.size() >= int(contract.get("goal", 0))', self.world)
@@ -2525,6 +2525,8 @@ class FrontierHuntContracts(unittest.TestCase):
         self.assertIn('defeated_enemy.name == "Vigia_das_Raizes"', self.world)
         self.assertIn('defeated_enemy.name == "Corvo_Glacial_0"', self.world)
         self.assertIn('defeated_enemy.name == "Corvo_Glacial_1"', self.world)
+        self.assertIn("not frontier_hunt_ids.has(frontier_target_id)", self.world)
+        self.assertIn("frontier_id >= 0 and frontier_id < 3", self.world)
         self.assertIn('cfg.set_value("progress", "frontier_hunt_ids", frontier_hunt_ids)', self.world)
         self.assertIn('cfg.get_value("progress", "frontier_hunt_ids", [])', self.world)
 
