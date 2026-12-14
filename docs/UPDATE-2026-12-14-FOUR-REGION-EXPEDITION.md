@@ -43,6 +43,6 @@ Os três conjuntos de relíquias e suas recompensas vêm da PR #54, agora inclu�
 4. Coordenar a integração com a PR #53, que também altera `scripts/world.gd`.
 5. Só depois considerar merge; preservar a PR #53 e não descartar mudanças concorrentes.
 
-## Correção de bug Android — orientação horizontal
+## Auditoria da orientação Android
 
-A auditoria do preset encontrou um override explícito de orientação retrato em `export_presets.cfg`, apesar de o projeto usar viewport 1280×720 e orientação horizontal. O preset agora usa `screen/orientation=0` (Landscape), alinhado ao enum da Godot 4.3. Foi adicionado um teste de regressão para impedir que o preset volte a forçar retrato.
+O projeto já declara `window/handheld/orientation=0` (Landscape) e viewport 1280×720. A auditoria confirmou que, na Godot 4.3, a orientação efetiva vem dessa configuração do projeto; `screen/orientation` não é uma opção documentada do preset Android. Removemos essa chave antiga/desconhecida do `export_presets.cfg` para evitar configuração enganosa e adicionamos um teste de regressão para manter a orientação horizontal no projeto.
