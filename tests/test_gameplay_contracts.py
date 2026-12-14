@@ -2163,6 +2163,54 @@ class CombatTacticsBreakablesContracts(unittest.TestCase):
         self.assertEqual(self.world.count('"a":"guard"'), 1)
 
 
+class WeekendDungeonExpeditionContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_echo_cave_crystals_are_collectible_and_restore_from_save(self):
+        self.assertIn('"EchoCrystal_%d" % i', self.world)
+        self.assertIn('crystal.visible = not echo_crystal_ids.has(i)', self.world)
+        self.assertIn('"echo_crystal_ids", echo_crystal_ids', self.world)
+        self.assertIn('"echo_crystal_reward_claimed", echo_crystal_reward_claimed', self.world)
+
+    def test_ashen_dungeon_has_three_interactive_runes(self):
+        self.assertIn('"AshenRune_%d" % i', self.world)
+        self.assertIn('rune.visible = not ashen_rune_ids.has(i)', self.world)
+        self.assertIn('"ashen_rune_ids", ashen_rune_ids', self.world)
+        self.assertIn('"ashen_rune_reward_claimed", ashen_rune_reward_claimed', self.world)
+
+    def test_silent_castle_has_three_persistent_silence_sigils(self):
+        self.assertIn('"SilenceSigil_%d" % i', self.world)
+        self.assertIn('sigil.visible = not silence_sigil_ids.has(i)', self.world)
+        self.assertIn('"silence_sigil_ids", silence_sigil_ids', self.world)
+        self.assertIn('"silence_sigil_reward_claimed", silence_sigil_reward_claimed', self.world)
+
+    def test_all_three_expeditions_use_shared_interaction_and_reward_logic(self):
+        for region, prefix, ids, flag in (
+            ("CavernaDoEco", "EchoCrystal", "echo_crystal_ids", "echo_crystal_reward_claimed"),
+            ("MasmorraDasCinzas", "AshenRune", "ashen_rune_ids", "ashen_rune_reward_claimed"),
+            ("CasteloDoSilencio", "SilenceSigil", "silence_sigil_ids", "silence_sigil_reward_claimed"),
+        ):
+            self.assertIn('_interact_expedition_relics("%s", "%s", "%s", "%s"' % (region, prefix, ids, flag), self.world)
+        self.assertIn('func _interact_expedition_relics(', self.world)
+        self.assertIn('func _nearest_expedition_relic_distance(', self.world)
+        self.assertIn('collected_ids.size() >= 3', self.world)
+        self.assertIn('set(claimed_property, true)', self.world)
+
+    def test_expedition_progress_is_optional_and_save_compatible(self):
+        self.assertIn('cfg.set_value("progress", "echo_crystal_ids", echo_crystal_ids)', self.world)
+        self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
+        self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
+        self.assertIn('rune_id < 3 and not ashen_rune_ids.has(rune_id)', self.world)
+        self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
+        self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "silence_sigil_ids", [])', self.world)
+
+
 class CharacterAttributesContracts(unittest.TestCase):
     """Contratos dos atributos de Tobi (08/12/2026): 1 ponto por nível, gasto na página HABILIDADES."""
 
@@ -2310,3 +2358,56 @@ class NpcAffinityGiftContracts(unittest.TestCase):
         self.assertIn('npc_recruit_button.disabled = current_affinity < required_affinity', self.world)
         self.assertIn('const RECRUITABLE_NPCS: Array = [', self.world)
         self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+
+
+class MillVillageRestorationContracts(unittest.TestCase):
+    """Contratos da atualização de 14/12/2026: restauração persistente do moinho."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_three_gears_are_placed_in_the_existing_mill_village(self):
+        self.assertIn('var gear_positions := [Vector3(-10.0, 0.0, -8.0), Vector3(11.0, 0.0, -8.0), Vector3(-2.0, 0.0, 17.0)]', self.world)
+        self.assertIn('gear.name = "MillGear_%d" % i', self.world)
+        self.assertIn('gear.visible = not mill_gear_ids.has(i)', self.world)
+        self.assertIn('gear_mesh.inner_radius = 0.28', self.world)
+
+    def test_gear_collection_is_proximity_based_unique_and_persistent(self):
+        self.assertIn('func _nearest_mill_gear() -> int:', self.world)
+        self.assertIn('if mill_gear_ids.has(gear_id): continue', self.world)
+        self.assertIn('mill_gear_ids.append(gear_id)', self.world)
+        self.assertIn('gear.visible = false', self.world)
+        self.assertIn('cfg.set_value("progress", "mill_gear_ids", mill_gear_ids)', self.world)
+
+    def test_lever_requires_all_three_gears_before_repair(self):
+        self.assertIn('if mill_gear_ids.size() < 3:', self.world)
+        self.assertIn('mill_wheel_repaired = true', self.world)
+        self.assertIn('func _interact_mill_repair() -> bool:', self.world)
+
+    def test_repair_activates_existing_wheel_and_restores_canal_feedback(self):
+        self.assertIn('VilaDoMoinho/WaterMill/WaterWheel', self.world)
+        self.assertIn('active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)', self.world)
+        self.assertIn('canal_material.emission_energy_multiplier = 0.42', self.world)
+
+    def test_repair_reward_is_one_time_and_saved(self):
+        self.assertIn('mill_wheel_reward_claimed := false', self.world)
+        self.assertIn('if not mill_wheel_reward_claimed:', self.world)
+        self.assertIn('cfg.set_value("progress", "mill_wheel_repaired", mill_wheel_repaired)', self.world)
+        self.assertIn('cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)', self.world)
+
+    def test_old_saves_default_to_unrepaired_mill_and_invalid_ids_are_ignored(self):
+        self.assertIn('cfg.get_value("progress", "mill_gear_ids", [])', self.world)
+        self.assertIn('if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):', self.world)
+        self.assertIn('mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3', self.world)
+        self.assertIn('mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired', self.world)
+
+    def test_hud_and_breu_scent_support_the_new_mill_expedition(self):
+        self.assertIn('E: RECOLHER ENGRENAGEM DO MOINHO', self.world)
+        self.assertIn('E: ACIONAR A RODA D\'ÁGUA REPARADA', self.world)
+        self.assertIn('if not mill_gear_ids.has(gear_id):', self.world)
+        self.assertIn('if mill_gear: targets.append(mill_gear)', self.world)
+
+    def test_expedition_helpers_guard_missing_player_reference(self):
+        self.assertIn('if not is_instance_valid(player): return 999.0', self.world)
+        self.assertIn('if not is_instance_valid(player): return false', self.world)

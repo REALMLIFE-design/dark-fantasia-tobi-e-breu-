@@ -191,6 +191,15 @@ var bell_tower_ring_count := 0
 var ancient_waystone_ids: Array[int] = []
 var ashen_relic_ids: Array[int] = []
 var ashen_reward_claimed := false
+var echo_crystal_ids: Array[int] = []
+var echo_crystal_reward_claimed := false
+var ashen_rune_ids: Array[int] = []
+var ashen_rune_reward_claimed := false
+var silence_sigil_ids: Array[int] = []
+var silence_sigil_reward_claimed := false
+var mill_gear_ids: Array[int] = []
+var mill_wheel_repaired := false
+var mill_wheel_reward_claimed := false
 var itch_dungeon_stream_requested := false
 var itch_dungeon_assets_loaded := false
 var nature_models_stream_requested := false
@@ -1535,6 +1544,35 @@ func _build_mill_village() -> void:
 		_box(village, "LanternPost", lamp_position, Vector3(0.16, 3.2, 0.16), Color("44372d"))
 		var lantern := _sphere(village, "LanternGlow", lamp_position + Vector3(0.0, 1.25, 0.0), 0.24, Color("e4b16b"), 0.38)
 		lantern.material_override = _painter_mat(Color("e4b16b"), 7.0, 0.1)
+	# Três engrenagens antigas estão espalhadas pela praça; recolhê-las permite reparar a roda d'água.
+	var gear_positions := [Vector3(-10.0, 0.0, -8.0), Vector3(11.0, 0.0, -8.0), Vector3(-2.0, 0.0, 17.0)]
+	for i in range(gear_positions.size()):
+		var gear := Node3D.new()
+		gear.name = "MillGear_%d" % i
+		gear.position = gear_positions[i]
+		gear.set_meta("collected", mill_gear_ids.has(i))
+		gear.visible = not mill_gear_ids.has(i)
+		village.add_child(gear)
+		var gear_mesh := TorusMesh.new()
+		gear_mesh.inner_radius = 0.28
+		gear_mesh.outer_radius = 0.43
+		gear_mesh.rings = 20
+		gear_mesh.ring_segments = 8
+		var gear_visual := MeshInstance3D.new()
+		gear_visual.name = "GearVisual"
+		gear_visual.mesh = gear_mesh
+		gear_visual.rotation.x = PI * 0.5
+		gear_visual.material_override = _painter_mat(Color("c09a62"), 7.0, 0.16)
+		gear.add_child(gear_visual)
+		var gear_core := _sphere(gear, "GearCore", Vector3.ZERO, 0.13, Color("66503b"), 0.2)
+		gear_core.material_override = _painter_mat(Color("66503b"), 6.0, 0.12)
+	var wheel_lever := Node3D.new()
+	wheel_lever.name = "MillWheelLever"
+	wheel_lever.position = Vector3(5.0, 0.0, -18.0)
+	village.add_child(wheel_lever)
+	_box(wheel_lever, "LeverBase", Vector3(0.0, 0.18, 0.0), Vector3(0.8, 0.36, 0.8), Color("5a5144"))
+	var lever_arm := _box(wheel_lever, "LeverArm", Vector3(0.0, 0.95, 0.0), Vector3(0.16, 1.55, 0.18), Color("b18a58"))
+	lever_arm.rotation.z = -0.28 if mill_wheel_repaired else 0.28
 	_add_region_title("VILA DO MOINHO", center + Vector3(0.0, 10.0, 0.0), Color("e8c99a"))
 
 
@@ -1613,9 +1651,12 @@ func _build_cave_complex() -> void:
 			var wall := _sphere(cave, "CaveInteriorWall", Vector3(side * 9.0, 2.0, -5.0 - float(i) * 7.0), 1.0, Color("394341"), 1.0)
 			wall.scale = Vector3(3.0, 5.0, 4.2)
 	for i in range(6):
-		var crystal := _sphere(cave, "EchoCrystal", Vector3(-5.0 + float(i) * 2.0, 1.3 + float(i % 2), -20.0 - float(i % 3) * 4.0), 0.7, Color("6b9c9b"), 2.8)
+		var crystal_name := "EchoCrystal_%d" % i if i < 3 else "EchoCrystalGlow_%d" % i
+		var crystal := _sphere(cave, crystal_name, Vector3(-5.0 + float(i) * 2.0, 1.3 + float(i % 2), -20.0 - float(i % 3) * 4.0), 0.7, Color("6b9c9b"), 2.8)
 		crystal.scale = Vector3(0.55, 1.6, 0.6)
 		crystal.material_override = _painter_mat(Color("6b9c9b"), 7.0, 0.22)
+		if i < 3:
+			crystal.visible = not echo_crystal_ids.has(i)
 	_add_region_title("CAVERNA DO ECO", Vector3(-220.0, 12.0, -255.0), Color("a9c9c1"))
 
 func _start_itch_dungeon_streaming() -> void:
@@ -1702,6 +1743,12 @@ func _build_ancient_dungeon() -> void:
 			_box(dungeon, "DungeonPillar_%d" % chamber, Vector3(x, 2.6, z - 5.0), Vector3(1.3, 5.2, 1.3), Color("777164"))
 	var altar := _box(dungeon, "AshenAltar", Vector3(0.0, 1.0, -60.0), Vector3(5.0, 2.0, 3.0), Color("71604f"))
 	altar.material_override = _painter_mat(Color("71604f"), 5.0, 0.14)
+	var rune_positions := [Vector3(-7.0, 1.0, -20.0), Vector3(7.0, 1.0, -39.0), Vector3(0.0, 1.0, -58.0)]
+	for i in range(rune_positions.size()):
+		var rune := _sphere(dungeon, "AshenRune_%d" % i, rune_positions[i], 0.82, Color("a27b61"), 1.5)
+		rune.scale = Vector3(0.8, 1.2, 0.8)
+		rune.material_override = _painter_mat(Color("a27b61"), 8.0, 0.2, 13, Color("463b3b"))
+		rune.visible = not ashen_rune_ids.has(i)
 	_add_region_title("MASMORRA DAS CINZAS", Vector3(226.0, 12.0, 94.0), Color("d1b99c"))
 	# O pacote do itch.io é carregado sob demanda quando o jogador chega à masmorra.
 
@@ -1720,6 +1767,12 @@ func _build_royal_castle() -> void:
 			roof.scale = Vector3(1.0, 1.3, 1.0)
 	_box(castle, "CastleGate", Vector3(0.0, 4.0, 10.4), Vector3(8.0, 8.0, 0.5), Color("29292d"))
 	_box(castle, "CastleBridge", Vector3(0.0, 0.3, 20.0), Vector3(12.0, 0.6, 15.0), Color("77746c"))
+	var sigil_positions := [Vector3(-12.0, 1.0, -12.0), Vector3(12.0, 1.0, -12.0), Vector3(0.0, 1.0, 17.0)]
+	for i in range(sigil_positions.size()):
+		var sigil := _sphere(castle, "SilenceSigil_%d" % i, sigil_positions[i], 0.82, Color("8b7f91"), 1.7)
+		sigil.scale = Vector3(0.85, 1.1, 0.85)
+		sigil.material_override = _painter_mat(Color("8b7f91"), 8.0, 0.18, 13, Color("39343f"))
+		sigil.visible = not silence_sigil_ids.has(i)
 	_add_region_title("CASTELO DO SILÊNCIO", Vector3(250.0, 25.0, -300.0), Color("d7b7b5"))
 
 func _build_guild_relics() -> void:
@@ -4960,8 +5013,28 @@ func _process(delta: float) -> void:
 		var relic := get_node_or_null("GuildRelic_%d" % relic_id)
 		if relic and relic.visible:
 			nearest_guild_relic_distance = minf(nearest_guild_relic_distance, player.global_position.distance_to(relic.global_position))
-	if guild_distance < 4.5: prompt_label.text = "E: QUADRO DA GUILDA DOS VIGIAS"
+	var echo_crystal_distance := _nearest_expedition_relic_distance("CavernaDoEco", "EchoCrystal", 3)
+	var ashen_rune_distance := _nearest_expedition_relic_distance("MasmorraDasCinzas", "AshenRune", 3)
+	var silence_sigil_distance := _nearest_expedition_relic_distance("CasteloDoSilencio", "SilenceSigil", 3)
+	var nearest_mill_gear_id := _nearest_mill_gear()
+	var mill_gear_distance := 999.0
+	if nearest_mill_gear_id >= 0:
+		var mill_gear := get_node_or_null("VilaDoMoinho/MillGear_%d" % nearest_mill_gear_id)
+		if mill_gear: mill_gear_distance = player.global_position.distance_to(mill_gear.global_position)
+	var mill_lever := get_node_or_null("VilaDoMoinho/MillWheelLever")
+	var mill_lever_distance := player.global_position.distance_to(mill_lever.global_position) if mill_lever else 999.0
+	if mill_wheel_repaired:
+		var active_wheel := get_node_or_null("VilaDoMoinho/WaterMill/WaterWheel") as Node3D
+		if active_wheel: active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)
+	if mill_gear_distance < 3.5: prompt_label.text = "E: RECOLHER ENGRENAGEM DO MOINHO  •  (%d/3)" % mill_gear_ids.size()
+	elif mill_lever_distance < 4.0 and mill_gear_ids.size() < 3: prompt_label.text = "RODA PARADA — REÚNA AS 3 ENGRENAGENS (%d/3)" % mill_gear_ids.size()
+	elif mill_lever_distance < 4.0 and not mill_wheel_repaired: prompt_label.text = "E: ACIONAR A RODA D'ÁGUA REPARADA"
+	elif mill_lever_distance < 4.0: prompt_label.text = "RODA D'ÁGUA RESTAURADA"
+	elif guild_distance < 4.5: prompt_label.text = "E: QUADRO DA GUILDA DOS VIGIAS"
 	elif nearest_guild_relic_distance < 3.8: prompt_label.text = "E: RECUPERAR SELO ANTIGO"
+	elif echo_crystal_distance < 4.0: prompt_label.text = "E: RECUPERAR CRISTAL DO ECO  •  (%d/3)" % echo_crystal_ids.size()
+	elif ashen_rune_distance < 4.0: prompt_label.text = "E: DECIFRAR RUNA DAS CINZAS  •  (%d/3)" % ashen_rune_ids.size()
+	elif silence_sigil_distance < 4.0: prompt_label.text = "E: RECUPERAR SELO DO SILÊNCIO  •  (%d/3)" % silence_sigil_ids.size()
 	elif nearest < 4.0: prompt_label.text = "E: FALAR COM AZULAN  •  U: FORJAR ESPADA"
 	elif alchemy_distance < 4.0: prompt_label.text = "E: PREPARAR POÇÃO  •  2 ERVAS + 1 ESSÊNCIA"
 	elif herbalist_distance < 4.5: prompt_label.text = "E: FALAR COM NARA  •  POÇÃO: 2 FRAGMENTOS"
@@ -5238,7 +5311,116 @@ func _open_river_chest(chest_id: int) -> void:
 	_update_inventory()
 	_save_game()
 
+func _nearest_expedition_relic_distance(region_path: String, prefix: String, count: int) -> float:
+	if not is_instance_valid(player): return 999.0
+	var nearest_distance := 999.0
+	for relic_id in range(count):
+		var relic := get_node_or_null("%s/%s_%d" % [region_path, prefix, relic_id])
+		if relic and relic.visible:
+			nearest_distance = minf(nearest_distance, player.global_position.distance_to(relic.global_position))
+	return nearest_distance
+
+
+func _interact_expedition_relics(region_path: String, prefix: String, ids_property: String, claimed_property: String, display_name: String, reward_xp: int, reward_shards: int, reward_essence: int, reward_potions: int) -> bool:
+	if not is_instance_valid(player): return false
+	var collected_ids: Array = get(ids_property)
+	for relic_id in range(3):
+		var relic := get_node_or_null("%s/%s_%d" % [region_path, prefix, relic_id])
+		if relic == null or not relic.visible or player.global_position.distance_to(relic.global_position) >= 4.0:
+			continue
+		if not collected_ids.has(relic_id):
+			collected_ids.append(relic_id)
+			collected_ids.sort()
+		relic.visible = false
+		_grant_xp(30)
+		dark_essence += 1
+		if collected_ids.size() >= 3 and not bool(get(claimed_property)):
+			set(claimed_property, true)
+			_grant_xp(reward_xp)
+			shards += reward_shards
+			dark_essence += reward_essence
+			potions += reward_potions
+			toast_label.text = "%s CONCLUÍDA! +%d XP • %d Fragmentos • %d Essências • %d Poções" % [display_name.to_upper(), reward_xp + 90, reward_shards, reward_essence + 3, reward_potions]
+		else:
+			toast_label.text = "%s RECUPERADO (%d/3) • +30 XP • Essência Sombria +1" % [display_name, collected_ids.size()]
+		_update_inventory()
+		_save_game()
+		return true
+	return false
+
+
+func _nearest_mill_gear() -> int:
+	if not is_instance_valid(player): return -1
+	var best_id := -1
+	var best_distance := 3.5
+	for gear_id in range(3):
+		if mill_gear_ids.has(gear_id): continue
+		var gear := get_node_or_null("VilaDoMoinho/MillGear_%d" % gear_id)
+		if gear == null: continue
+		var distance := player.global_position.distance_to(gear.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best_id = gear_id
+	return best_id
+
+
+func _interact_mill_repair() -> bool:
+	var gear_id := _nearest_mill_gear()
+	if gear_id >= 0:
+		var gear := get_node_or_null("VilaDoMoinho/MillGear_%d" % gear_id)
+		if gear == null: return false
+		if not mill_gear_ids.has(gear_id):
+			mill_gear_ids.append(gear_id)
+			mill_gear_ids.sort()
+		gear.visible = false
+		gear.set_meta("collected", true)
+		_grant_xp(20)
+		if mill_gear_ids.size() >= 3:
+			toast_label.text = "AS 3 ENGRENAGENS FORAM RECUPERADAS! Leve-as à alavanca junto ao moinho."
+		else:
+			toast_label.text = "ENGRENAGEM RECUPERADA (%d/3) • +20 XP" % mill_gear_ids.size()
+		_update_inventory()
+		_save_game()
+		return true
+	var lever := get_node_or_null("VilaDoMoinho/MillWheelLever")
+	if lever == null or not is_instance_valid(player) or player.global_position.distance_to(lever.global_position) >= 4.0:
+		return false
+	if mill_gear_ids.size() < 3:
+		toast_label.text = "A roda precisa de três engrenagens. Você recuperou %d/3." % mill_gear_ids.size()
+		return true
+	if mill_wheel_repaired:
+		toast_label.text = "A roda d'água já está funcionando. O moinho voltou a produzir."
+		return true
+	mill_wheel_repaired = true
+	var lever_arm := lever.get_node_or_null("LeverArm") as Node3D
+	if lever_arm: lever_arm.rotation.z = -0.28
+	var canal := get_node_or_null("VilaDoMoinho/MillVillageCanal") as MeshInstance3D
+	if canal:
+		var canal_material := canal.material_override as StandardMaterial3D
+		if canal_material: canal_material.emission_energy_multiplier = 0.42
+	if not mill_wheel_reward_claimed:
+		mill_wheel_reward_claimed = true
+		_grant_xp(100)
+		shards += 3
+		potions += 1
+		toast_label.text = "MOINHO RESTAURADO! A roda voltou a girar. +100 XP • 3 Fragmentos • 1 Poção"
+	else:
+		toast_label.text = "MOINHO RESTAURADO! A água voltou a mover a roda."
+	_update_inventory()
+	_save_game()
+	return true
+
+
 func _interact() -> void:
+	if _interact_mill_repair():
+		return
+	if not is_instance_valid(player): return
+	if _interact_expedition_relics("CavernaDoEco", "EchoCrystal", "echo_crystal_ids", "echo_crystal_reward_claimed", "Ecos da Caverna", 120, 4, 2, 1):
+		return
+	if _interact_expedition_relics("MasmorraDasCinzas", "AshenRune", "ashen_rune_ids", "ashen_rune_reward_claimed", "Runas das Cinzas", 150, 5, 3, 2):
+		return
+	if _interact_expedition_relics("CasteloDoSilencio", "SilenceSigil", "silence_sigil_ids", "silence_sigil_reward_claimed", "Selos do Silêncio", 180, 6, 4, 2):
+		return
 	var final_altar := get_node_or_null("TronoObsidiano/FinalCheckpointAltar")
 	if final_altar and player.global_position.distance_to(final_altar.global_position) < 5.0:
 		if quest_stage < 21:
@@ -6105,6 +6287,15 @@ func _save_game() -> void:
 	cfg.set_value("progress", "ancient_waystone_ids", ancient_waystone_ids)
 	cfg.set_value("progress", "ashen_relic_ids", ashen_relic_ids)
 	cfg.set_value("progress", "ashen_reward_claimed", ashen_reward_claimed)
+	cfg.set_value("progress", "echo_crystal_ids", echo_crystal_ids)
+	cfg.set_value("progress", "echo_crystal_reward_claimed", echo_crystal_reward_claimed)
+	cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)
+	cfg.set_value("progress", "ashen_rune_reward_claimed", ashen_rune_reward_claimed)
+	cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)
+	cfg.set_value("progress", "silence_sigil_reward_claimed", silence_sigil_reward_claimed)
+	cfg.set_value("progress", "mill_gear_ids", mill_gear_ids)
+	cfg.set_value("progress", "mill_wheel_repaired", mill_wheel_repaired)
+	cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)
 	cfg.set_value("progress", "shrine_used", get_node_or_null("OldShrine").get_meta("used", false) if get_node_or_null("OldShrine") else false)
 	# Grava em arquivo temporário e valida antes de substituir o progresso atual.
 	var temp_path := save_path + ".tmp"
@@ -6298,6 +6489,36 @@ func _load_save() -> void:
 			ashen_relic_ids.append(ashen_id)
 	ashen_relic_ids.sort()
 	ashen_reward_claimed = bool(cfg.get_value("progress", "ashen_reward_claimed", false))
+	echo_crystal_ids.clear()
+	for saved_echo_id in cfg.get_value("progress", "echo_crystal_ids", []):
+		var echo_id := int(saved_echo_id)
+		if echo_id >= 0 and echo_id < 3 and not echo_crystal_ids.has(echo_id):
+			echo_crystal_ids.append(echo_id)
+	echo_crystal_ids.sort()
+	echo_crystal_reward_claimed = bool(cfg.get_value("progress", "echo_crystal_reward_claimed", false))
+	ashen_rune_ids.clear()
+	for saved_rune_id in cfg.get_value("progress", "ashen_rune_ids", []):
+		var rune_id := int(saved_rune_id)
+		if rune_id >= 0 and rune_id < 3 and not ashen_rune_ids.has(rune_id):
+			ashen_rune_ids.append(rune_id)
+	ashen_rune_ids.sort()
+	ashen_rune_reward_claimed = bool(cfg.get_value("progress", "ashen_rune_reward_claimed", false))
+	silence_sigil_ids.clear()
+	for saved_sigil_id in cfg.get_value("progress", "silence_sigil_ids", []):
+		var sigil_id := int(saved_sigil_id)
+		if sigil_id >= 0 and sigil_id < 3 and not silence_sigil_ids.has(sigil_id):
+			silence_sigil_ids.append(sigil_id)
+	silence_sigil_ids.sort()
+	silence_sigil_reward_claimed = bool(cfg.get_value("progress", "silence_sigil_reward_claimed", false))
+	mill_gear_ids.clear()
+	var saved_mill_gear_ids: Array = cfg.get_value("progress", "mill_gear_ids", [])
+	for saved_gear_id in saved_mill_gear_ids:
+		var gear_id := int(saved_gear_id)
+		if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):
+			mill_gear_ids.append(gear_id)
+	mill_gear_ids.sort()
+	mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3
+	mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired
 	saved_player_hp = int(cfg.get_value("progress", "player_hp", 100))
 	var checkpoint_x := float(cfg.get_value("progress", "checkpoint_x", 0.0))
 	var checkpoint_z := float(cfg.get_value("progress", "checkpoint_z", 15.0))
@@ -6482,6 +6703,10 @@ func _breu_sniff() -> void:
 		if echo and echo.visible and not river_relic_ids.has(i): targets.append(echo)
 		var seal := get_node_or_null("GuildRelic_%d" % i) as Node3D
 		if seal and seal.visible and not guild_relic_ids.has(i): targets.append(seal)
+	for gear_id in range(3):
+		if not mill_gear_ids.has(gear_id):
+			var mill_gear := get_node_or_null("VilaDoMoinho/MillGear_%d" % gear_id) as Node3D
+			if mill_gear: targets.append(mill_gear)
 	for prop in get_tree().get_nodes_in_group("breakables"):
 		if prop is Node3D: targets.append(prop as Node3D)
 	var marked := 0
