@@ -2534,3 +2534,50 @@ class FrontierHuntContracts(unittest.TestCase):
         self.assertIn('if frontier_hunt_ids.has(0):', self.world)
         self.assertIn('if frontier_hunt_ids.has(i + 1):', self.world)
         self.assertIn('"Caçada das Fronteiras"', self.world)
+
+
+class MainCampaignProgressionRegressionContracts(unittest.TestCase):
+    """Regressões do encadeamento da campanha principal (capítulos I–V)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_campaign_objectives_cover_every_transition_state(self):
+        for stage in range(14, 23):
+            self.assertIn('quest_stage == %d:' % stage, self.world)
+        self.assertIn("Lenda concluída — Tobi e Breu salvaram Azulan", self.world)
+
+    def test_azulan_unlocks_the_forest_and_final_passage_in_order(self):
+        self.assertIn("elif quest_stage == 14:", self.world)
+        self.assertIn("quest_stage = 15", self.world)
+        self.assertIn("elif quest_stage == 17:", self.world)
+        self.assertIn("quest_stage = 18", self.world)
+        self.assertIn("elif quest_stage == 20:", self.world)
+        self.assertIn("quest_stage = 21", self.world)
+        self.assertIn("elif quest_stage == 22:", self.world)
+        self.assertIn("quest_stage = 23", self.world)
+
+    def test_forest_chapter_requires_all_lanterns_and_guardian_blessing(self):
+        self.assertIn("if whisper_lantern_ids.size() == 3:", self.world)
+        self.assertIn("quest_stage = 16", self.world)
+        self.assertIn("whisper_guardian_reward_claimed = true", self.world)
+        self.assertIn("quest_stage = 17", self.world)
+
+    def test_watchers_chapter_requires_anchor_stones_and_three_bell_rings(self):
+        self.assertIn("if ancient_waystone_ids.size() >= 3:", self.world)
+        self.assertIn("bell_tower_ring_count += 1", self.world)
+        self.assertIn("if bell_tower_ring_count >= 3:", self.world)
+        self.assertIn("quest_stage = 20", self.world)
+
+    def test_final_boss_victory_and_return_to_azulan_finish_the_campaign(self):
+        self.assertIn("if quest_stage == 21 and kind == 11:", self.world)
+        self.assertIn("quest_stage = 22", self.world)
+        self.assertIn("final_boss_hp = 0", self.world)
+        self.assertIn("elif quest_stage == 22:", self.world)
+        self.assertIn("quest_stage = 23", self.world)
+        self.assertIn("_play_final_ending()", self.world)
+
+    def test_campaign_stage_is_saved_and_bounded_for_legacy_saves(self):
+        self.assertIn('cfg.set_value("progress", "quest_stage", quest_stage)', self.world)
+        self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
