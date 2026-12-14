@@ -32,7 +32,7 @@ Os três conjuntos de relíquias e suas recompensas vêm da PR #54, agora inclu�
 - Saves antigos recebem valores padrão seguros; IDs inválidos são descartados. A versão do save continua 23.
 
 ## Validação
-- Foram adicionados 8 testes de contrato para colocação, coleta, proximidade, alavanca, animação, save, compatibilidade e Faro de Breu.
+- Foram adicionados 13 testes de contrato adicionais para coleta, proximidade, alavanca, interiores, save, compatibilidade, orientação horizontal, restauração visual e otimização mobile.
 - A execução dos testes e a importação/runtime do Godot 4.3 precisam ser confirmadas pela GitHub Actions desta branch.
 - Não há alegação de exportação APK nem teste em aparelho Android físico nesta etapa.
 
