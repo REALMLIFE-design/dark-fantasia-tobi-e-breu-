@@ -15,12 +15,14 @@ Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: lib
 - **Progressão**: nível a cada 5 derrotas (+20 de vida máxima, cura total).
 - **Economia**: Fragmentos de Alma por onda limpa (2 + nº da onda); poções compradas por 5 fragmentos e curam 30.
 - **Save completo** via `Preferences` (herói, nível, ondas, fragmentos, poções, vitória) com autosave e clamps contra save corrompido.
+- **😈 MODO DEMONINHO** (atualização grande de fim de semana): desbloqueia ao derrotar Breu e fica salvo no save (`demoninho_unlocked`/`demoninho_enabled`). Com ele ativo, os inimigos viram **demônios de verdade** (modelos GLB CC0 da internet — `demon`, `fire_demon` e `ice_demon` do pack codepawl/pixel-atlas-glb, convertidos de meshopt para GLB plano), 15% mais rápidos, +25 de vida e +2 de dano. O HUD ganha ícone de fragmento, ícone de poção, badge de caveira e o título vermelho "MODO DEMONINHO". Atribuição completa em `android/assets/ATTRIBUTION.md`.
+- **Ícones de HUD** recortados dos packs de ícones fornecidos pelo dono do projeto (poção, fragmento, caveira, espada, escudo) — carregamento seguro: ícone ausente não quebra o jogo.
 
 ## Estado honesto
 
 - **Validado no CI**: build `assembleDebug` verde em todas as fatias (workflow `port-libgdx-apk.yml`), APK debug publicado como artifact a cada push/PR.
 - **Não validado em aparelho físico** (diretriz do projeto proíbe teste em dispositivo): comportamento de toque, performance e feltro do jogo precisam de um teste humano no Android.
-- **Próximas fases**: animações dos GLBs, texturas/atlas, Sons/música, histórico da campanha.
+- **Próximas fases**: animações dos GLBs, texturas/atlas, Sons/música, histórico da campanha, seletor para ligar/desligar o Modo Demoninho na tela inicial.
 
 ## Como o APK é gerado
 

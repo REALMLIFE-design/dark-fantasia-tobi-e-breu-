@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2525,7 +2526,7 @@ class PortModelsSliceContracts(unittest.TestCase):
         self.assertIn('PortModels.loadOrBox("models/crab_river.glb"', game)
         self.assertIn('PortModels.loadOrBox("models/wraith_drowned.glb"', game)
         self.assertIn('PortModels.loadOrBox("models/guardian_stag.glb"', game)
-        self.assertIn('new PortEnemy(typeModel,', game)
+        self.assertIn('new PortEnemy(enemyModelFor(type),', game)
         self.assertIn('new PortHero(heroModel);', game)
 
     def test_port_glb_assets_are_shipped_in_apk(self):
@@ -2540,3 +2541,85 @@ class PortModelsSliceContracts(unittest.TestCase):
         game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
         self.assertIn('heroModel.dispose();', game)
         self.assertIn('guardianModel.dispose();', game)
+
+
+class PortDemoninhoUpdateContracts(unittest.TestCase):
+    """Contratos da atualização grande de fim de semana: Modo Demoninho
+    (desbloqueia ao derrotar Breu, demônios CC0 da internet + ícones de HUD
+    recortados dos packs do usuário)."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+        self.assets = ROOT / "port" / "libgdx" / "android" / "assets"
+
+    def test_demon_glb_models_shipped_and_plain(self):
+        import struct
+        for name in ["demon.glb", "fire_demon.glb", "ice_demon.glb"]:
+            path = self.assets / "models" / "demoninho" / name
+            self.assertTrue(path.exists(), f"modelo ausente: {name}")
+            data = path.read_bytes()
+            magic, version, length = struct.unpack("<III", data[:12])
+            self.assertEqual(magic, 0x46546C67, name)
+            self.assertEqual(version, 2, name)
+            self.assertEqual(length, len(data), name)
+            chunk_len, chunk_type = struct.unpack("<II", data[12:20])
+            js = json.loads(data[20:20 + chunk_len].rstrip(b"\x00"))
+            self.assertNotIn("extensionsRequired", js,
+                             f"{name} não pode exigir extensões (gdx-gltf não suporta)")
+        self.assertTrue((self.assets / "models" / "demoninho" / "LICENSE-CC0-codepawl.txt").exists())
+
+    def test_hud_icons_shipped_as_png(self):
+        for name in ["icon_potion.png", "icon_fragment.png", "icon_skull.png",
+                     "icon_sword.png", "icon_shield.png"]:
+            path = self.assets / "icons" / name
+            self.assertTrue(path.exists(), f"ícone ausente: {name}")
+            self.assertEqual(path.read_bytes()[:8], b"\x89PNG\r\n\x1a\n", name)
+
+    def test_port_demoninho_config(self):
+        cfg = (self.port / "PortDemoninho.java").read_text(encoding="utf-8")
+        self.assertIn("public static final float SPEED_MULTIPLIER = 1.15f;", cfg)
+        self.assertIn("public static final int DAMAGE_BONUS = 2;", cfg)
+        self.assertIn("public static final float HP_BONUS = 25f;", cfg)
+        self.assertIn("MODO DEMONINHO", cfg)
+        self.assertIn('"models/demoninho/demon.glb"', cfg)
+        self.assertIn('"models/demoninho/fire_demon.glb"', cfg)
+        self.assertIn('"models/demoninho/ice_demon.glb"', cfg)
+
+    def test_port_icons_loader_safe(self):
+        icons = (self.port / "PortIcons.java").read_text(encoding="utf-8")
+        self.assertIn("public static void load()", icons)
+        self.assertIn("public static void dispose()", icons)
+        self.assertIn('"icons/icon_potion.png"', icons)
+        self.assertIn('"icons/icon_fragment.png"', icons)
+        self.assertIn('"icons/icon_skull.png"', icons)
+        self.assertIn("catch (Exception e)", icons)
+
+    def test_game_wires_demoninho_mode(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        # flag lida do save antes dos spawns e persistida
+        self.assertIn('getBoolean("demoninho_enabled", false)', game)
+        self.assertIn('save.putBoolean("demoninho_enabled", demoninhoEnabled);', game)
+        self.assertIn('save.putBoolean("demoninho_unlocked", breuDefeated);', game)
+        # inimigos usam modelos demônio e stats bonus no modo
+        self.assertIn("private Model enemyModelFor(String type)", game)
+        self.assertIn("PortDemoninho.SPEED_MULTIPLIER", game)
+        self.assertIn("PortDemoninho.HP_BONUS", game)
+        self.assertIn("PortDemoninho.DAMAGE_BONUS", game)
+        self.assertIn("PortDemoninho.HUD_TITLE", game)
+        self.assertIn("PortDemoninho.HUD_TAGLINE", game)
+        # HUD com ícones e badge
+        self.assertIn("hudBatch.draw(PortIcons.skull", game)
+        self.assertIn("hudBatch.draw(PortIcons.fragment", game)
+        self.assertIn("hudBatch.draw(PortIcons.potion", game)
+        self.assertIn("PortIcons.load();", game)
+        # dispose dos modelos demônio (null-safe)
+        self.assertIn("demonGoblinModel.dispose();", game)
+        self.assertIn("demonCorruptedModel.dispose();", game)
+        self.assertIn("demonGuardianModel.dispose();", game)
+        self.assertIn("PortIcons.dispose();", game)
+
+    def test_attribution_documents_cc0_and_user_packs(self):
+        attr = (self.assets / "ATTRIBUTION.md").read_text(encoding="utf-8")
+        self.assertIn("CC0 1.0", attr)
+        self.assertIn("codepawl", attr)
+        self.assertIn("PIXARTS-STORE", attr)
