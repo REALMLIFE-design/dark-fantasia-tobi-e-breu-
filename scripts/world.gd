@@ -5312,6 +5312,7 @@ func _open_river_chest(chest_id: int) -> void:
 	_save_game()
 
 func _nearest_expedition_relic_distance(region_path: String, prefix: String, count: int) -> float:
+	if not is_instance_valid(player): return 999.0
 	var nearest_distance := 999.0
 	for relic_id in range(count):
 		var relic := get_node_or_null("%s/%s_%d" % [region_path, prefix, relic_id])
@@ -5321,6 +5322,7 @@ func _nearest_expedition_relic_distance(region_path: String, prefix: String, cou
 
 
 func _interact_expedition_relics(region_path: String, prefix: String, ids_property: String, claimed_property: String, display_name: String, reward_xp: int, reward_shards: int, reward_essence: int, reward_potions: int) -> bool:
+	if not is_instance_valid(player): return false
 	var collected_ids: Array = get(ids_property)
 	for relic_id in range(3):
 		var relic := get_node_or_null("%s/%s_%d" % [region_path, prefix, relic_id])
@@ -6701,6 +6703,10 @@ func _breu_sniff() -> void:
 		if echo and echo.visible and not river_relic_ids.has(i): targets.append(echo)
 		var seal := get_node_or_null("GuildRelic_%d" % i) as Node3D
 		if seal and seal.visible and not guild_relic_ids.has(i): targets.append(seal)
+	for gear_id in range(3):
+		if not mill_gear_ids.has(gear_id):
+			var mill_gear := get_node_or_null("VilaDoMoinho/MillGear_%d" % gear_id) as Node3D
+			if mill_gear: targets.append(mill_gear)
 	for prop in get_tree().get_nodes_in_group("breakables"):
 		if prop is Node3D: targets.append(prop as Node3D)
 	var marked := 0
