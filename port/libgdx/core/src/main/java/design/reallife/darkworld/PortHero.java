@@ -64,6 +64,7 @@ public class PortHero {
         }
         hp = Math.max(0, hp - amount);
         hurtFlashTimer = 0.18f;
+        PortAudio.play(PortAudio.heroHurt);
         if (hp == 0) {
             fallen = true;
         }

@@ -2664,3 +2664,57 @@ class PortDemoninhoToggleContracts(unittest.TestCase):
         self.assertIn("if (demoninhoUnlocked) {", game)
         self.assertIn('PortDemoninho.HUD_TITLE + (demoninhoEnabled ? ": LIGADO" : ": desligado")', game)
         self.assertIn('" (toque aqui para trocar)"', game)
+
+
+class PortAudioSliceContracts(unittest.TestCase):
+    """Atualiza\u00e7\u00e3o grande de segunda (14/12): \u00e1udio completo do porte com
+    9 sons CC0 1.0 do pack RPG Audio da Kenney \u2014 combate, po\u00e7\u00f5es, ondas,
+    toggle do Modo Demoninho, despertar e derrotar o Breu."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+        self.sounds = ROOT / "port" / "libgdx" / "android" / "assets" / "sounds"
+
+    def test_nine_cc0_ogg_sounds_shipped(self):
+        expected = ["knife_slice.ogg", "chop.ogg", "drop_leather.ogg",
+                    "metal_pot_1.ogg", "handle_coins.ogg", "handle_coins_2.ogg",
+                    "metal_click.ogg", "creak_2.ogg", "book_close.ogg"]
+        for name in expected:
+            path = self.sounds / name
+            self.assertTrue(path.exists(), f"som ausente: {name}")
+            self.assertEqual(path.read_bytes()[:4], b"OggS", name)
+        lic = self.sounds / "LICENSE-CC0-kenney-rpg-audio.txt"
+        self.assertTrue(lic.exists())
+        self.assertIn("CC0 1.0", lic.read_text(encoding="utf-8"))
+
+    def test_port_audio_loader_safe_and_complete(self):
+        audio = (self.port / "PortAudio.java").read_text(encoding="utf-8")
+        self.assertIn("public static void load()", audio)
+        self.assertIn("public static void play(Sound sound)", audio)
+        self.assertIn("if (sound == null)", audio)
+        self.assertIn("catch (Exception e)", audio)
+        self.assertIn("public static void dispose()", audio)
+        for field in ["swordHit", "enemyDown", "heroHurt", "potionDrink",
+                      "potionBuy", "waveCleared", "uiClick", "breuAwaken", "victory"]:
+            self.assertIn(f"public static Sound {field};", audio)
+        for path in ["sounds/knife_slice.ogg", "sounds/chop.ogg", "sounds/drop_leather.ogg",
+                     "sounds/metal_pot_1.ogg", "sounds/handle_coins.ogg", "sounds/handle_coins_2.ogg",
+                     "sounds/metal_click.ogg", "sounds/creak_2.ogg", "sounds/book_close.ogg"]:
+            self.assertIn(f'"{path}"', audio)
+
+    def test_game_wires_all_nine_events(self):
+        game = (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+        self.assertIn("PortAudio.load();", game)
+        self.assertIn("PortAudio.dispose();", game)
+        self.assertIn("PortAudio.play(PortAudio.swordHit);", game)
+        self.assertIn("PortAudio.play(PortAudio.enemyDown);", game)
+        self.assertIn("PortAudio.play(PortAudio.victory);", game)
+        self.assertIn("PortAudio.play(PortAudio.potionBuy);", game)
+        self.assertIn("PortAudio.play(PortAudio.potionDrink);", game)
+        self.assertIn("PortAudio.play(PortAudio.waveCleared);", game)
+        self.assertIn("PortAudio.play(PortAudio.uiClick);", game)
+        self.assertIn("PortAudio.play(PortAudio.breuAwaken);", game)
+
+    def test_hero_hurt_sound_hooked_in_take_damage(self):
+        hero = (self.port / "PortHero.java").read_text(encoding="utf-8")
+        self.assertIn("PortAudio.play(PortAudio.heroHurt);", hero)

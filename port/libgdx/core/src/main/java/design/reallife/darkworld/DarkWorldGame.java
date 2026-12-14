@@ -135,6 +135,7 @@ public class DarkWorldGame extends ApplicationAdapter {
             hudMessage = PortDemoninho.HUD_TITLE + " ATIVO • " + PortDemoninho.HUD_TAGLINE;
         }
         PortIcons.load();
+        PortAudio.load();
 
         hudBatch = new SpriteBatch();
         hudFont = new BitmapFont();
@@ -209,12 +210,15 @@ public class DarkWorldGame extends ApplicationAdapter {
             return;
         }
         target.takeDamage(SWORD_DAMAGE);
+        PortAudio.play(PortAudio.swordHit);
         swordCooldown = SWORD_COOLDOWN;
         if (target.dead) {
+            PortAudio.play(PortAudio.enemyDown);
             defeatedCount++;
             checkLevelUp();
             if (breuAwakened && !breuDefeated && target.elite && waveCount == 10) {
                 breuDefeated = true;
+                PortAudio.play(PortAudio.victory);
                 hudMessage = "BREU FOI DERROTADO! A lenda de Tobi e Breu completa seu ciclo — VITÓRIA!";
             } else {
                 hudMessage = "Criatura corrompida derrotada! Total: " + defeatedCount;
@@ -240,10 +244,12 @@ public class DarkWorldGame extends ApplicationAdapter {
             }
             soulFragments -= POTION_COST;
             potionCount++;
+            PortAudio.play(PortAudio.potionBuy);
             hudMessage = "Poção comprada por " + POTION_COST + " fragmentos!";
         }
         potionCount--;
         hero.hp = Math.min(hero.maxHp, hero.hp + POTION_HEAL);
+        PortAudio.play(PortAudio.potionDrink);
         hudMessage = "Tobi bebeu a poção! Vida: " + hero.hp + "/" + hero.maxHp;
         saveProgress();
     }
@@ -275,6 +281,7 @@ public class DarkWorldGame extends ApplicationAdapter {
             }
             if (!anyAlive && defeatedCount > 0) {
                 waveRespawnTimer = WAVE_RESPAWN_DELAY;
+                PortAudio.play(PortAudio.waveCleared);
                 hudMessage = "Mapa limpo! Próxima onda chegando...";
             }
             return;
@@ -299,6 +306,7 @@ public class DarkWorldGame extends ApplicationAdapter {
                     enemy.maxHp += 300f;
                     enemy.damage += 25;
                     breuAwakened = true;
+                    PortAudio.play(PortAudio.breuAwaken);
                 }
             }
             enemy.revive(ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1]);
@@ -407,6 +415,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private void toggleDemoninho() {
         demoninhoEnabled = !demoninhoEnabled;
         saveProgress();
+        PortAudio.play(PortAudio.uiClick);
         if (demoninhoEnabled) {
             hudMessage = PortDemoninho.HUD_TITLE + " LIGADO! Os demônios chegam na próxima partida. "
                 + PortDemoninho.HUD_TAGLINE;
@@ -643,6 +652,7 @@ public class DarkWorldGame extends ApplicationAdapter {
             demonGuardianModel.dispose();
         }
         PortIcons.dispose();
+        PortAudio.dispose();
         hero.dispose();
         for (PortEnemy enemy : enemies) {
             enemy.dispose();

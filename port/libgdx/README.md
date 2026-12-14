@@ -17,12 +17,14 @@ Porte do Dark World para libGDX, autorizado pelo usuário (escolha do motor: lib
 - **Save completo** via `Preferences` (herói, nível, ondas, fragmentos, poções, vitória) com autosave e clamps contra save corrompido.
 - **😈 MODO DEMONINHO** (atualização grande de fim de semana): desbloqueia ao derrotar Breu e fica salvo no save (`demoninho_unlocked`/`demoninho_enabled`). Com ele ativo, os inimigos viram **demônios de verdade** (modelos GLB CC0 da internet — `demon`, `fire_demon` e `ice_demon` do pack codepawl/pixel-atlas-glb, convertidos de meshopt para GLB plano), 15% mais rápidos, +25 de vida e +2 de dano. O HUD ganha ícone de fragmento, ícone de poção, badge de caveira e o título vermelho "MODO DEMONINHO". Atribuição completa em `android/assets/ATTRIBUTION.md`.
 - **Ícones de HUD** recortados dos packs de ícones fornecidos pelo dono do projeto (poção, fragmento, caveira, espada, escudo) — carregamento seguro: ícone ausente não quebra o jogo.
+- **Seletor ON/OFF do Modo Demoninho** (tarefa diária de segunda): quando o modo está desbloqueado, uma linha no canto superior esquerdo ("MODO DEMONINHO: LIGADO / desligado — toque aqui para trocar") liga/desliga o modo e salva na hora; a troca vale na próxima partida.
+- **🔊 Áudio completo** (atualização grande de segunda): 9 efeitos sonoros CC0 1.0 do pack **RPG Audio da Kenney** (kenney.nl) — golpe de espada, inimigo derrotado, dano no herói, beber/comprar poção, onda limpa, toggle do Modo Demoninho, despertar do Breu e vitória final. Carregamento tolerante (`PortAudio`): som ausente ou falha de áudio nunca quebra o jogo. Atribuição em `android/assets/sounds/LICENSE-CC0-kenney-rpg-audio.txt`.
 
 ## Estado honesto
 
 - **Validado no CI**: build `assembleDebug` verde em todas as fatias (workflow `port-libgdx-apk.yml`), APK debug publicado como artifact a cada push/PR.
 - **Não validado em aparelho físico** (diretriz do projeto proíbe teste em dispositivo): comportamento de toque, performance e feltro do jogo precisam de um teste humano no Android.
-- **Próximas fases**: animações dos GLBs, texturas/atlas, Sons/música, histórico da campanha, seletor para ligar/desligar o Modo Demoninho na tela inicial.
+- **Próximas fases**: animações dos GLBs, texturas/atlas, música/ambiente (os efeitos sonoros já entraram), histórico da campanha.
 
 ## Como o APK é gerado
 
