@@ -2411,3 +2411,40 @@ class MillVillageRestorationContracts(unittest.TestCase):
     def test_expedition_helpers_guard_missing_player_reference(self):
         self.assertIn('if not is_instance_valid(player): return 999.0', self.world)
         self.assertIn('if not is_instance_valid(player): return false', self.world)
+
+
+class EnterableSettlementHouseContracts(unittest.TestCase):
+    """Contratos das casas exploráveis nas três povoações principais."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_main_settlement_houses_have_walkable_doorways_and_furnished_interiors(self):
+        world = self.world
+        self.assertIn('func _build_settlement(', world)
+        self.assertIn('"InteriorStoneFloor"', world)
+        self.assertIn('"InteriorSideWallCollision"', world)
+        self.assertIn('"InteriorRearWallCollision"', world)
+        self.assertIn('"InteriorFrontWallCollision"', world)
+        self.assertIn('doorway_width := 1.25', world)
+        self.assertIn('"InteriorBedFrame"', world)
+        self.assertIn('"InteriorTable"', world)
+        self.assertIn('"InteriorWarmLight"', world)
+        self.assertIn('"MillInteriorFloor"', world)
+        self.assertIn('"MillInteriorFrontWallCollision"', world)
+        self.assertIn('"MillInteriorBed"', world)
+        self.assertIn('"MillInteriorWarmLight"', world)
+        self.assertNotIn('"HouseSolidWalls"', world)
+        self.assertNotIn('"MillHouseCollision"', world)
+
+    def test_all_six_mill_village_houses_share_the_enterable_interior_layout(self):
+        world = self.world
+        mill_builder = world.split('func _build_mill_village() -> void:', 1)[1].split('func _build_', 1)[0]
+        positions = mill_builder.split('var house_positions := [', 1)[1].split(']', 1)[0]
+        self.assertEqual(positions.count('Vector3('), 6)
+        self.assertIn('for i in range(house_positions.size()):', mill_builder)
+        self.assertIn('"MillInteriorFloor"', mill_builder)
+        self.assertIn('doorway_width := 1.2', mill_builder)
+        self.assertIn('"MillInteriorFrontWallCollision"', mill_builder)
+        self.assertNotIn('"MillHouseCollision"', mill_builder)
