@@ -55,7 +55,8 @@ const STORY_CUTSCENES = preload("res://scripts/story_cutscenes.gd")
 const GUILD_CONTRACTS: Array = [
 	{"id": 0, "kind": "CACA", "title": "Contrato de Caça", "desc": "Abata 8 criaturas corrompidas em qualquer região.", "goal": 8, "reward_shards": 4, "reward_essence": 1, "reward_potions": 1, "reputation": 8},
 	{"id": 1, "kind": "COLETA", "title": "Contrato de Coleta", "desc": "Entregue 5 Ervas do Pântano ao quadro da Guilda.", "goal": 5, "herb_cost": 5, "reward_shards": 3, "reward_essence": 0, "reward_potions": 2, "reputation": 8},
-	{"id": 2, "kind": "EXPLORACAO", "title": "Contrato de Exploração", "desc": "Desperte as 3 Pedras-Âncora antigas do interior.", "goal": 3, "reward_shards": 5, "reward_essence": 2, "reward_potions": 0, "reputation": 10}
+	{"id": 2, "kind": "EXPLORACAO", "title": "Contrato de Exploração", "desc": "Desperte as 3 Pedras-Âncora antigas do interior.", "goal": 3, "reward_shards": 5, "reward_essence": 2, "reward_potions": 0, "reputation": 10},
+	{"id": 3, "kind": "FRONTEIRA", "title": "Contrato das Fronteiras", "desc": "Derrote o Vigia das Raízes e os dois Corvos Glaciais nas terras afastadas.", "goal": 3, "reward_shards": 7, "reward_essence": 4, "reward_potions": 2, "reputation": 14}
 ]
 const GUILD_RANKS: Array = [
 	{"name": "Batedor de Novato", "min_reputation": 0},
@@ -156,6 +157,7 @@ var npc_affinity: Dictionary = {}
 var guild_reputation := 0
 var guild_active_contract := -1
 var guild_contract_hunt_count := 0
+var frontier_hunt_ids: Array[int] = []
 var guild_contracts_claimed: Array[int] = []
 var guild_relic_reputation_granted := false
 const NPC_AFFINITY_GIFTS: Array = [
@@ -2918,6 +2920,9 @@ func _build_enemies() -> void:
 	root_warden.set("enemy_kind", 9)
 	add_child(root_warden)
 	enemies.append(root_warden)
+	if frontier_hunt_ids.has(0):
+		root_warden.visible = false
+		root_warden.set_physics_process(false)
 	# Corvos Glaciais rondam os cristais da Montanha Gelada; encontro opcional.
 	for i in range(2):
 		var ice_raven := CharacterBody3D.new()
@@ -2927,6 +2932,9 @@ func _build_enemies() -> void:
 		ice_raven.set("enemy_kind", 10)
 		add_child(ice_raven)
 		enemies.append(ice_raven)
+		if frontier_hunt_ids.has(i + 1):
+			ice_raven.visible = false
+			ice_raven.set_physics_process(false)
 	var final_boss := CharacterBody3D.new()
 	final_boss.set_script(ENEMY_SCRIPT)
 	final_boss.name = "Silencio_Cinzento"
@@ -3853,6 +3861,7 @@ func _show_menu_page(page: String) -> void:
 			_menu_add_progress_row(content, "Cavaleiros Afogados", "Derrote os guardiões do Rio Prateado", river_knights_defeated, 3, Color("7da9ad"))
 			_menu_add_progress_row(content, "Totens Purificados", "Quebre os selos corrompidos do pântano", swamp_totems, 3, Color("c49a62"))
 			_menu_add_progress_row(content, "Lanternas do Bosque", "Acenda as três lanternas dos sussurros", whisper_lantern_ids.size(), 3, Color("83b9a7"))
+			_menu_add_progress_row(content, "Caçada das Fronteiras", "Derrote o Vigia das Raízes e os dois Corvos Glaciais", frontier_hunt_ids.size(), 3, Color("9bb58a"))
 			var blessing_text := "Bênção recebida" if whisper_guardian_reward_claimed else "Converse com o Cervo Guardião após acender as lanternas"
 			_menu_add_card(content, "RECOMPENSA DO BOSQUE", blessing_text)
 			if guild_contract_started:
@@ -4376,6 +4385,8 @@ func _guild_contract_progress_text(contract_id: int) -> String:
 			return "Ervas %d/%d" % [swamp_herbs, int(contract.get("goal", 0))]
 		"EXPLORACAO":
 			return "Pedras-Âncora %d/%d" % [ancient_waystone_ids.size(), int(contract.get("goal", 0))]
+		"FRONTEIRA":
+			return "Alvos de fronteira %d/%d" % [frontier_hunt_ids.size(), int(contract.get("goal", 0))]
 	return ""
 
 
@@ -4390,6 +4401,8 @@ func _guild_contract_ready(contract_id: int) -> bool:
 			return swamp_herbs >= int(contract.get("goal", 0))
 		"EXPLORACAO":
 			return ancient_waystone_ids.size() >= int(contract.get("goal", 0))
+		"FRONTEIRA":
+			return frontier_hunt_ids.size() >= int(contract.get("goal", 0))
 	return false
 
 
@@ -5995,7 +6008,16 @@ func _upgrade_armor() -> void:
 	_save_game()
 
 
-func enemy_defeated(kind: int = 0) -> void:
+func enemy_defeated(kind: int = 0, defeated_enemy: Node3D = null) -> void:
+	var frontier_target_id := -1
+	if kind == 9 and is_instance_valid(defeated_enemy) and defeated_enemy.name == "Vigia_das_Raizes":
+		frontier_target_id = 0
+	elif kind == 10 and is_instance_valid(defeated_enemy):
+		if defeated_enemy.name == "Corvo_Glacial_0": frontier_target_id = 1
+		elif defeated_enemy.name == "Corvo_Glacial_1": frontier_target_id = 2
+	if frontier_target_id >= 0 and not frontier_hunt_ids.has(frontier_target_id):
+		frontier_hunt_ids.append(frontier_target_id)
+		frontier_hunt_ids.sort()
 	if guild_active_contract == 0:
 		guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))
 	if expedition_group_created:
@@ -6070,7 +6092,7 @@ func enemy_defeated(kind: int = 0) -> void:
 		dark_essence += 2
 		swamp_herbs += 1
 		if randf() < 0.35: shards += 1
-		toast_label.text = "VIGIA DAS RAÍZES DERROTADO • +35 XP • 2 Essências Sombrias"
+		toast_label.text = "VIGIA DAS RAÍZES DERROTADO • +35 XP • 2 Essências Sombrias" + (" • Fronteiras %d/3" % frontier_hunt_ids.size() if frontier_target_id >= 0 else "")
 		_update_inventory()
 		_save_game()
 		return
@@ -6078,7 +6100,7 @@ func enemy_defeated(kind: int = 0) -> void:
 		_grant_xp(25)
 		shards += 1
 		dark_essence += 1
-		toast_label.text = "CORVO GLACIAL DERROTADO • +25 XP • Fragmento Rubro +1"
+		toast_label.text = "CORVO GLACIAL DERROTADO • +25 XP • Fragmento Rubro +1" + (" • Fronteiras %d/3" % frontier_hunt_ids.size() if frontier_target_id >= 0 else "")
 		_update_inventory()
 		_save_game()
 		return
@@ -6379,6 +6401,7 @@ func _save_game() -> void:
 	cfg.set_value("progress", "mill_gear_ids", mill_gear_ids)
 	cfg.set_value("progress", "mill_wheel_repaired", mill_wheel_repaired)
 	cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)
+	cfg.set_value("progress", "frontier_hunt_ids", frontier_hunt_ids)
 	cfg.set_value("progress", "shrine_used", get_node_or_null("OldShrine").get_meta("used", false) if get_node_or_null("OldShrine") else false)
 	# Grava em arquivo temporário e valida antes de substituir o progresso atual.
 	var temp_path := save_path + ".tmp"
@@ -6602,6 +6625,12 @@ func _load_save() -> void:
 	mill_gear_ids.sort()
 	mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3
 	mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired
+	frontier_hunt_ids.clear()
+	for saved_frontier_id in cfg.get_value("progress", "frontier_hunt_ids", []):
+		var frontier_id := int(saved_frontier_id)
+		if frontier_id >= 0 and frontier_id < 3 and not frontier_hunt_ids.has(frontier_id):
+			frontier_hunt_ids.append(frontier_id)
+	frontier_hunt_ids.sort()
 	saved_player_hp = int(cfg.get_value("progress", "player_hp", 100))
 	var checkpoint_x := float(cfg.get_value("progress", "checkpoint_x", 0.0))
 	var checkpoint_z := float(cfg.get_value("progress", "checkpoint_z", 15.0))
