@@ -1,0 +1,82 @@
+name: Tarefa diária — Dark World
+
+# Rotina do jogo: todo dia abre uma issue com a tarefa do dia para o
+# agente (Vibe/Claude) executar — atualização pequena em dia de semana e
+# atualização grande de fim de semana. O usuário só precisa abrir a
+# conversa e pedir "faz a tarefa de hoje".
+
+permissions:
+  contents: read
+  issues: write
+
+on:
+  schedule:
+    # 12:00 UTC = 09:00 horário de Brasília (UTC-3)
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: daily-task-dark-world
+  cancel-in-progress: false
+
+jobs:
+  open-task:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Montar e abrir a tarefa do dia
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          DOW=$(date -u +%u)  # 1=segunda ... 7=domingo
+          DAY=$(date -u +%F)
+
+          if [ "$DOW" -ge 6 ]; then
+            TITLE="Atualização grande de fim de semana — Dark World ($DAY)"
+          else
+            TITLE="Tarefa diária — Dark World ($DAY)"
+          fi
+
+          # Não duplica: se já existe issue aberta de hoje, sai
+          if gh issue list --repo "$REPO" --state open --search "in:title $DAY" --limit 1 | grep -q .; then
+            echo "Tarefa de hoje ($TITLE) já existe — nada a fazer."
+            exit 0
+          fi
+
+          if [ "$DOW" -ge 6 ]; then
+            {
+              printf '%s\n' \
+                '## Atualização grande de fim de semana — Dark World' \
+                '' \
+                '## Como executar (agente)' \
+                'Abrir a conversa com o agente e dizer **"faz a tarefa de hoje"**. O agente segue o checklist abaixo e as regras do dossiê Notion (seções 2 e 37–40): nada de apagar conteúdo, backup antes de tudo, só assets originais, testes de contrato, CI verde.' \
+                '' \
+                '## Checklist' \
+                '- [ ] Ler o fim do dossiê Notion (4279e8d9-b181-8182-bf9d-ccc2471fb329) e a pilha port/** para saber o estado atual' \
+                '- [ ] Criar backup/pre-<slug>-<data> + branch nova a partir do topo da pilha' \
+                '- [ ] Entregar uma fatia GRANDE (ex.: mecânica nova fiel ao original, HUD/texturas novas do acervo original, conteúdo de campanha)' \
+                '- [ ] Toda fatia nova entra com testes de contrato novos (python3 -m unittest tests.test_gameplay_contracts)' \
+                '- [ ] Commit + push + PR empilhado (base = topo da pilha) + CI verde' \
+                '- [ ] Atualizar port/libgdx/README.md e registrar seção nova no dossiê Notion' \
+                '- [ ] Reportar em PT-BR com link do PR e o que ficou pendente'
+            } > task-body.md
+          else
+            {
+              printf '%s\n' \
+                '## Tarefa diária — Dark World' \
+                '' \
+                '## Como executar (agente)' \
+                'Abrir a conversa com o agente e dizer **"faz a tarefa de hoje"**. O agente segue o checklist abaixo e as regras do dossiê Notion (seções 2 e 37–40): nada de apagar conteúdo, backup antes de tudo, só assets originais, testes de contrato, CI verde.' \
+                '' \
+                '## Checklist (atualização pequena)' \
+                '- [ ] Rodar python3 -m unittest tests.test_gameplay_contracts (suíte precisa estar 100% verde)' \
+                '- [ ] Conferir o estado da pilha port/** e o fim do dossiê Notion (4279e8d9-b181-8182-bf9d-ccc2471fb329)' \
+                '- [ ] Avançar melhorias pequenas: correção de bug, ajuste de balanceamento, texto/HUD, ou próximo passo documentado' \
+                '- [ ] Backup branch + mudanças aditivas + commit + push + PR empilhado + CI verde' \
+                '- [ ] Registrar seção nova no dossiê Notion' \
+                '- [ ] Reportar em PT-BR com link do PR'
+            } > task-body.md
+          fi
+
+          gh issue create --repo "$REPO" --title "$TITLE" --body-file task-body.md
