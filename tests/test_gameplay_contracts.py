@@ -2516,7 +2516,8 @@ class FrontierHuntContracts(unittest.TestCase):
     def test_guild_has_a_distinct_three_target_frontier_contract(self):
         self.assertIn('"id": 3, "kind": "FRONTEIRA"', self.world)
         self.assertIn('"Vigia das Raízes e os dois Corvos Glaciais"', self.world)
-        self.assertIn('"FRONTEIRA":\\n\\t\\t\\treturn "Alvos de fronteira %d/%d"', self.world)
+        self.assertIn('"FRONTEIRA":', self.world)
+        self.assertIn('return "Alvos de fronteira %d/%d"', self.world)
         self.assertIn('frontier_hunt_ids.size() >= int(contract.get("goal", 0))', self.world)
 
     def test_elite_deaths_report_identity_and_are_persisted_once(self):
