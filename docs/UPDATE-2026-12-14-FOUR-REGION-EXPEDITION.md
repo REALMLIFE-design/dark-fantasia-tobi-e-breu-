@@ -49,3 +49,4 @@ O projeto já declara `window/handheld/orientation=0` (Landscape) e viewport 128
 
 - Correção de restauração: ao carregar um save com o moinho já reparado, o canal também recupera o brilho e a alavanca permanece na posição acionada; não é necessário interagir novamente.
 - Otimização mobile: a roda só atualiza sua rotação quando o jogador está a menos de 90 m do moinho; longe da região, a animação fica suspensa.
+- Correção de acabamento: roda, pás e eixo agora compartilham um único pivô de rotação; antes, apenas o aro girava e as pás ficavam paradas. Foi incluído um teste de regressão para manter o conjunto sincronizado.
