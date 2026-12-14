@@ -5102,7 +5102,7 @@ func _process(delta: float) -> void:
 		if mill_gear: mill_gear_distance = player.global_position.distance_to(mill_gear.global_position)
 	var mill_lever := get_node_or_null("VilaDoMoinho/MillWheelLever")
 	var mill_lever_distance := player.global_position.distance_to(mill_lever.global_position) if mill_lever else 999.0
-	if mill_wheel_repaired:
+	if mill_wheel_repaired and mill_lever_distance < 90.0:
 		var active_wheel := get_node_or_null("VilaDoMoinho/WaterMill/WaterWheel") as Node3D
 		if active_wheel: active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)
 	if mill_gear_distance < 3.5: prompt_label.text = "E: RECOLHER ENGRENAGEM DO MOINHO  •  (%d/3)" % mill_gear_ids.size()
