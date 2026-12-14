@@ -2390,6 +2390,10 @@ class MillVillageRestorationContracts(unittest.TestCase):
         self.assertIn('active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)', self.world)
         self.assertIn('canal_material.emission_energy_multiplier = 0.42', self.world)
 
+    def test_mill_wheel_animation_is_distance_throttled_for_mobile_performance(self):
+        self.assertIn('if mill_wheel_repaired and mill_lever_distance < 90.0:', self.world)
+        self.assertIn('active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)', self.world)
+
     def test_repaired_canal_visual_is_restored_when_the_world_is_rebuilt(self):
         self.assertIn('if mill_wheel_repaired:\n\t\twater_material.emission_energy_multiplier = 0.42', self.world)
         self.assertIn('lever_arm.rotation.z = -0.28 if mill_wheel_repaired else 0.28', self.world)
