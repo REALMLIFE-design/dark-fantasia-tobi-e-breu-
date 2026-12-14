@@ -2599,7 +2599,7 @@ class PortDemoninhoUpdateContracts(unittest.TestCase):
         # flag lida do save antes dos spawns e persistida
         self.assertIn('getBoolean("demoninho_enabled", false)', game)
         self.assertIn('save.putBoolean("demoninho_enabled", demoninhoEnabled);', game)
-        self.assertIn('save.putBoolean("demoninho_unlocked", breuDefeated);', game)
+        self.assertIn('save.putBoolean("demoninho_unlocked", demoninhoUnlocked || breuDefeated);', game)
         # inimigos usam modelos demônio e stats bonus no modo
         self.assertIn("private Model enemyModelFor(String type)", game)
         self.assertIn("PortDemoninho.SPEED_MULTIPLIER", game)
@@ -2623,3 +2623,44 @@ class PortDemoninhoUpdateContracts(unittest.TestCase):
         self.assertIn("CC0 1.0", attr)
         self.assertIn("codepawl", attr)
         self.assertIn("PIXARTS-STORE", attr)
+
+
+class PortDemoninhoToggleContracts(unittest.TestCase):
+    """Tarefa di\u00e1ria (segunda, atualiza\u00e7\u00e3o pequena): seletor ON/OFF do
+    Modo Demoninho no HUD \u2014 s\u00f3 aparece quando desbloqueado, aplica na pr\u00f3xima
+    partida e persiste no save."""
+
+    def setUp(self):
+        self.port = ROOT / "port" / "libgdx" / "core" / "src" / "main" / "java" / "design" / "reallife" / "darkworld"
+
+    def _game(self):
+        return (self.port / "DarkWorldGame.java").read_text(encoding="utf-8")
+
+    def test_tap_on_hud_corner_toggles_when_unlocked(self):
+        game = self._game()
+        # toque no canto superior esquerdo (antes do bot\u00e3o de po\u00e7\u00e3o) s\u00f3 com desbloqueio
+        self.assertIn("if (demoninhoUnlocked && screenX < 300f && screenY < 140f) {", game)
+        self.assertIn("toggleDemoninho();", game)
+
+    def test_toggle_inverts_flag_and_persists(self):
+        game = self._game()
+        self.assertIn("private void toggleDemoninho() {", game)
+        self.assertIn("demoninhoEnabled = !demoninhoEnabled;", game)
+        self.assertIn("saveProgress();", game)
+        self.assertIn("LIGADO! Os dem\u00f4nios chegam na pr\u00f3xima partida.", game)
+        self.assertIn("desligado. Os inimigos normais voltam na pr\u00f3xima partida.", game)
+
+    def test_unlock_flag_saved_and_loaded(self):
+        game = self._game()
+        # persist\u00eancia: unlock mantido (ou conquistado ao derrotar Breu)
+        self.assertIn('save.putBoolean("demoninho_unlocked", demoninhoUnlocked || breuDefeated);', game)
+        self.assertIn('demoninhoUnlocked = save.getBoolean("demoninho_unlocked", demoninhoUnlocked) || breuDefeated;', game)
+        # enable s\u00f3 vale com unlock; create() l\u00ea as duas flags antes do spawn
+        self.assertIn("demoninhoEnabled = demoninhoUnlocked", game)
+        self.assertIn('getBoolean("demoninho_unlocked", false)', game)
+
+    def test_hud_shows_status_line_when_unlocked(self):
+        game = self._game()
+        self.assertIn("if (demoninhoUnlocked) {", game)
+        self.assertIn('PortDemoninho.HUD_TITLE + (demoninhoEnabled ? ": LIGADO" : ": desligado")', game)
+        self.assertIn('" (toque aqui para trocar)"', game)
