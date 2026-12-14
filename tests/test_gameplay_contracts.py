@@ -2367,6 +2367,20 @@ class MillVillageRestorationContracts(unittest.TestCase):
     def setUpClass(cls):
         cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
 
+    def test_water_wheel_rotates_as_one_assembly(self):
+        self.assertIn('wheel_assembly.name = "WaterWheelAssembly"', self.world)
+        self.assertIn('wheel_assembly.add_child(wheel)', self.world)
+        self.assertIn('_box(wheel_assembly, "WaterWheelPaddle_%02d" % i', self.world)
+        self.assertIn('wheel_assembly.add_child(axle)', self.world)
+        self.assertIn('get_node_or_null("VilaDoMoinho/WaterMill/WaterWheelAssembly")', self.world)
+
+class MillVillageRestorationContracts(unittest.TestCase):
+    """Contratos da atualização de 14/12/2026: restauração persistente do moinho."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
     def test_three_gears_are_placed_in_the_existing_mill_village(self):
         self.assertIn('var gear_positions := [Vector3(-10.0, 0.0, -8.0), Vector3(11.0, 0.0, -8.0), Vector3(-2.0, 0.0, 17.0)]', self.world)
         self.assertIn('gear.name = "MillGear_%d" % i', self.world)
