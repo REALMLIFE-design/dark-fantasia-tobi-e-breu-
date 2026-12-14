@@ -1537,6 +1537,10 @@ func _build_mill_village() -> void:
 	mill.name = "WaterMill"
 	mill.position = Vector3(0.0, 0.0, -18.0)
 	village.add_child(mill)
+	# Roda, pás e eixo compartilham o mesmo pivô para girarem como uma peça só.
+	var wheel_assembly := Node3D.new()
+	wheel_assembly.name = "WaterWheelAssembly"
+	mill.add_child(wheel_assembly)
 	_box(mill, "MillBuilding", Vector3(0.0, 2.1, -2.8), Vector3(8.0, 4.2, 6.0), Color("695844"))
 	_box(mill, "MillBuildingRoof", Vector3(0.0, 4.45, -2.8), Vector3(9.0, 0.5, 7.0), Color("594238"))
 	var wheel := MeshInstance3D.new()
@@ -1550,10 +1554,10 @@ func _build_mill_village() -> void:
 	wheel.position = Vector3(0.0, 2.0, 0.35)
 	wheel.rotation.x = PI * 0.5
 	wheel.material_override = _mat(Color("79563a"))
-	mill.add_child(wheel)
+	wheel_assembly.add_child(wheel)
 	for i in range(8):
 		var angle := TAU * float(i) / 8.0
-		var paddle := _box(mill, "WaterWheelPaddle_%02d" % i, Vector3(cos(angle) * 1.56, 2.0 + sin(angle) * 1.56, 0.35), Vector3(0.22, 0.82, 0.16), Color("8a6543"))
+		var paddle := _box(wheel_assembly, "WaterWheelPaddle_%02d" % i, Vector3(cos(angle) * 1.56, 2.0 + sin(angle) * 1.56, 0.35), Vector3(0.22, 0.82, 0.16), Color("8a6543"))
 		paddle.rotation.z = -angle
 	var axle := MeshInstance3D.new()
 	var axle_mesh := CylinderMesh.new()
@@ -1564,7 +1568,7 @@ func _build_mill_village() -> void:
 	axle.position = Vector3(0.0, 2.0, 0.35)
 	axle.rotation.x = PI * 0.5
 	axle.material_override = _mat(Color("49372b"))
-	mill.add_child(axle)
+	wheel_assembly.add_child(axle)
 
 	# Ponte, barracas e iluminação dão identidade própria ao povoado.
 	var bridge := _box(village, "CanalBridge", Vector3(0.0, 0.55, -13.0), Vector3(5.5, 0.28, 4.2), Color("806044"))
@@ -5103,7 +5107,7 @@ func _process(delta: float) -> void:
 	var mill_lever := get_node_or_null("VilaDoMoinho/MillWheelLever")
 	var mill_lever_distance := player.global_position.distance_to(mill_lever.global_position) if mill_lever else 999.0
 	if mill_wheel_repaired and mill_lever_distance < 90.0:
-		var active_wheel := get_node_or_null("VilaDoMoinho/WaterMill/WaterWheel") as Node3D
+		var active_wheel := get_node_or_null("VilaDoMoinho/WaterMill/WaterWheelAssembly") as Node3D
 		if active_wheel: active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)
 	if mill_gear_distance < 3.5: prompt_label.text = "E: RECOLHER ENGRENAGEM DO MOINHO  •  (%d/3)" % mill_gear_ids.size()
 	elif mill_lever_distance < 4.0 and mill_gear_ids.size() < 3: prompt_label.text = "RODA PARADA — REÚNA AS 3 ENGRENAGENS (%d/3)" % mill_gear_ids.size()
