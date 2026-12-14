@@ -2448,3 +2448,16 @@ class EnterableSettlementHouseContracts(unittest.TestCase):
         self.assertIn('doorway_width := 1.2', mill_builder)
         self.assertIn('"MillInteriorFrontWallCollision"', mill_builder)
         self.assertNotIn('"MillHouseCollision"', mill_builder)
+
+
+class AndroidLandscapeExportContracts(unittest.TestCase):
+    """Evita que o preset Android sobrescreva a orientação horizontal do jogo."""
+
+    def test_android_export_preset_forces_landscape(self):
+        preset = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+        project = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn('screen/orientation=0', preset)
+        self.assertNotIn('screen/orientation=1', preset)
+        self.assertIn('window/handheld/orientation=0', project)
+        self.assertIn('window/size/viewport_width=1280', project)
+        self.assertIn('window/size/viewport_height=720', project)
