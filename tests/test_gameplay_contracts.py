@@ -2505,3 +2505,29 @@ class DecemberSmallUpdateContracts(unittest.TestCase):
         self.assertIn("if mill_gear_ids.size() < 3:", helper)
         self.assertIn("if not mill_wheel_reward_claimed:", helper)
         self.assertIn('cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)', self.world)
+
+
+class FrontierHuntContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_guild_has_a_distinct_three_target_frontier_contract(self):
+        self.assertIn('"id": 3, "kind": "FRONTEIRA"', self.world)
+        self.assertIn('"Vigia das Raízes e os dois Corvos Glaciais"', self.world)
+        self.assertIn('"FRONTEIRA":\\n\\t\\t\\treturn "Alvos de fronteira %d/%d"', self.world)
+        self.assertIn('frontier_hunt_ids.size() >= int(contract.get("goal", 0))', self.world)
+
+    def test_elite_deaths_report_identity_and_are_persisted_once(self):
+        self.assertIn('world.enemy_defeated(enemy_kind, self)', self.enemy)
+        self.assertIn('defeated_enemy.name == "Vigia_das_Raizes"', self.world)
+        self.assertIn('defeated_enemy.name == "Corvo_Glacial_0"', self.world)
+        self.assertIn('defeated_enemy.name == "Corvo_Glacial_1"', self.world)
+        self.assertIn('cfg.set_value("progress", "frontier_hunt_ids", frontier_hunt_ids)', self.world)
+        self.assertIn('cfg.get_value("progress", "frontier_hunt_ids", [])', self.world)
+
+    def test_hunted_elites_do_not_respawn_after_loading(self):
+        self.assertIn('if frontier_hunt_ids.has(0):', self.world)
+        self.assertIn('if frontier_hunt_ids.has(i + 1):', self.world)
+        self.assertIn('"Caçada das Fronteiras"', self.world)
