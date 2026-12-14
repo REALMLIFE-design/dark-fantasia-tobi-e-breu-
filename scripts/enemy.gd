@@ -788,7 +788,7 @@ func take_damage(amount: int) -> void:
 		var collision := get_node_or_null("CollisionShape3D")
 		if collision: collision.set_deferred("disabled", true)
 		var world := get_parent()
-		if world.has_method("enemy_defeated"): world.enemy_defeated(enemy_kind)
+		if world.has_method("enemy_defeated"): world.enemy_defeated(enemy_kind, self)
 
 func _cache_hit_flash_materials(node: Node) -> void:
 	if node is MeshInstance3D:
