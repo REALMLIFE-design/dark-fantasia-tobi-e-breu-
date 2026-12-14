@@ -2163,6 +2163,54 @@ class CombatTacticsBreakablesContracts(unittest.TestCase):
         self.assertEqual(self.world.count('"a":"guard"'), 1)
 
 
+class WeekendDungeonExpeditionContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_echo_cave_crystals_are_collectible_and_restore_from_save(self):
+        self.assertIn('"EchoCrystal_%d" % i', self.world)
+        self.assertIn('crystal.visible = not echo_crystal_ids.has(i)', self.world)
+        self.assertIn('"echo_crystal_ids", echo_crystal_ids', self.world)
+        self.assertIn('"echo_crystal_reward_claimed", echo_crystal_reward_claimed', self.world)
+
+    def test_ashen_dungeon_has_three_interactive_runes(self):
+        self.assertIn('"AshenRune_%d" % i', self.world)
+        self.assertIn('rune.visible = not ashen_rune_ids.has(i)', self.world)
+        self.assertIn('"ashen_rune_ids", ashen_rune_ids', self.world)
+        self.assertIn('"ashen_rune_reward_claimed", ashen_rune_reward_claimed', self.world)
+
+    def test_silent_castle_has_three_persistent_silence_sigils(self):
+        self.assertIn('"SilenceSigil_%d" % i', self.world)
+        self.assertIn('sigil.visible = not silence_sigil_ids.has(i)', self.world)
+        self.assertIn('"silence_sigil_ids", silence_sigil_ids', self.world)
+        self.assertIn('"silence_sigil_reward_claimed", silence_sigil_reward_claimed', self.world)
+
+    def test_all_three_expeditions_use_shared_interaction_and_reward_logic(self):
+        for region, prefix, ids, flag in (
+            ("CavernaDoEco", "EchoCrystal", "echo_crystal_ids", "echo_crystal_reward_claimed"),
+            ("MasmorraDasCinzas", "AshenRune", "ashen_rune_ids", "ashen_rune_reward_claimed"),
+            ("CasteloDoSilencio", "SilenceSigil", "silence_sigil_ids", "silence_sigil_reward_claimed"),
+        ):
+            self.assertIn('_interact_expedition_relics("%s", "%s", "%s", "%s"' % (region, prefix, ids, flag), self.world)
+        self.assertIn('func _interact_expedition_relics(', self.world)
+        self.assertIn('func _nearest_expedition_relic_distance(', self.world)
+        self.assertIn('collected_ids.size() >= 3', self.world)
+        self.assertIn('set(claimed_property, true)', self.world)
+
+    def test_expedition_progress_is_optional_and_save_compatible(self):
+        self.assertIn('cfg.set_value("progress", "echo_crystal_ids", echo_crystal_ids)', self.world)
+        self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
+        self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
+        self.assertIn('rune_id < 3 and not ashen_rune_ids.has(rune_id)', self.world)
+        self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
+        self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "silence_sigil_ids", [])', self.world)
+
+
 class CharacterAttributesContracts(unittest.TestCase):
     """Contratos dos atributos de Tobi (08/12/2026): 1 ponto por nível, gasto na página HABILIDADES."""
 
