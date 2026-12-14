@@ -1466,6 +1466,8 @@ func _build_mill_village() -> void:
 	water_material.emission = Color("244d55")
 	water_material.emission_energy_multiplier = 0.18
 	canal.material_override = water_material
+	if mill_wheel_repaired:
+		water_material.emission_energy_multiplier = 0.42
 
 	# Casas assimétricas de madeira e pedra, diferentes das duas cidades existentes.
 	var house_positions := [
