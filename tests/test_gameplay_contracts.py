@@ -2475,3 +2475,33 @@ class AndroidLandscapeExportContracts(unittest.TestCase):
         self.assertIn('window/handheld/orientation=0', project)
         self.assertIn('window/size/viewport_width=1280', project)
         self.assertIn('window/size/viewport_height=720', project)
+
+
+class DecemberSmallUpdateContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_expedition_pickups_require_close_range_and_grant_one_per_press(self):
+        helper = self.world.split("func _interact_expedition_relics(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("player.global_position.distance_to(relic.global_position) >= 4.0", helper)
+        self.assertIn("_grant_xp(30)", helper)
+        self.assertIn("dark_essence += 1", helper)
+        self.assertIn("return true", helper)
+
+    def test_each_expedition_has_distinct_completion_reward_and_one_time_flag(self):
+        expected = (
+            ('"CavernaDoEco", "EchoCrystal"', '120, 4, 2, 1', "echo_crystal_reward_claimed"),
+            ('"MasmorraDasCinzas", "AshenRune"', '150, 5, 3, 2', "ashen_rune_reward_claimed"),
+            ('"CasteloDoSilencio", "SilenceSigil"', '180, 6, 4, 2', "silence_sigil_reward_claimed"),
+        )
+        for region, rewards, flag in expected:
+            self.assertIn(region, self.world)
+            self.assertIn(rewards, self.world)
+            self.assertIn(flag, self.world)
+
+    def test_mill_repair_reward_is_guarded_and_saved(self):
+        helper = self.world.split("func _interact_mill_repair() -> bool:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("if mill_gear_ids.size() < 3:", helper)
+        self.assertIn("if not mill_wheel_reward_claimed:", helper)
+        self.assertIn('cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)', self.world)
