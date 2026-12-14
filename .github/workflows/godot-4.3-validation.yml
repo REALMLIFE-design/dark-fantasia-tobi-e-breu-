@@ -46,4 +46,4 @@ jobs:
         run: /tmp/godot-4.3/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --import --quit
 
       - name: Headless runtime smoke test
-        run: timeout 120s /tmp/godot-4.3/Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 90
+        run: timeout 120s /tmp/godot-4.3/Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 3600
