@@ -80,6 +80,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private boolean breuAwakened = false;
     private boolean breuDefeated = false;
     private boolean demoninhoEnabled = false;
+    private boolean demoninhoUnlocked = false;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -110,8 +111,10 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero = new PortHero(heroModel);
         moveTarget.set(hero.position);
 
-        // Modo Demoninho: flag vem do save antes de qualquer spawn (aditivo).
-        demoninhoEnabled = Gdx.app.getPreferences(SAVE_NAME).getBoolean("demoninho_enabled", false);
+        // Modo Demoninho: flags vêm do save antes de qualquer spawn (aditivo).
+        demoninhoUnlocked = Gdx.app.getPreferences(SAVE_NAME).getBoolean("demoninho_unlocked", false);
+        demoninhoEnabled = demoninhoUnlocked
+            && Gdx.app.getPreferences(SAVE_NAME).getBoolean("demoninho_enabled", false);
 
         goblinModel = PortModels.loadOrBox("models/crab_river.glb", builder, enemyColorFor("Goblin"), 1.0f);
         corruptedModel = PortModels.loadOrBox("models/wraith_drowned.glb", builder, enemyColorFor("Corrompido"), 1.2f);
@@ -170,6 +173,10 @@ public class DarkWorldGame extends ApplicationAdapter {
     }
 
     private void handleTap(float screenX, float screenY) {
+        if (demoninhoUnlocked && screenX < 300f && screenY < 140f) {
+            toggleDemoninho();
+            return;
+        }
         if (screenX > Gdx.graphics.getWidth() - 260f && screenY > Gdx.graphics.getHeight() - 260f) {
             usePotion();
             return;
@@ -397,6 +404,17 @@ public class DarkWorldGame extends ApplicationAdapter {
         return corruptedModel;
     }
 
+    private void toggleDemoninho() {
+        demoninhoEnabled = !demoninhoEnabled;
+        saveProgress();
+        if (demoninhoEnabled) {
+            hudMessage = PortDemoninho.HUD_TITLE + " LIGADO! Os demônios chegam na próxima partida. "
+                + PortDemoninho.HUD_TAGLINE;
+        } else {
+            hudMessage = PortDemoninho.HUD_TITLE + " desligado. Os inimigos normais voltam na próxima partida.";
+        }
+    }
+
     private float enemySpawnSpeedFor(String type) {
         float speed = enemyChaseSpeedFor(type);
         return demoninhoEnabled ? speed * PortDemoninho.SPEED_MULTIPLIER : speed;
@@ -425,7 +443,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("soul_fragments", soulFragments);
         save.putInteger("potion_count", potionCount);
         save.putBoolean("breu_defeated", breuDefeated);
-        save.putBoolean("demoninho_unlocked", breuDefeated);
+        save.putBoolean("demoninho_unlocked", demoninhoUnlocked || breuDefeated);
         save.putBoolean("demoninho_enabled", demoninhoEnabled);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
@@ -462,7 +480,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         soulFragments = Math.max(0, save.getInteger("soul_fragments", 0));
         potionCount = Math.max(0, Math.min(MAX_POTIONS, save.getInteger("potion_count", 0)));
         breuDefeated = save.getBoolean("breu_defeated", false);
-        demoninhoEnabled = save.getBoolean("demoninho_enabled", demoninhoEnabled);
+        demoninhoUnlocked = save.getBoolean("demoninho_unlocked", demoninhoUnlocked) || breuDefeated;
+        demoninhoEnabled = demoninhoUnlocked && save.getBoolean("demoninho_enabled", demoninhoEnabled);
         if (breuDefeated) {
             breuAwakened = true;
         }
@@ -574,6 +593,12 @@ public class DarkWorldGame extends ApplicationAdapter {
         }
         if (demoninhoEnabled && PortIcons.skull != null) {
             hudBatch.draw(PortIcons.skull, Gdx.graphics.getWidth() - 56f, Gdx.graphics.getHeight() - 56f, 32f, 32f);
+        }
+        if (demoninhoUnlocked) {
+            hudFont.setColor(demoninhoEnabled ? new Color(0.85f, 0.15f, 0.15f, 1f) : new Color(0.55f, 0.55f, 0.55f, 1f));
+            hudFont.draw(hudBatch, PortDemoninho.HUD_TITLE + (demoninhoEnabled ? ": LIGADO" : ": desligado")
+                + " (toque aqui para trocar)", 24f, Gdx.graphics.getHeight() - 70f);
+            hudFont.setColor(new Color(0.85f, 0.72f, 0.49f, 1f));
         }
         if (demoninhoEnabled) {
             hudFont.setColor(new Color(0.85f, 0.15f, 0.15f, 1f));
