@@ -2374,13 +2374,6 @@ class MillVillageRestorationContracts(unittest.TestCase):
         self.assertIn('wheel_assembly.add_child(axle)', self.world)
         self.assertIn('get_node_or_null("VilaDoMoinho/WaterMill/WaterWheelAssembly")', self.world)
 
-class MillVillageRestorationContracts(unittest.TestCase):
-    """Contratos da atualização de 14/12/2026: restauração persistente do moinho."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
-
     def test_three_gears_are_placed_in_the_existing_mill_village(self):
         self.assertIn('var gear_positions := [Vector3(-10.0, 0.0, -8.0), Vector3(11.0, 0.0, -8.0), Vector3(-2.0, 0.0, 17.0)]', self.world)
         self.assertIn('gear.name = "MillGear_%d" % i', self.world)
@@ -2400,7 +2393,7 @@ class MillVillageRestorationContracts(unittest.TestCase):
         self.assertIn('func _interact_mill_repair() -> bool:', self.world)
 
     def test_repair_activates_existing_wheel_and_restores_canal_feedback(self):
-        self.assertIn('VilaDoMoinho/WaterMill/WaterWheel', self.world)
+        self.assertIn('VilaDoMoinho/WaterMill/WaterWheelAssembly', self.world)
         self.assertIn('active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)', self.world)
         self.assertIn('canal_material.emission_energy_multiplier = 0.42', self.world)
 
