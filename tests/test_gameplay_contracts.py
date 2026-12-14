@@ -1803,7 +1803,7 @@ class GuildContractReputationContracts(unittest.TestCase):
         self.assertIn('if _guild_contract_ready(guild_active_contract):', self.world)
 
     def test_hunt_contract_counts_defeats_and_collection_consumes_herbs(self):
-        self.assertIn('func enemy_defeated(kind: int = 0) -> void:', self.world)
+        self.assertIn('func enemy_defeated(kind: int = 0, defeated_enemy: Node3D = null) -> void:', self.world)
         self.assertIn('guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))', self.world)
         self.assertIn('swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))', self.world)
 
