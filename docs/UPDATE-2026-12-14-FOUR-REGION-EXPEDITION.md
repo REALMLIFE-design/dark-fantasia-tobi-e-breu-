@@ -46,3 +46,5 @@ Os três conjuntos de relíquias e suas recompensas vêm da PR #54, agora inclu�
 ## Auditoria da orientação Android
 
 O projeto já declara `window/handheld/orientation=0` (Landscape) e viewport 1280×720. A auditoria confirmou que, na Godot 4.3, a orientação efetiva vem dessa configuração do projeto; `screen/orientation` não é uma opção documentada do preset Android. Removemos essa chave antiga/desconhecida do `export_presets.cfg` para evitar configuração enganosa e adicionamos um teste de regressão para manter a orientação horizontal no projeto.
+
+- Correção de restauração: ao carregar um save com o moinho já reparado, o canal também recupera o brilho e a alavanca permanece na posição acionada; não é necessário interagir novamente.
