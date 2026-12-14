@@ -59,6 +59,9 @@ public class DarkWorldGame extends ApplicationAdapter {
     private Model goblinModel;
     private Model corruptedModel;
     private Model guardianModel;
+    private Model demonGoblinModel;
+    private Model demonCorruptedModel;
+    private Model demonGuardianModel;
     private ModelInstance ground;
     private final Array<PortEnemy> enemies = new Array<>();
     private PortHero hero;
@@ -76,6 +79,7 @@ public class DarkWorldGame extends ApplicationAdapter {
     private int potionCount = 0;
     private boolean breuAwakened = false;
     private boolean breuDefeated = false;
+    private boolean demoninhoEnabled = false;
     private float waveRespawnTimer = -1f;
     private final Vector2 joystickOrigin = new Vector2();
     private final Vector2 joystickDirection = new Vector2();
@@ -106,18 +110,28 @@ public class DarkWorldGame extends ApplicationAdapter {
         hero = new PortHero(heroModel);
         moveTarget.set(hero.position);
 
+        // Modo Demoninho: flag vem do save antes de qualquer spawn (aditivo).
+        demoninhoEnabled = Gdx.app.getPreferences(SAVE_NAME).getBoolean("demoninho_enabled", false);
+
         goblinModel = PortModels.loadOrBox("models/crab_river.glb", builder, enemyColorFor("Goblin"), 1.0f);
         corruptedModel = PortModels.loadOrBox("models/wraith_drowned.glb", builder, enemyColorFor("Corrompido"), 1.2f);
         guardianModel = PortModels.loadOrBox("models/guardian_stag.glb", builder, enemyColorFor("Guardião"), 1.6f);
+        if (demoninhoEnabled) {
+            demonGoblinModel = PortModels.loadOrBox(PortDemoninho.MODEL_GOBLIN, builder, enemyColorFor("Goblin"), 1.0f);
+            demonCorruptedModel = PortModels.loadOrBox(PortDemoninho.MODEL_CORROMPIDO, builder, enemyColorFor("Corrompido"), 1.2f);
+            demonGuardianModel = PortModels.loadOrBox(PortDemoninho.MODEL_GUARDIAO, builder, enemyColorFor("Guardião"), 1.6f);
+        }
         for (int i = 0; i < ENEMY_SPAWN_SPOTS.length; i++) {
             String type = ENEMY_TYPES[i];
-            Model typeModel = "Goblin".equals(type) ? goblinModel
-                : "Guardião".equals(type) ? guardianModel : corruptedModel;
-            enemies.add(new PortEnemy(typeModel, ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1],
-                type, enemyTargetHeightFor(type), enemyChaseSpeedFor(type),
-                enemyBaseHpFor(type), enemyBaseDamageFor(type)));
+            enemies.add(new PortEnemy(enemyModelFor(type), ENEMY_SPAWN_SPOTS[i][0], ENEMY_SPAWN_SPOTS[i][1],
+                type, enemyTargetHeightFor(type), enemySpawnSpeedFor(type),
+                enemySpawnHpFor(type), enemySpawnDamageFor(type)));
         }
         loadProgress();
+        if (demoninhoEnabled) {
+            hudMessage = PortDemoninho.HUD_TITLE + " ATIVO • " + PortDemoninho.HUD_TAGLINE;
+        }
+        PortIcons.load();
 
         hudBatch = new SpriteBatch();
         hudFont = new BitmapFont();
@@ -364,6 +378,40 @@ public class DarkWorldGame extends ApplicationAdapter {
         return 8;
     }
 
+    private Model enemyModelFor(String type) {
+        if (demoninhoEnabled) {
+            if ("Goblin".equals(type)) {
+                return demonGoblinModel;
+            }
+            if ("Guardião".equals(type)) {
+                return demonGuardianModel;
+            }
+            return demonCorruptedModel;
+        }
+        if ("Goblin".equals(type)) {
+            return goblinModel;
+        }
+        if ("Guardião".equals(type)) {
+            return guardianModel;
+        }
+        return corruptedModel;
+    }
+
+    private float enemySpawnSpeedFor(String type) {
+        float speed = enemyChaseSpeedFor(type);
+        return demoninhoEnabled ? speed * PortDemoninho.SPEED_MULTIPLIER : speed;
+    }
+
+    private float enemySpawnHpFor(String type) {
+        float hp = enemyBaseHpFor(type);
+        return demoninhoEnabled ? hp + PortDemoninho.HP_BONUS : hp;
+    }
+
+    private int enemySpawnDamageFor(String type) {
+        int damage = enemyBaseDamageFor(type);
+        return demoninhoEnabled ? damage + PortDemoninho.DAMAGE_BONUS : damage;
+    }
+
     private void saveProgress() {
         Preferences save = Gdx.app.getPreferences(SAVE_NAME);
         save.putFloat("hero_hp", (float) hero.hp);
@@ -377,6 +425,8 @@ public class DarkWorldGame extends ApplicationAdapter {
         save.putInteger("soul_fragments", soulFragments);
         save.putInteger("potion_count", potionCount);
         save.putBoolean("breu_defeated", breuDefeated);
+        save.putBoolean("demoninho_unlocked", breuDefeated);
+        save.putBoolean("demoninho_enabled", demoninhoEnabled);
         save.putInteger("enemy_count", enemies.size);
         for (int i = 0; i < enemies.size; i++) {
             PortEnemy enemy = enemies.get(i);
@@ -412,6 +462,7 @@ public class DarkWorldGame extends ApplicationAdapter {
         soulFragments = Math.max(0, save.getInteger("soul_fragments", 0));
         potionCount = Math.max(0, Math.min(MAX_POTIONS, save.getInteger("potion_count", 0)));
         breuDefeated = save.getBoolean("breu_defeated", false);
+        demoninhoEnabled = save.getBoolean("demoninho_enabled", demoninhoEnabled);
         if (breuDefeated) {
             breuAwakened = true;
         }
@@ -514,8 +565,23 @@ public class DarkWorldGame extends ApplicationAdapter {
             hudFont.draw(hudBatch, "(", joystickOrigin.x + joystickDirection.x - 12f,
                 Gdx.graphics.getHeight() - joystickOrigin.y + joystickDirection.y + 12f);
         }
+        if (PortIcons.fragment != null) {
+            hudBatch.draw(PortIcons.fragment, Gdx.graphics.getWidth() - 262f, 64f, 24f, 24f);
+            hudFont.draw(hudBatch, "x" + soulFragments, Gdx.graphics.getWidth() - 232f, 70f);
+        }
+        if (PortIcons.potion != null) {
+            hudBatch.draw(PortIcons.potion, Gdx.graphics.getWidth() - 262f, 28f, 24f, 24f);
+        }
+        if (demoninhoEnabled && PortIcons.skull != null) {
+            hudBatch.draw(PortIcons.skull, Gdx.graphics.getWidth() - 56f, Gdx.graphics.getHeight() - 56f, 32f, 32f);
+        }
+        if (demoninhoEnabled) {
+            hudFont.setColor(new Color(0.85f, 0.15f, 0.15f, 1f));
+            hudFont.draw(hudBatch, PortDemoninho.HUD_TITLE, Gdx.graphics.getWidth() - 220f, Gdx.graphics.getHeight() - 34f);
+            hudFont.setColor(new Color(0.85f, 0.72f, 0.49f, 1f));
+        }
         hudFont.draw(hudBatch, "POÇÃO x" + potionCount + " (" + POTION_COST + " fragmentos)",
-            Gdx.graphics.getWidth() - 240f, 40f);
+            Gdx.graphics.getWidth() - 232f, 40f);
         hudFont.draw(hudBatch, "DARK WORLD \u2022 polegar esquerdo: andar \u2022 toque direito: golpear",
             24f, 24f);
         hudBatch.end();
@@ -542,6 +608,16 @@ public class DarkWorldGame extends ApplicationAdapter {
         goblinModel.dispose();
         corruptedModel.dispose();
         guardianModel.dispose();
+        if (demonGoblinModel != null) {
+            demonGoblinModel.dispose();
+        }
+        if (demonCorruptedModel != null) {
+            demonCorruptedModel.dispose();
+        }
+        if (demonGuardianModel != null) {
+            demonGuardianModel.dispose();
+        }
+        PortIcons.dispose();
         hero.dispose();
         for (PortEnemy enemy : enemies) {
             enemy.dispose();
