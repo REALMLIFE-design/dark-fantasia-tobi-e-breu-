@@ -2633,3 +2633,32 @@ class PortCompleteGameContracts(unittest.TestCase):
         for kept in ["updateWaveRespawn", "updateStory", "saveProgress", "loadProgress",
                      "ENEMY_SPAWN_SPOTS", "PortStory.chapterForWave", "usePotion"]:
             self.assertIn(kept, game)
+
+
+class PortDailyTaskContracts(unittest.TestCase):
+    """Rotina diária: workflow que abre a issue da tarefa do dia (pequena em dia de semana, grande no fim de semana)."""
+
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.workflow = self.root / ".github" / "workflows" / "daily-task.yml"
+
+    def test_daily_task_workflow_exists_and_is_scheduled(self):
+        self.assertTrue(self.workflow.exists())
+        text = self.workflow.read_text(encoding="utf-8")
+        self.assertIn("cron: '0 12 * * *'", text)
+        self.assertIn("workflow_dispatch", text)
+        self.assertIn("issues: write", text)
+
+    def test_daily_task_opens_small_and_weekend_issues(self):
+        text = self.workflow.read_text(encoding="utf-8")
+        self.assertIn("Tarefa diária — Dark World", text)
+        self.assertIn("Atualização grande de fim de semana — Dark World", text)
+        self.assertIn("gh issue create", text)
+        self.assertIn("in:title $DAY", text)  # dedupe por data
+
+    def test_daily_task_checklist_keeps_project_rules(self):
+        text = self.workflow.read_text(encoding="utf-8")
+        self.assertIn("python3 -m unittest tests.test_gameplay_contracts", text)
+        self.assertIn("dossiê Notion", text)
+        self.assertIn("4279e8d9-b181-8182-bf9d-ccc2471fb329", text)
+        self.assertIn("backup/pre-<slug>-<data>", text)
