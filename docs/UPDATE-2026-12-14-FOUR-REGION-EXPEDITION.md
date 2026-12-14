@@ -42,3 +42,7 @@ Os três conjuntos de relíquias e suas recompensas vêm da PR #54, agora inclu�
 3. Revisar a interação da roda e as posições das três engrenagens em runtime.
 4. Coordenar a integração com a PR #53, que também altera `scripts/world.gd`.
 5. Só depois considerar merge; preservar a PR #53 e não descartar mudanças concorrentes.
+
+## Correção de bug Android — orientação horizontal
+
+A auditoria do preset encontrou um override explícito de orientação retrato em `export_presets.cfg`, apesar de o projeto usar viewport 1280×720 e orientação horizontal. O preset agora usa `screen/orientation=0` (Landscape), alinhado ao enum da Godot 4.3. Foi adicionado um teste de regressão para impedir que o preset volte a forçar retrato.
