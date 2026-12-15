@@ -155,7 +155,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('func _upgrade_weapon()', self.world)
         self.assertIn('"weapon_level", weapon_level', self.world)
         self.assertIn('weapon_level = clampi', self.world)
-        self.assertIn('enemy.take_damage(combo_damage)', self.player)
+        self.assertIn('enemy.take_damage(combo_damage, global_position)', self.player)
         self.assertIn('upgrade={"deadzone":0.5', self.project)
 
     def test_inventory_panel_and_keyboard_toggle_exist(self):
