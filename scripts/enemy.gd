@@ -768,7 +768,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, minf(1.0, delta * 8.0))
 	visual.scale = visual.scale.lerp(base_visual_scale * (Vector3(1.12, 0.88, 1.12) if hit_recoil > 0.0 else Vector3.ONE), minf(1.0, delta * 12.0))
 
-func take_damage(amount: int) -> void:
+func take_damage(amount: int, attacker_position: Vector3 = Vector3.ZERO) -> void:
 	if dead: return
 	if enemy_kind == 3 and int(get_parent().get("quest_stage")) < 3: return
 	if enemy_kind == 4 and int(get_parent().get("quest_stage")) < 6: return
@@ -777,6 +777,14 @@ func take_damage(amount: int) -> void:
 	if enemy_kind == 11 and int(get_parent().get("quest_stage")) != 21: return
 	if enemy_kind == 7 and int(get_parent().get("quest_stage")) < 9: return
 	if enemy_kind == 8 and int(get_parent().get("quest_stage")) < 9: return
+	if enemy_kind == 5 and stagger_timer <= 0.0 and attacker_position != Vector3.ZERO:
+		# O escudo do Cavaleiro do Rio protege apenas a frente; quebrar a postura abre a guarda.
+		var attacker_direction := attacker_position - global_position
+		attacker_direction.y = 0.0
+		var shield_forward := -global_basis.z
+		shield_forward.y = 0.0
+		if attacker_direction.length_squared() > 0.001 and shield_forward.normalized().dot(attacker_direction.normalized()) > 0.35:
+			amount = maxi(1, int(round(float(amount) * 0.30)))
 	if stagger_timer > 0.0:
 		amount = int(round(float(amount) * 1.5))
 	hp -= amount
