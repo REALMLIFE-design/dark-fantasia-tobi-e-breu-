@@ -2650,3 +2650,22 @@ class EnemyHitImpactVisualContracts(unittest.TestCase):
         self.assertIn("ring_material.emission_enabled = true", helper)
         self.assertIn('Vector3.ONE * 1.35, 0.22', helper)
         self.assertIn("impact_root.queue_free", helper)
+
+
+class PerfectDodgeCounterContracts(unittest.TestCase):
+    """DW-009: a perfect dodge opens a short counter-attack window."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_only_a_successful_perfect_dodge_opens_the_counter_window(self):
+        perfect_dodge = self.player.split("if dodge_time > 0.0 and not dodge_perfect_used:", 1)[1].split("\n\treturn", 1)[0]
+        self.assertIn("dodge_counter_timer = 1.1", perfect_dodge)
+
+    def test_counter_window_expires_and_is_consumed_by_next_attack(self):
+        self.assertIn("dodge_counter_timer = maxf(0.0, dodge_counter_timer - delta)", self.player)
+        self.assertIn("var counter_multiplier := 1.35 if dodge_counter_timer > 0.0 else 1.0", self.player)
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
+        self.assertIn("dodge_counter_timer = 0.0", attack)
+        self.assertIn("multipliers[combo_step - 1] * counter_multiplier", attack)
