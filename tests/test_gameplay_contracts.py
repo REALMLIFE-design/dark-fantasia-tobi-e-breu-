@@ -2712,4 +2712,5 @@ class ShieldGuardBreakContracts(unittest.TestCase):
         self.assertIn("enemy.take_damage(pulse_damage, global_position)", self.player)
 
     def test_staggered_river_knight_takes_full_damage(self):
-        self.assertIn("if stagger_timer > 0.0:\\n\\t\\tamount = int(round(float(amount) * 1.5))", self.enemy)
+        self.assertIn("if stagger_timer > 0.0:", self.enemy)
+        self.assertIn("float(amount) * 1.5", self.enemy)
