@@ -2612,3 +2612,21 @@ class SpecialRegionCollisionContracts(unittest.TestCase):
         self.assertIn("StaticBody3D.new()", helper)
         self.assertIn("CollisionShape3D.new()", helper)
         self.assertIn("BoxShape3D.new()", helper)
+
+
+class SwordImpactVisualRegressionContracts(unittest.TestCase):
+    """Keeps the sword's mobile attack feedback visible and tied to the attack window."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_sword_slash_trail_is_created_with_emissive_material(self):
+        self.assertIn('attack_slash.name = "SwordSlashTrail"', self.player)
+        self.assertIn("slash_material.emission_enabled = true", self.player)
+        self.assertIn("attack_visual.add_child(attack_slash)", self.player)
+
+    def test_sword_slash_trail_only_appears_during_attack_window(self):
+        self.assertIn("attack_slash.visible = true", self.player)
+        self.assertIn("attack_slash.visible = false", self.player)
+        self.assertIn("var slash_phase := 1.0 - attack_flash / 0.28", self.player)
