@@ -43,6 +43,7 @@ var pulse_material: StandardMaterial3D
 var pulse_visual_timer := 0.0
 var parry_window := 0.0
 var parry_cooldown := 0.0
+var aerial_attack_landing_pending := false
 const STAMINA_REGEN_DELAY := 0.65
 var stamina_regen_bonus := 0.0  # atributo Fôlego (definido pelo mundo)
 var stamina_regen_delay := 0.0
@@ -319,7 +320,10 @@ func _physics_process(delta: float) -> void:
 		velocity.x = dodge_direction.x * 12.5
 		velocity.z = dodge_direction.z * 12.5
 	move_and_slide()
-	if not was_on_floor and is_on_floor(): landing_time = 0.16
+	if not was_on_floor and is_on_floor():
+		landing_time = 0.16
+		if aerial_attack_landing_pending:
+			_resolve_aerial_attack_landing()
 	# Procedural animation state machine: idle, walk/run, jump, land, dodge, attack, hit and defeat.
 	var planar_speed := Vector2(velocity.x, velocity.z).length()
 	var moving := planar_speed > 0.35
@@ -445,6 +449,9 @@ func do_attack() -> void:
 	attack_cooldown = 0.40 if combo_step == 3 else 0.48
 	_spend_stamina(8.0)
 	attack_flash = 0.28
+	if not is_on_floor():
+		aerial_attack_landing_pending = true
+		velocity.y = minf(velocity.y, -2.8)
 	var multipliers := [1.0, 1.25, 1.65]
 	var counter_multiplier := 1.35 if dodge_counter_timer > 0.0 else 1.0
 	var combo_damage := int(round(float(attack_damage) * multipliers[combo_step - 1] * counter_multiplier))
@@ -463,6 +470,44 @@ func do_attack() -> void:
 				enemy.try_interrupt_attack()
 			if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
 	_hit_breakables(forward, 2.4)
+
+
+func _resolve_aerial_attack_landing() -> void:
+	# Aerial strikes finish with a compact ground impact; the normal combo remains unchanged.
+	aerial_attack_landing_pending = false
+	var impact_damage := maxi(1, int(round(float(attack_damage) * 0.75)))
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(enemy) or enemy.get("dead") == true:
+			continue
+		var offset: Vector3 = enemy.global_position - global_position
+		var flat := Vector3(offset.x, 0.0, offset.z)
+		if flat.length() <= 2.35:
+			enemy.take_damage(impact_damage, global_position)
+			if enemy.has_method("add_poise_damage"):
+				enemy.add_poise_damage(22.0)
+	_hit_breakables(Vector3.ZERO, 2.35)
+	var impact := MeshInstance3D.new()
+	impact.name = "AerialLandingImpact"
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.75
+	ring_mesh.outer_radius = 1.0
+	ring_mesh.ring_segments = 24
+	impact.mesh = ring_mesh
+	impact.position.y = 0.12
+	impact.rotation.x = PI * 0.5
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.72, 0.62, 0.43, 0.82)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_enabled = true
+	material.emission = Color(0.46, 0.30, 0.16)
+	material.emission_energy_multiplier = 1.0
+	impact.material_override = material
+	add_child(impact)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(impact, "scale", Vector3.ONE * 2.2, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(material, "albedo_color", Color(0.72, 0.62, 0.43, 0.0), 0.24)
+	tween.chain().tween_callback(impact.queue_free)
 
 
 func _create_shadow_pulse_visual() -> void:
