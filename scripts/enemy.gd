@@ -586,6 +586,21 @@ func add_poise_damage(amount: float) -> void:
 	if poise <= 0.0:
 		_enter_stagger(1.1 if enemy_kind >= 3 else 1.6)
 
+
+func try_interrupt_attack() -> bool:
+	# Light first strikes can stop a wind-up from smaller enemies, not elites or bosses.
+	if dead or stagger_timer > 0.0 or attack_windup_timer <= 0.0:
+		return false
+	if enemy_kind not in [0, 1, 2, 7, 8, 9, 10]:
+		return false
+	attack_windup_timer = 0.0
+	attack_pose = 0.0
+	attack_timer = maxf(attack_timer, 0.55)
+	if is_instance_valid(attack_telegraph):
+		attack_telegraph.visible = false
+	hit_recoil = maxf(hit_recoil, 0.12)
+	return true
+
 func _enter_stagger(duration: float) -> void:
 	stagger_timer = duration
 	attack_windup_timer = 0.0
