@@ -2691,3 +2691,25 @@ class LightStrikeInterruptContracts(unittest.TestCase):
         self.assertIn("attack_windup_timer = 0.0", helper)
         self.assertIn("attack_telegraph.visible = false", helper)
         self.assertIn("return true", helper)
+
+
+class ShieldGuardBreakContracts(unittest.TestCase):
+    """DW-011: the River Knight's frontal shield reduces damage until posture breaks."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_only_river_knight_uses_front_facing_shield_reduction(self):
+        self.assertIn("func take_damage(amount: int, attacker_position: Vector3 = Vector3.ZERO)", self.enemy)
+        self.assertIn("enemy_kind == 5 and stagger_timer <= 0.0", self.enemy)
+        self.assertIn("shield_forward.normalized().dot(attacker_direction.normalized()) > 0.35", self.enemy)
+        self.assertIn("float(amount) * 0.30", self.enemy)
+
+    def test_player_melee_and_shadow_pulse_provide_attacker_position(self):
+        self.assertIn("enemy.take_damage(combo_damage, global_position)", self.player)
+        self.assertIn("enemy.take_damage(pulse_damage, global_position)", self.player)
+
+    def test_staggered_river_knight_takes_full_damage(self):
+        self.assertIn("if stagger_timer > 0.0:\\n\\t\\tamount = int(round(float(amount) * 1.5))", self.enemy)
