@@ -41,6 +41,9 @@ var stagger_timer := 0.0
 var stagger_marker: MeshInstance3D
 var crab_claws: Array[Node3D] = []
 var ice_wings: Array[Node3D] = []
+var enemy_knockback_velocity := Vector3.ZERO
+var enemy_knockback_timer := 0.0
+var breakable_impact_cooldown := 0.0
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -659,6 +662,8 @@ func _physics_process(delta: float) -> void:
 	if enemy_kind == 7 and int(get_parent().get("quest_stage")) < 9: return
 	if enemy_kind == 8 and int(get_parent().get("quest_stage")) < 9: return
 	idle_time += delta
+	enemy_knockback_timer = maxf(0.0, enemy_knockback_timer - delta)
+	breakable_impact_cooldown = maxf(0.0, breakable_impact_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)
 	attack_pose = maxf(0.0, attack_pose - delta)
 	hit_flash = maxf(0.0, hit_flash - delta)
@@ -713,8 +718,24 @@ func _physics_process(delta: float) -> void:
 		crab_lunge_velocity = crab_lunge_velocity.lerp(Vector3.ZERO, delta * 8.0)
 	else:
 		crab_lunge_velocity = Vector3.ZERO
+	if enemy_knockback_timer > 0.0:
+		velocity.x = enemy_knockback_velocity.x
+		velocity.z = enemy_knockback_velocity.z
+		enemy_knockback_velocity = enemy_knockback_velocity.lerp(Vector3.ZERO, delta * 7.0)
+	else:
+		enemy_knockback_velocity = Vector3.ZERO
 	if not is_on_floor(): velocity.y -= 18.0 * delta
 	move_and_slide()
+	if breakable_impact_cooldown <= 0.0:
+		for collision_index in range(get_slide_collision_count()):
+			var impact := get_slide_collision(collision_index)
+			var collider := impact.get_collider()
+			if is_instance_valid(collider) and collider.is_in_group("breakables"):
+				var world := get_parent()
+				if world and world.has_method("hit_breakable"):
+					world.hit_breakable(collider)
+					breakable_impact_cooldown = 0.28
+					break
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.25 and not winding_up
 	var gait := sin(idle_time * (9.0 if moving else 1.8) + phase) if moving else 0.0
 	visual.position.y = (sin(idle_time * 2.4 + phase) * 0.13 if enemy_kind == 7 else (sin(idle_time * 3.1 + phase) * 0.16 if enemy_kind == 10 else absf(gait) * (0.055 if moving else 0.012) + sin(idle_time * 2.0 + phase) * 0.012))
@@ -802,6 +823,7 @@ func take_damage(amount: int, attacker_position: Vector3 = Vector3.ZERO) -> void
 		if get_parent().has_method("final_boss_health_changed"):
 			get_parent().final_boss_health_changed(maxi(0, hp), 1200)
 	hit_recoil = 0.16
+	_apply_hit_knockback(attacker_position)
 	visual.scale = Vector3(1.12,0.88,1.12)
 	if hp <= 0:
 		dead = true
@@ -813,6 +835,17 @@ func take_damage(amount: int, attacker_position: Vector3 = Vector3.ZERO) -> void
 		if collision: collision.set_deferred("disabled", true)
 		var world := get_parent()
 		if world.has_method("enemy_defeated"): world.enemy_defeated(enemy_kind, self)
+
+func _apply_hit_knockback(attacker_position: Vector3) -> void:
+	# Empurrão curto para inimigos comuns; chefes e elites pesados mantêm a própria massa.
+	if enemy_kind in [3, 4, 6, 11] or attacker_position == Vector3.ZERO:
+		return
+	var push_direction := global_position - attacker_position
+	push_direction.y = 0.0
+	if push_direction.length_squared() <= 0.001:
+		return
+	enemy_knockback_velocity = push_direction.normalized() * 5.0
+	enemy_knockback_timer = 0.18
 
 func _cache_hit_flash_materials(node: Node) -> void:
 	if node is MeshInstance3D:
