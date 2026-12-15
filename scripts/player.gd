@@ -460,11 +460,13 @@ func do_attack() -> void:
 	if world and world.has_method("combat_combo_changed"):
 		world.combat_combo_changed(combo_step)
 	var forward := global_basis.z
+	var connected_enemy_hit := false
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.get("dead") == true: continue
 		var offset: Vector3 = enemy.global_position - global_position
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 2.65 and (flat.length() < 0.01 or forward.dot(flat.normalized()) > 0.18):
+			connected_enemy_hit = true
 			var finisher_used := false
 			if combo_step == 3 and enemy.has_method("try_contextual_finisher"):
 				finisher_used = enemy.try_contextual_finisher(combo_damage, global_position)
@@ -475,6 +477,10 @@ func do_attack() -> void:
 				if enemy.has_method("add_poise_damage"):
 					enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
 	_hit_breakables(forward, 2.4)
+	# A grounded swing that misses leaves a short recovery gap; aerial attacks resolve on landing.
+	if not connected_enemy_hit and is_on_floor():
+		attack_cooldown += 0.16
+		combo_timer = minf(combo_timer, 0.72)
 
 
 func _resolve_aerial_attack_landing() -> void:
