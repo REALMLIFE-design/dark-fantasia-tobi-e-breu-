@@ -23,6 +23,7 @@ var invulnerable := 0.0
 var stamina := 100.0
 var dodge_cooldown := 0.0
 var dodge_time := 0.0
+var dodge_counter_timer := 0.0
 var dodge_direction := Vector3.ZERO
 var camera_yaw_offset := 0.0
 var camera_sensitivity := 0.006
@@ -288,6 +289,7 @@ func _physics_process(delta: float) -> void:
 		do_shadow_pulse()
 	dodge_cooldown = maxf(0.0, dodge_cooldown-delta)
 	dodge_time = maxf(0.0, dodge_time-delta)
+	dodge_counter_timer = maxf(0.0, dodge_counter_timer - delta)
 	stamina_regen_delay = maxf(0.0, stamina_regen_delay - delta)
 	if stamina_regen_delay <= 0.0:
 		stamina = minf(100.0, stamina + (16.0 + stamina_regen_bonus) * delta)
@@ -444,7 +446,10 @@ func do_attack() -> void:
 	_spend_stamina(8.0)
 	attack_flash = 0.28
 	var multipliers := [1.0, 1.25, 1.65]
-	var combo_damage := int(round(float(attack_damage) * multipliers[combo_step - 1]))
+	var counter_multiplier := 1.35 if dodge_counter_timer > 0.0 else 1.0
+	var combo_damage := int(round(float(attack_damage) * multipliers[combo_step - 1] * counter_multiplier))
+	if dodge_counter_timer > 0.0:
+		dodge_counter_timer = 0.0
 	if world and world.has_method("combat_combo_changed"):
 		world.combat_combo_changed(combo_step)
 	var forward := global_basis.z
@@ -585,6 +590,7 @@ func take_damage(amount: int) -> void:
 		if dodge_time > 0.0 and not dodge_perfect_used:
 			dodge_perfect_used = true
 			perfect_dodge_flash = 0.22
+			dodge_counter_timer = 1.1
 			stamina = minf(100.0, stamina + 10.0)
 			if world and world.has_method("player_perfect_dodge"):
 				world.player_perfect_dodge()
