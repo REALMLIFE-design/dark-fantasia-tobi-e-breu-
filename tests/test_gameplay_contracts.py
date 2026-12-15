@@ -2630,3 +2630,23 @@ class SwordImpactVisualRegressionContracts(unittest.TestCase):
         self.assertIn("attack_slash.visible = true", self.player)
         self.assertIn("attack_slash.visible = false", self.player)
         self.assertIn("var slash_phase := 1.0 - attack_flash / 0.28", self.player)
+
+
+class EnemyHitImpactVisualContracts(unittest.TestCase):
+    """Checks the brief low-cost impact feedback spawned on successful hits."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_damage_handler_spawns_impact_ring_with_existing_hit_feedback(self):
+        self.assertIn("_spawn_hit_impact_ring()", self.enemy)
+        self.assertIn('hit_flash = 0.14', self.enemy)
+        self.assertIn('hit_recoil = 0.16', self.enemy)
+
+    def test_impact_ring_is_emissive_transient_and_freed(self):
+        helper = self.enemy.split("func _spawn_hit_impact_ring() -> void:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn('ring.name = "ImpactFlash"', helper)
+        self.assertIn("ring_material.emission_enabled = true", helper)
+        self.assertIn('Vector3.ONE * 1.35, 0.22', helper)
+        self.assertIn("impact_root.queue_free", helper)
