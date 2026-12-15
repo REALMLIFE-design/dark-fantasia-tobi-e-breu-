@@ -16,12 +16,14 @@ var armor_level := 0
 var attack_flash := 0.0
 var hit_targets: Array[Node] = []
 var attack_visual: Node3D
+var attack_slash: MeshInstance3D
 var cat: Node3D
 var anim_time := 0.0
 var invulnerable := 0.0
 var stamina := 100.0
 var dodge_cooldown := 0.0
 var dodge_time := 0.0
+var dodge_counter_timer := 0.0
 var dodge_direction := Vector3.ZERO
 var camera_yaw_offset := 0.0
 var camera_sensitivity := 0.006
@@ -41,6 +43,7 @@ var pulse_material: StandardMaterial3D
 var pulse_visual_timer := 0.0
 var parry_window := 0.0
 var parry_cooldown := 0.0
+var aerial_attack_landing_pending := false
 const STAMINA_REGEN_DELAY := 0.65
 var stamina_regen_bonus := 0.0  # atributo Fôlego (definido pelo mundo)
 var stamina_regen_delay := 0.0
@@ -62,6 +65,7 @@ func _ready() -> void:
 	visual.add_child(attack_visual)
 	_create_shadow_pulse_visual()
 	_make_character()
+	_create_attack_slash_visual()
 	# O Tobi autoral é o personagem ativo: ele tem animação procedural completa
 	# (idle, corrida, ataque, pulo e dano) e braços na posição de descanso.
 	# O herói Quaternius externo continua no projeto como candidato visual, mas
@@ -286,6 +290,7 @@ func _physics_process(delta: float) -> void:
 		do_shadow_pulse()
 	dodge_cooldown = maxf(0.0, dodge_cooldown-delta)
 	dodge_time = maxf(0.0, dodge_time-delta)
+	dodge_counter_timer = maxf(0.0, dodge_counter_timer - delta)
 	stamina_regen_delay = maxf(0.0, stamina_regen_delay - delta)
 	if stamina_regen_delay <= 0.0:
 		stamina = minf(100.0, stamina + (16.0 + stamina_regen_bonus) * delta)
@@ -315,7 +320,10 @@ func _physics_process(delta: float) -> void:
 		velocity.x = dodge_direction.x * 12.5
 		velocity.z = dodge_direction.z * 12.5
 	move_and_slide()
-	if not was_on_floor and is_on_floor(): landing_time = 0.16
+	if not was_on_floor and is_on_floor():
+		landing_time = 0.16
+		if aerial_attack_landing_pending:
+			_resolve_aerial_attack_landing()
 	# Procedural animation state machine: idle, walk/run, jump, land, dodge, attack, hit and defeat.
 	var planar_speed := Vector2(velocity.x, velocity.z).length()
 	var moving := planar_speed > 0.35
@@ -394,9 +402,34 @@ func _physics_process(delta: float) -> void:
 		if absf(look_y) > 0.12:
 			camera.rotation.x = clampf(camera.rotation.x + look_y * delta * 1.8, -0.75, -0.08)
 	if attack_flash > 0.0:
-		attack_visual.rotation.y = sin((1.0 - attack_flash / 0.28) * PI) * 1.35
+		var slash_phase := 1.0 - attack_flash / 0.28
+		attack_visual.rotation.y = sin(slash_phase * PI) * 1.35
+		attack_slash.visible = true
+		attack_slash.scale = Vector3(0.72 + sin(slash_phase * PI) * 0.42, 1.0, 1.0)
 	else:
 		attack_visual.rotation.y = 0.0
+		attack_slash.visible = false
+
+func _create_attack_slash_visual() -> void:
+	# A short luminous trail makes each sword swing readable on small mobile screens.
+	var slash_mesh := BoxMesh.new()
+	slash_mesh.size = Vector3(1.05, 0.055, 0.045)
+	attack_slash = MeshInstance3D.new()
+	attack_slash.name = "SwordSlashTrail"
+	attack_slash.mesh = slash_mesh
+	attack_slash.position = Vector3(0.68, 1.02, 0.22)
+	attack_slash.rotation.z = -0.58
+	attack_slash.visible = false
+	var slash_material := StandardMaterial3D.new()
+	slash_material.albedo_color = Color(0.72, 0.86, 1.0, 0.72)
+	slash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	slash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	slash_material.emission_enabled = true
+	slash_material.emission = Color(0.48, 0.72, 1.0)
+	slash_material.emission_energy_multiplier = 1.4
+	attack_slash.material_override = slash_material
+	attack_visual.add_child(attack_slash)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
@@ -416,19 +449,76 @@ func do_attack() -> void:
 	attack_cooldown = 0.40 if combo_step == 3 else 0.48
 	_spend_stamina(8.0)
 	attack_flash = 0.28
+	if not is_on_floor():
+		aerial_attack_landing_pending = true
+		velocity.y = minf(velocity.y, -2.8)
 	var multipliers := [1.0, 1.25, 1.65]
-	var combo_damage := int(round(float(attack_damage) * multipliers[combo_step - 1]))
+	var counter_multiplier := 1.35 if dodge_counter_timer > 0.0 else 1.0
+	var combo_damage := int(round(float(attack_damage) * multipliers[combo_step - 1] * counter_multiplier))
+	if dodge_counter_timer > 0.0:
+		dodge_counter_timer = 0.0
 	if world and world.has_method("combat_combo_changed"):
 		world.combat_combo_changed(combo_step)
 	var forward := global_basis.z
+	var connected_enemy_hit := false
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(enemy) or enemy.get("dead") == true: continue
 		var offset: Vector3 = enemy.global_position - global_position
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 2.65 and (flat.length() < 0.01 or forward.dot(flat.normalized()) > 0.18):
-			enemy.take_damage(combo_damage)
-			if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
+			connected_enemy_hit = true
+			var finisher_used := false
+			if combo_step == 3 and enemy.has_method("try_contextual_finisher"):
+				finisher_used = enemy.try_contextual_finisher(combo_damage, global_position)
+			if not finisher_used:
+				enemy.take_damage(combo_damage, global_position)
+				if combo_step == 1 and enemy.get("dead") != true and enemy.has_method("try_interrupt_attack"):
+					enemy.try_interrupt_attack()
+				if enemy.has_method("add_poise_damage"):
+					enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
 	_hit_breakables(forward, 2.4)
+	# A grounded swing that misses leaves a short recovery gap; aerial attacks resolve on landing.
+	if not connected_enemy_hit and is_on_floor():
+		attack_cooldown += 0.16
+		combo_timer = minf(combo_timer, 0.72)
+
+
+func _resolve_aerial_attack_landing() -> void:
+	# Aerial strikes finish with a compact ground impact; the normal combo remains unchanged.
+	aerial_attack_landing_pending = false
+	var impact_damage := maxi(1, int(round(float(attack_damage) * 0.75)))
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(enemy) or enemy.get("dead") == true:
+			continue
+		var offset: Vector3 = enemy.global_position - global_position
+		var flat := Vector3(offset.x, 0.0, offset.z)
+		if flat.length() <= 2.35:
+			enemy.take_damage(impact_damage, global_position)
+			if enemy.has_method("add_poise_damage"):
+				enemy.add_poise_damage(22.0)
+	_hit_breakables(Vector3.ZERO, 2.35)
+	var impact := MeshInstance3D.new()
+	impact.name = "AerialLandingImpact"
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.75
+	ring_mesh.outer_radius = 1.0
+	ring_mesh.ring_segments = 24
+	impact.mesh = ring_mesh
+	impact.position.y = 0.12
+	impact.rotation.x = PI * 0.5
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.72, 0.62, 0.43, 0.82)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_enabled = true
+	material.emission = Color(0.46, 0.30, 0.16)
+	material.emission_energy_multiplier = 1.0
+	impact.material_override = material
+	add_child(impact)
+	var tween := create_tween().set_parallel(true)
+	tween.tween_property(impact, "scale", Vector3.ONE * 2.2, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(material, "albedo_color", Color(0.72, 0.62, 0.43, 0.0), 0.24)
+	tween.chain().tween_callback(impact.queue_free)
 
 
 func _create_shadow_pulse_visual() -> void:
@@ -482,7 +572,7 @@ func do_shadow_pulse() -> void:
 		var offset: Vector3 = enemy.global_position - global_position
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 4.2:
-			enemy.take_damage(pulse_damage)
+			enemy.take_damage(pulse_damage, global_position)
 			if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(28.0)
 	_hit_breakables(Vector3.ZERO, 4.2)
 	if world and world.has_method("shadow_pulse_used"):
@@ -558,6 +648,7 @@ func take_damage(amount: int) -> void:
 		if dodge_time > 0.0 and not dodge_perfect_used:
 			dodge_perfect_used = true
 			perfect_dodge_flash = 0.22
+			dodge_counter_timer = 1.1
 			stamina = minf(100.0, stamina + 10.0)
 			if world and world.has_method("player_perfect_dodge"):
 				world.player_perfect_dodge()

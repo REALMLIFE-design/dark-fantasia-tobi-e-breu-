@@ -41,6 +41,9 @@ var stagger_timer := 0.0
 var stagger_marker: MeshInstance3D
 var crab_claws: Array[Node3D] = []
 var ice_wings: Array[Node3D] = []
+var enemy_knockback_velocity := Vector3.ZERO
+var enemy_knockback_timer := 0.0
+var breakable_impact_cooldown := 0.0
 
 func _ready() -> void:
 	add_to_group("enemies")
@@ -586,6 +589,35 @@ func add_poise_damage(amount: float) -> void:
 	if poise <= 0.0:
 		_enter_stagger(1.1 if enemy_kind >= 3 else 1.6)
 
+
+func try_interrupt_attack() -> bool:
+	# Light first strikes can stop a wind-up from smaller enemies, not elites or bosses.
+	if dead or stagger_timer > 0.0 or attack_windup_timer <= 0.0:
+		return false
+	if enemy_kind not in [0, 1, 2, 7, 8, 9, 10]:
+		return false
+	attack_windup_timer = 0.0
+	attack_pose = 0.0
+	attack_timer = maxf(attack_timer, 0.55)
+	if is_instance_valid(attack_telegraph):
+		attack_telegraph.visible = false
+	hit_recoil = maxf(hit_recoil, 0.12)
+	return true
+
+func try_contextual_finisher(base_damage: int, attacker_position: Vector3) -> bool:
+	# The third combo hit can finish a staggered ordinary enemy without adding a new mobile button.
+	if dead or stagger_timer <= 0.0 or enemy_kind not in [0, 1, 2, 7, 8, 9, 10]:
+		return false
+	take_damage(maxi(1, int(round(float(base_damage) * 1.2))), attacker_position)
+	if not dead:
+		stagger_timer = 0.0
+		poise = maxf(1.0, max_poise * 0.55)
+		attack_timer = maxf(attack_timer, 0.35)
+		if is_instance_valid(stagger_marker):
+			stagger_marker.visible = false
+	return true
+
+
 func _enter_stagger(duration: float) -> void:
 	stagger_timer = duration
 	attack_windup_timer = 0.0
@@ -644,6 +676,8 @@ func _physics_process(delta: float) -> void:
 	if enemy_kind == 7 and int(get_parent().get("quest_stage")) < 9: return
 	if enemy_kind == 8 and int(get_parent().get("quest_stage")) < 9: return
 	idle_time += delta
+	enemy_knockback_timer = maxf(0.0, enemy_knockback_timer - delta)
+	breakable_impact_cooldown = maxf(0.0, breakable_impact_cooldown - delta)
 	attack_timer = maxf(0.0, attack_timer - delta)
 	attack_pose = maxf(0.0, attack_pose - delta)
 	hit_flash = maxf(0.0, hit_flash - delta)
@@ -698,8 +732,24 @@ func _physics_process(delta: float) -> void:
 		crab_lunge_velocity = crab_lunge_velocity.lerp(Vector3.ZERO, delta * 8.0)
 	else:
 		crab_lunge_velocity = Vector3.ZERO
+	if enemy_knockback_timer > 0.0:
+		velocity.x = enemy_knockback_velocity.x
+		velocity.z = enemy_knockback_velocity.z
+		enemy_knockback_velocity = enemy_knockback_velocity.lerp(Vector3.ZERO, delta * 7.0)
+	else:
+		enemy_knockback_velocity = Vector3.ZERO
 	if not is_on_floor(): velocity.y -= 18.0 * delta
 	move_and_slide()
+	if enemy_knockback_timer > 0.0 and breakable_impact_cooldown <= 0.0:
+		for collision_index in range(get_slide_collision_count()):
+			var impact := get_slide_collision(collision_index)
+			var collider := impact.get_collider()
+			if is_instance_valid(collider) and collider.is_in_group("breakables"):
+				var world := get_parent()
+				if world and world.has_method("hit_breakable"):
+					world.hit_breakable(collider)
+					breakable_impact_cooldown = 0.28
+					break
 	var moving := Vector2(velocity.x, velocity.z).length() > 0.25 and not winding_up
 	var gait := sin(idle_time * (9.0 if moving else 1.8) + phase) if moving else 0.0
 	visual.position.y = (sin(idle_time * 2.4 + phase) * 0.13 if enemy_kind == 7 else (sin(idle_time * 3.1 + phase) * 0.16 if enemy_kind == 10 else absf(gait) * (0.055 if moving else 0.012) + sin(idle_time * 2.0 + phase) * 0.012))
@@ -753,7 +803,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.x = lerpf(visual.rotation.x, 0.0, minf(1.0, delta * 8.0))
 	visual.scale = visual.scale.lerp(base_visual_scale * (Vector3(1.12, 0.88, 1.12) if hit_recoil > 0.0 else Vector3.ONE), minf(1.0, delta * 12.0))
 
-func take_damage(amount: int) -> void:
+func take_damage(amount: int, attacker_position: Vector3 = Vector3.ZERO) -> void:
 	if dead: return
 	if enemy_kind == 3 and int(get_parent().get("quest_stage")) < 3: return
 	if enemy_kind == 4 and int(get_parent().get("quest_stage")) < 6: return
@@ -762,10 +812,19 @@ func take_damage(amount: int) -> void:
 	if enemy_kind == 11 and int(get_parent().get("quest_stage")) != 21: return
 	if enemy_kind == 7 and int(get_parent().get("quest_stage")) < 9: return
 	if enemy_kind == 8 and int(get_parent().get("quest_stage")) < 9: return
+	if enemy_kind == 5 and stagger_timer <= 0.0 and attacker_position != Vector3.ZERO:
+		# O escudo do Cavaleiro do Rio protege apenas a frente; quebrar a postura abre a guarda.
+		var attacker_direction := attacker_position - global_position
+		attacker_direction.y = 0.0
+		var shield_forward := -global_basis.z
+		shield_forward.y = 0.0
+		if attacker_direction.length_squared() > 0.001 and shield_forward.normalized().dot(attacker_direction.normalized()) > 0.35:
+			amount = maxi(1, int(round(float(amount) * 0.30)))
 	if stagger_timer > 0.0:
 		amount = int(round(float(amount) * 1.5))
 	hp -= amount
 	_spawn_damage_number(amount)
+	_spawn_hit_impact_ring()
 	hit_flash = 0.14
 	if enemy_kind == 6:
 		if hp <= 340:
@@ -778,6 +837,7 @@ func take_damage(amount: int) -> void:
 		if get_parent().has_method("final_boss_health_changed"):
 			get_parent().final_boss_health_changed(maxi(0, hp), 1200)
 	hit_recoil = 0.16
+	_apply_hit_knockback(attacker_position)
 	visual.scale = Vector3(1.12,0.88,1.12)
 	if hp <= 0:
 		dead = true
@@ -788,7 +848,18 @@ func take_damage(amount: int) -> void:
 		var collision := get_node_or_null("CollisionShape3D")
 		if collision: collision.set_deferred("disabled", true)
 		var world := get_parent()
-		if world.has_method("enemy_defeated"): world.enemy_defeated(enemy_kind)
+		if world.has_method("enemy_defeated"): world.enemy_defeated(enemy_kind, self)
+
+func _apply_hit_knockback(attacker_position: Vector3) -> void:
+	# Empurrão curto para inimigos comuns; chefes e elites pesados mantêm a própria massa.
+	if enemy_kind in [3, 4, 6, 11] or attacker_position == Vector3.ZERO:
+		return
+	var push_direction := global_position - attacker_position
+	push_direction.y = 0.0
+	if push_direction.length_squared() <= 0.001:
+		return
+	enemy_knockback_velocity = push_direction.normalized() * 5.0
+	enemy_knockback_timer = 0.18
 
 func _cache_hit_flash_materials(node: Node) -> void:
 	if node is MeshInstance3D:
@@ -808,6 +879,37 @@ func _update_hit_flash_materials() -> void:
 		var material := hit_flash_materials[i]
 		if is_instance_valid(material):
 			material.albedo_color = hit_flash_base_colors[i].lerp(Color.WHITE, strength * 0.88)
+
+
+func _spawn_hit_impact_ring() -> void:
+	if not is_instance_valid(get_parent()): return
+	var impact_root := Node3D.new()
+	impact_root.name = "HitImpactRing"
+	get_parent().add_child(impact_root)
+	impact_root.global_position = global_position + Vector3(0.0, 1.05, 0.0)
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.10
+	ring_mesh.outer_radius = 0.16
+	ring_mesh.rings = 6
+	ring_mesh.ring_segments = 16
+	var ring := MeshInstance3D.new()
+	ring.name = "ImpactFlash"
+	ring.mesh = ring_mesh
+	ring.rotation.x = PI * 0.5
+	ring.scale = Vector3.ONE * 0.22
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(1.0, 0.78, 0.42, 0.9)
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.emission_enabled = true
+	ring_material.emission = Color(1.0, 0.48, 0.16)
+	ring_material.emission_energy_multiplier = 1.5
+	ring.material_override = ring_material
+	impact_root.add_child(ring)
+	var impact_tween := impact_root.create_tween().set_parallel(true)
+	impact_tween.tween_property(ring, "scale", Vector3.ONE * 1.35, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	impact_tween.tween_property(ring_material, "albedo_color", Color(1.0, 0.78, 0.42, 0.0), 0.22)
+	impact_tween.chain().tween_callback(impact_root.queue_free)
 
 func _spawn_damage_number(amount: int) -> void:
 	if not is_instance_valid(visual): return

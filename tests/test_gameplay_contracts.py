@@ -155,7 +155,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('func _upgrade_weapon()', self.world)
         self.assertIn('"weapon_level", weapon_level', self.world)
         self.assertIn('weapon_level = clampi', self.world)
-        self.assertIn('enemy.take_damage(combo_damage)', self.player)
+        self.assertIn('enemy.take_damage(combo_damage, global_position)', self.player)
         self.assertIn('upgrade={"deadzone":0.5', self.project)
 
     def test_inventory_panel_and_keyboard_toggle_exist(self):
@@ -1803,7 +1803,7 @@ class GuildContractReputationContracts(unittest.TestCase):
         self.assertIn('if _guild_contract_ready(guild_active_contract):', self.world)
 
     def test_hunt_contract_counts_defeats_and_collection_consumes_herbs(self):
-        self.assertIn('func enemy_defeated(kind: int = 0) -> void:', self.world)
+        self.assertIn('func enemy_defeated(kind: int = 0, defeated_enemy: Node3D = null) -> void:', self.world)
         self.assertIn('guild_contract_hunt_count = mini(guild_contract_hunt_count + 1, int(_guild_contract_by_id(0).get("goal", 8)))', self.world)
         self.assertIn('swamp_herbs = maxi(0, swamp_herbs - int(active_contract.get("herb_cost", 0)))', self.world)
 
@@ -2163,6 +2163,54 @@ class CombatTacticsBreakablesContracts(unittest.TestCase):
         self.assertEqual(self.world.count('"a":"guard"'), 1)
 
 
+class WeekendDungeonExpeditionContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_echo_cave_crystals_are_collectible_and_restore_from_save(self):
+        self.assertIn('"EchoCrystal_%d" % i', self.world)
+        self.assertIn('crystal.visible = not echo_crystal_ids.has(i)', self.world)
+        self.assertIn('"echo_crystal_ids", echo_crystal_ids', self.world)
+        self.assertIn('"echo_crystal_reward_claimed", echo_crystal_reward_claimed', self.world)
+
+    def test_ashen_dungeon_has_three_interactive_runes(self):
+        self.assertIn('"AshenRune_%d" % i', self.world)
+        self.assertIn('rune.visible = not ashen_rune_ids.has(i)', self.world)
+        self.assertIn('"ashen_rune_ids", ashen_rune_ids', self.world)
+        self.assertIn('"ashen_rune_reward_claimed", ashen_rune_reward_claimed', self.world)
+
+    def test_silent_castle_has_three_persistent_silence_sigils(self):
+        self.assertIn('"SilenceSigil_%d" % i', self.world)
+        self.assertIn('sigil.visible = not silence_sigil_ids.has(i)', self.world)
+        self.assertIn('"silence_sigil_ids", silence_sigil_ids', self.world)
+        self.assertIn('"silence_sigil_reward_claimed", silence_sigil_reward_claimed', self.world)
+
+    def test_all_three_expeditions_use_shared_interaction_and_reward_logic(self):
+        for region, prefix, ids, flag in (
+            ("CavernaDoEco", "EchoCrystal", "echo_crystal_ids", "echo_crystal_reward_claimed"),
+            ("MasmorraDasCinzas", "AshenRune", "ashen_rune_ids", "ashen_rune_reward_claimed"),
+            ("CasteloDoSilencio", "SilenceSigil", "silence_sigil_ids", "silence_sigil_reward_claimed"),
+        ):
+            self.assertIn('_interact_expedition_relics("%s", "%s", "%s", "%s"' % (region, prefix, ids, flag), self.world)
+        self.assertIn('func _interact_expedition_relics(', self.world)
+        self.assertIn('func _nearest_expedition_relic_distance(', self.world)
+        self.assertIn('collected_ids.size() >= 3', self.world)
+        self.assertIn('set(claimed_property, true)', self.world)
+
+    def test_expedition_progress_is_optional_and_save_compatible(self):
+        self.assertIn('cfg.set_value("progress", "echo_crystal_ids", echo_crystal_ids)', self.world)
+        self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
+        self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
+        self.assertIn('if save_version > 23:', self.world)
+        self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
+        self.assertIn('rune_id < 3 and not ashen_rune_ids.has(rune_id)', self.world)
+        self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
+        self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
+        self.assertIn('cfg.get_value("progress", "silence_sigil_ids", [])', self.world)
+
+
 class CharacterAttributesContracts(unittest.TestCase):
     """Contratos dos atributos de Tobi (08/12/2026): 1 ponto por nível, gasto na página HABILIDADES."""
 
@@ -2310,3 +2358,468 @@ class NpcAffinityGiftContracts(unittest.TestCase):
         self.assertIn('npc_recruit_button.disabled = current_affinity < required_affinity', self.world)
         self.assertIn('const RECRUITABLE_NPCS: Array = [', self.world)
         self.assertIn('cfg.set_value("guild", "npc_affinity", npc_affinity)', self.world)
+
+
+class MillVillageRestorationContracts(unittest.TestCase):
+    """Contratos da atualização de 14/12/2026: restauração persistente do moinho."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_water_wheel_rotates_as_one_assembly(self):
+        self.assertIn('wheel_assembly.name = "WaterWheelAssembly"', self.world)
+        self.assertIn('wheel_assembly.add_child(wheel)', self.world)
+        self.assertIn('_box(wheel_assembly, "WaterWheelPaddle_%02d" % i', self.world)
+        self.assertIn('wheel_assembly.add_child(axle)', self.world)
+        self.assertIn('get_node_or_null("VilaDoMoinho/WaterMill/WaterWheelAssembly")', self.world)
+
+    def test_three_gears_are_placed_in_the_existing_mill_village(self):
+        self.assertIn('var gear_positions := [Vector3(-10.0, 0.0, -8.0), Vector3(11.0, 0.0, -8.0), Vector3(-2.0, 0.0, 17.0)]', self.world)
+        self.assertIn('gear.name = "MillGear_%d" % i', self.world)
+        self.assertIn('gear.visible = not mill_gear_ids.has(i)', self.world)
+        self.assertIn('gear_mesh.inner_radius = 0.28', self.world)
+
+    def test_gear_collection_is_proximity_based_unique_and_persistent(self):
+        self.assertIn('func _nearest_mill_gear() -> int:', self.world)
+        self.assertIn('if mill_gear_ids.has(gear_id): continue', self.world)
+        self.assertIn('mill_gear_ids.append(gear_id)', self.world)
+        self.assertIn('gear.visible = false', self.world)
+        self.assertIn('cfg.set_value("progress", "mill_gear_ids", mill_gear_ids)', self.world)
+
+    def test_lever_requires_all_three_gears_before_repair(self):
+        self.assertIn('if mill_gear_ids.size() < 3:', self.world)
+        self.assertIn('mill_wheel_repaired = true', self.world)
+        self.assertIn('func _interact_mill_repair() -> bool:', self.world)
+
+    def test_repair_activates_existing_wheel_and_restores_canal_feedback(self):
+        self.assertIn('VilaDoMoinho/WaterMill/WaterWheelAssembly', self.world)
+        self.assertIn('active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)', self.world)
+        self.assertIn('canal_material.emission_energy_multiplier = 0.42', self.world)
+
+    def test_mill_wheel_animation_is_distance_throttled_for_mobile_performance(self):
+        self.assertIn('if mill_wheel_repaired and mill_lever_distance < 90.0:', self.world)
+        self.assertIn('active_wheel.rotate_object_local(Vector3(0.0, 0.0, 1.0), delta * 0.7)', self.world)
+
+    def test_repaired_canal_visual_is_restored_when_the_world_is_rebuilt(self):
+        self.assertIn('if mill_wheel_repaired:\n\t\twater_material.emission_energy_multiplier = 0.42', self.world)
+        self.assertIn('lever_arm.rotation.z = -0.28 if mill_wheel_repaired else 0.28', self.world)
+
+    def test_repair_reward_is_one_time_and_saved(self):
+        self.assertIn('mill_wheel_reward_claimed := false', self.world)
+        self.assertIn('if not mill_wheel_reward_claimed:', self.world)
+        self.assertIn('cfg.set_value("progress", "mill_wheel_repaired", mill_wheel_repaired)', self.world)
+        self.assertIn('cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)', self.world)
+
+    def test_old_saves_default_to_unrepaired_mill_and_invalid_ids_are_ignored(self):
+        self.assertIn('cfg.get_value("progress", "mill_gear_ids", [])', self.world)
+        self.assertIn('if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):', self.world)
+        self.assertIn('mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3', self.world)
+        self.assertIn('mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired', self.world)
+
+    def test_hud_and_breu_scent_support_the_new_mill_expedition(self):
+        self.assertIn('E: RECOLHER ENGRENAGEM DO MOINHO', self.world)
+        self.assertIn('E: ACIONAR A RODA D\'ÁGUA REPARADA', self.world)
+        self.assertIn('if not mill_gear_ids.has(gear_id):', self.world)
+        self.assertIn('if mill_gear: targets.append(mill_gear)', self.world)
+
+    def test_expedition_helpers_guard_missing_player_reference(self):
+        self.assertIn('if not is_instance_valid(player): return 999.0', self.world)
+        self.assertIn('if not is_instance_valid(player): return false', self.world)
+
+
+class EnterableSettlementHouseContracts(unittest.TestCase):
+    """Contratos das casas exploráveis nas três povoações principais."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_main_settlement_houses_have_walkable_doorways_and_furnished_interiors(self):
+        world = self.world
+        self.assertIn('func _build_settlement(', world)
+        self.assertIn('"InteriorStoneFloor"', world)
+        self.assertIn('"InteriorSideWallCollision"', world)
+        self.assertIn('"InteriorRearWallCollision"', world)
+        self.assertIn('"InteriorFrontWallCollision"', world)
+        self.assertIn('doorway_width := 1.25', world)
+        self.assertIn('"InteriorBedFrame"', world)
+        self.assertIn('"InteriorTable"', world)
+        self.assertIn('"InteriorWarmLight"', world)
+        self.assertIn('"MillInteriorFloor"', world)
+        self.assertIn('"MillInteriorFrontWallCollision"', world)
+        self.assertIn('"MillInteriorBed"', world)
+        self.assertIn('"MillInteriorWarmLight"', world)
+        self.assertNotIn('"HouseSolidWalls"', world)
+        self.assertNotIn('"MillHouseCollision"', world)
+
+    def test_all_six_mill_village_houses_share_the_enterable_interior_layout(self):
+        world = self.world
+        mill_builder = world.split('func _build_mill_village() -> void:', 1)[1].split('func _build_', 1)[0]
+        positions = mill_builder.split('var house_positions := [', 1)[1].split(']', 1)[0]
+        self.assertEqual(positions.count('Vector3('), 6)
+        self.assertIn('for i in range(house_positions.size()):', mill_builder)
+        self.assertIn('"MillInteriorFloor"', mill_builder)
+        self.assertIn('doorway_width := 1.2', mill_builder)
+        self.assertIn('"MillInteriorFrontWallCollision"', mill_builder)
+        self.assertNotIn('"MillHouseCollision"', mill_builder)
+
+
+class AndroidLandscapeExportContracts(unittest.TestCase):
+    """Evita que o preset Android sobrescreva a orientação horizontal do jogo."""
+
+    def test_android_export_preset_forces_landscape(self):
+        preset = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+        project = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertNotIn('screen/orientation=', preset)
+        self.assertIn('window/handheld/orientation=0', project)
+        self.assertIn('window/size/viewport_width=1280', project)
+        self.assertIn('window/size/viewport_height=720', project)
+
+
+class DecemberSmallUpdateContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_expedition_pickups_require_close_range_and_grant_one_per_press(self):
+        helper = self.world.split("func _interact_expedition_relics(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("player.global_position.distance_to(relic.global_position) >= 4.0", helper)
+        self.assertIn("_grant_xp(30)", helper)
+        self.assertIn("dark_essence += 1", helper)
+        self.assertIn("return true", helper)
+
+    def test_each_expedition_has_distinct_completion_reward_and_one_time_flag(self):
+        expected = (
+            ('"CavernaDoEco", "EchoCrystal"', '120, 4, 2, 1', "echo_crystal_reward_claimed"),
+            ('"MasmorraDasCinzas", "AshenRune"', '150, 5, 3, 2', "ashen_rune_reward_claimed"),
+            ('"CasteloDoSilencio", "SilenceSigil"', '180, 6, 4, 2', "silence_sigil_reward_claimed"),
+        )
+        for region, rewards, flag in expected:
+            self.assertIn(region, self.world)
+            self.assertIn(rewards, self.world)
+            self.assertIn(flag, self.world)
+
+    def test_mill_repair_reward_is_guarded_and_saved(self):
+        helper = self.world.split("func _interact_mill_repair() -> bool:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("if mill_gear_ids.size() < 3:", helper)
+        self.assertIn("if not mill_wheel_reward_claimed:", helper)
+        self.assertIn('cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)', self.world)
+
+
+class FrontierHuntContracts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_guild_has_a_distinct_three_target_frontier_contract(self):
+        self.assertIn('"id": 3, "kind": "FRONTEIRA"', self.world)
+        self.assertIn('Derrote o Vigia das Raízes e os dois Corvos Glaciais', self.world)
+        self.assertIn('"FRONTEIRA":', self.world)
+        self.assertIn('return "Alvos de fronteira %d/%d"', self.world)
+        self.assertIn('frontier_hunt_ids.size() >= int(contract.get("goal", 0))', self.world)
+
+    def test_elite_deaths_report_identity_and_are_persisted_once(self):
+        self.assertIn('world.enemy_defeated(enemy_kind, self)', self.enemy)
+        self.assertIn('defeated_enemy.name == "Vigia_das_Raizes"', self.world)
+        self.assertIn('defeated_enemy.name == "Corvo_Glacial_0"', self.world)
+        self.assertIn('defeated_enemy.name == "Corvo_Glacial_1"', self.world)
+        self.assertIn("not frontier_hunt_ids.has(frontier_target_id)", self.world)
+        self.assertIn("frontier_id >= 0 and frontier_id < 3", self.world)
+        self.assertIn('cfg.set_value("progress", "frontier_hunt_ids", frontier_hunt_ids)', self.world)
+        self.assertIn('cfg.get_value("progress", "frontier_hunt_ids", [])', self.world)
+
+    def test_hunted_elites_do_not_respawn_after_loading(self):
+        self.assertIn('if frontier_hunt_ids.has(0):', self.world)
+        self.assertIn('if frontier_hunt_ids.has(i + 1):', self.world)
+        self.assertIn('"Caçada das Fronteiras"', self.world)
+
+
+class MainCampaignProgressionRegressionContracts(unittest.TestCase):
+    """Regressões do encadeamento da campanha principal (capítulos I–V)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_campaign_objectives_cover_every_transition_state(self):
+        for stage in range(14, 23):
+            self.assertIn('quest_stage == %d:' % stage, self.world)
+        self.assertIn("Lenda concluída — Tobi e Breu salvaram Azulan", self.world)
+
+    def test_azulan_unlocks_the_forest_and_final_passage_in_order(self):
+        self.assertIn("elif quest_stage == 14:", self.world)
+        self.assertIn("quest_stage = 15", self.world)
+        self.assertIn("elif quest_stage == 17:", self.world)
+        self.assertIn("quest_stage = 18", self.world)
+        self.assertIn("elif quest_stage == 20:", self.world)
+        self.assertIn("quest_stage = 21", self.world)
+        self.assertIn("elif quest_stage == 22:", self.world)
+        self.assertIn("quest_stage = 23", self.world)
+
+    def test_forest_chapter_requires_all_lanterns_and_guardian_blessing(self):
+        self.assertIn("if whisper_lantern_ids.size() == 3:", self.world)
+        self.assertIn("quest_stage = 16", self.world)
+        self.assertIn("whisper_guardian_reward_claimed = true", self.world)
+        self.assertIn("quest_stage = 17", self.world)
+
+    def test_watchers_chapter_requires_anchor_stones_and_three_bell_rings(self):
+        self.assertIn("if ancient_waystone_ids.size() >= 3:", self.world)
+        self.assertIn("bell_tower_ring_count += 1", self.world)
+        self.assertIn("if bell_tower_ring_count >= 3:", self.world)
+        self.assertIn("quest_stage = 20", self.world)
+
+    def test_final_boss_victory_and_return_to_azulan_finish_the_campaign(self):
+        self.assertIn("if quest_stage == 21 and kind == 11:", self.world)
+        self.assertIn("quest_stage = 22", self.world)
+        self.assertIn("final_boss_hp = 0", self.world)
+        self.assertIn("elif quest_stage == 22:", self.world)
+        self.assertIn("quest_stage = 23", self.world)
+        self.assertIn("_play_final_ending()", self.world)
+
+    def test_campaign_stage_is_saved_and_bounded_for_legacy_saves(self):
+        self.assertIn('cfg.set_value("progress", "quest_stage", quest_stage)', self.world)
+        self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class SpecialRegionCollisionContracts(unittest.TestCase):
+    """Garante colisões físicas nos pisos e estruturas das três regiões especiais."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_cave_has_collision_for_floor_mouth_and_interior_walls(self):
+        self.assertIn('"CaveMouthRockCollision_%d" % i', self.world)
+        self.assertIn('"CaveFloorCollision"', self.world)
+        self.assertIn('"CaveInteriorWallCollision_%d_%d"', self.world)
+
+    def test_ashen_dungeon_has_collision_for_approach_gate_and_chambers(self):
+        self.assertIn('"DungeonApproachCollision"', self.world)
+        self.assertIn('"DungeonGatePillarCollision_%d"', self.world)
+        self.assertIn('"DungeonGateLintelCollision"', self.world)
+        self.assertIn('"DungeonChamberFloorCollision_%d"', self.world)
+        self.assertIn('"DungeonWallCollision_%d_%d"', self.world)
+        self.assertIn('"DungeonPillarCollision_%d_%d"', self.world)
+
+    def test_silent_castle_has_collision_for_towers_and_bridge(self):
+        self.assertIn('"CastleTowerCollision_%d_%d"', self.world)
+        self.assertIn('"CastleBridgeCollision"', self.world)
+
+    def test_collision_helper_uses_static_body_and_box_shape(self):
+        helper = self.world.split("func _add_box_collision(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("StaticBody3D.new()", helper)
+        self.assertIn("CollisionShape3D.new()", helper)
+        self.assertIn("BoxShape3D.new()", helper)
+
+
+class SwordImpactVisualRegressionContracts(unittest.TestCase):
+    """Keeps the sword's mobile attack feedback visible and tied to the attack window."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_sword_slash_trail_is_created_with_emissive_material(self):
+        self.assertIn('attack_slash.name = "SwordSlashTrail"', self.player)
+        self.assertIn("slash_material.emission_enabled = true", self.player)
+        self.assertIn("attack_visual.add_child(attack_slash)", self.player)
+
+    def test_sword_slash_trail_only_appears_during_attack_window(self):
+        self.assertIn("attack_slash.visible = true", self.player)
+        self.assertIn("attack_slash.visible = false", self.player)
+        self.assertIn("var slash_phase := 1.0 - attack_flash / 0.28", self.player)
+
+
+class EnemyHitImpactVisualContracts(unittest.TestCase):
+    """Checks the brief low-cost impact feedback spawned on successful hits."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_damage_handler_spawns_impact_ring_with_existing_hit_feedback(self):
+        self.assertIn("_spawn_hit_impact_ring()", self.enemy)
+        self.assertIn('hit_flash = 0.14', self.enemy)
+        self.assertIn('hit_recoil = 0.16', self.enemy)
+
+    def test_impact_ring_is_emissive_transient_and_freed(self):
+        helper = self.enemy.split("func _spawn_hit_impact_ring() -> void:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn('ring.name = "ImpactFlash"', helper)
+        self.assertIn("ring_material.emission_enabled = true", helper)
+        self.assertIn('Vector3.ONE * 1.35, 0.22', helper)
+        self.assertIn("impact_root.queue_free", helper)
+
+
+class PerfectDodgeCounterContracts(unittest.TestCase):
+    """DW-009: a perfect dodge opens a short counter-attack window."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_only_a_successful_perfect_dodge_opens_the_counter_window(self):
+        perfect_dodge = self.player.split("if dodge_time > 0.0 and not dodge_perfect_used:", 1)[1].split("\n\treturn", 1)[0]
+        self.assertIn("dodge_counter_timer = 1.1", perfect_dodge)
+
+    def test_counter_window_expires_and_is_consumed_by_next_attack(self):
+        self.assertIn("dodge_counter_timer = maxf(0.0, dodge_counter_timer - delta)", self.player)
+        self.assertIn("var counter_multiplier := 1.35 if dodge_counter_timer > 0.0 else 1.0", self.player)
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
+        self.assertIn("dodge_counter_timer = 0.0", attack)
+        self.assertIn("multipliers[combo_step - 1] * counter_multiplier", attack)
+
+
+class LightStrikeInterruptContracts(unittest.TestCase):
+    """DW-003: the first light strike can interrupt fragile enemy wind-ups."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_only_first_combo_strike_requests_an_interrupt(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if combo_step == 1 and enemy.get(\"dead\") != true", attack)
+        self.assertIn('enemy.has_method("try_interrupt_attack")', attack)
+
+    def test_interrupt_is_limited_to_fragile_enemies_winding_up(self):
+        helper = self.enemy.split("func try_interrupt_attack() -> bool:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("attack_windup_timer <= 0.0", helper)
+        self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
+        self.assertIn("attack_windup_timer = 0.0", helper)
+        self.assertIn("attack_telegraph.visible = false", helper)
+        self.assertIn("return true", helper)
+
+
+class ShieldGuardBreakContracts(unittest.TestCase):
+    """DW-011: the River Knight's frontal shield reduces damage until posture breaks."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_only_river_knight_uses_front_facing_shield_reduction(self):
+        self.assertIn("func take_damage(amount: int, attacker_position: Vector3 = Vector3.ZERO)", self.enemy)
+        self.assertIn("enemy_kind == 5 and stagger_timer <= 0.0", self.enemy)
+        self.assertIn("shield_forward.normalized().dot(attacker_direction.normalized()) > 0.35", self.enemy)
+        self.assertIn("float(amount) * 0.30", self.enemy)
+
+    def test_player_melee_and_shadow_pulse_provide_attacker_position(self):
+        self.assertIn("enemy.take_damage(combo_damage, global_position)", self.player)
+        self.assertIn("enemy.take_damage(pulse_damage, global_position)", self.player)
+
+    def test_staggered_river_knight_takes_full_damage(self):
+        self.assertIn("if stagger_timer > 0.0:", self.enemy)
+        self.assertIn("float(amount) * 1.5", self.enemy)
+
+
+class AerialAttackLandingContracts(unittest.TestCase):
+    """DW-014: an aerial strike triggers a controlled descent and landing impact."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_air_attack_marks_landing_and_controls_descent(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if not is_on_floor():", attack)
+        self.assertIn("aerial_attack_landing_pending = true", attack)
+        self.assertIn("velocity.y = minf(velocity.y, -2.8)", attack)
+
+    def test_landing_resolves_once_and_applies_area_damage_and_poise(self):
+        self.assertIn("if aerial_attack_landing_pending:", self.player)
+        helper = self.player.split("func _resolve_aerial_attack_landing() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("aerial_attack_landing_pending = false", helper)
+        self.assertIn("enemy.take_damage(impact_damage, global_position)", helper)
+        self.assertIn("enemy.add_poise_damage(22.0)", helper)
+        self.assertIn('_hit_breakables(Vector3.ZERO, 2.35)', helper)
+        self.assertIn('impact.name = "AerialLandingImpact"', helper)
+
+
+class EnemyObstacleKnockbackContracts(unittest.TestCase):
+    """DW-013: ordinary enemies can be pushed into existing breakable props."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_common_enemies_receive_short_directional_knockback(self):
+        helper = self.enemy.split("func _apply_hit_knockback(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("enemy_kind in [3, 4, 6, 11]", helper)
+        self.assertIn("push_direction.normalized() * 5.0", helper)
+        self.assertIn("enemy_knockback_timer = 0.18", helper)
+
+    def test_knockback_is_applied_before_enemy_movement_and_decays(self):
+        self.assertIn("enemy_knockback_timer = maxf(0.0, enemy_knockback_timer - delta)", self.enemy)
+        self.assertIn("velocity.x = enemy_knockback_velocity.x", self.enemy)
+        self.assertIn("enemy_knockback_velocity.lerp(Vector3.ZERO, delta * 7.0)", self.enemy)
+
+    def test_only_existing_breakable_group_is_damaged_on_physical_impact(self):
+        self.assertIn('collider.is_in_group("breakables")', self.enemy)
+        self.assertIn('world.has_method("hit_breakable")', self.enemy)
+        self.assertIn("world.hit_breakable(collider)", self.enemy)
+        self.assertIn('prop.add_to_group("breakables")', self.world)
+
+    def test_breakables_are_not_damaged_by_normal_enemy_walking(self):
+        self.assertIn("if enemy_knockback_timer > 0.0 and breakable_impact_cooldown <= 0.0:", self.enemy)
+
+    def test_heavy_bosses_are_not_pushed_by_regular_hits(self):
+        helper = self.enemy.split("func _apply_hit_knockback(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("enemy_kind in [3, 4, 6, 11]", helper)
+
+
+
+class ContextualFinisherContracts(unittest.TestCase):
+    """DW-015: third combo hit can finish a staggered ordinary enemy."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_finisher_uses_existing_third_combo_input_without_new_action(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if combo_step == 3 and enemy.has_method(\"try_contextual_finisher\"):", attack)
+        self.assertIn("enemy.try_contextual_finisher(combo_damage, global_position)", attack)
+        self.assertIn("if not finisher_used:", attack)
+
+    def test_finisher_requires_stagger_and_excludes_elites_and_bosses(self):
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("stagger_timer <= 0.0", helper)
+        self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
+        self.assertIn("take_damage(maxi(1, int(round(float(base_damage) * 1.2))), attacker_position)", helper)
+
+    def test_finisher_consumes_stagger_without_resetting_enemy_health_or_state(self):
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("stagger_timer = 0.0", helper)
+        self.assertIn("poise = maxf(1.0, max_poise * 0.55)", helper)
+        self.assertIn("stagger_marker.visible = false", helper)
+
+
+
+class MissedAttackRecoveryContracts(unittest.TestCase):
+    """DW-020: grounded attacks that miss have a short recovery penalty."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_attack_tracks_whether_an_enemy_was_in_the_hit_arc(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("var connected_enemy_hit := false", attack)
+        self.assertIn("connected_enemy_hit = true", attack)
+
+    def test_only_grounded_misses_receive_extra_recovery_and_shorter_combo_window(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
+        self.assertIn("attack_cooldown += 0.16", attack)
+        self.assertIn("combo_timer = minf(combo_timer, 0.72)", attack)
+
+    def test_aerial_attacks_are_not_penalized_before_the_landing_resolution(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if not is_on_floor():", attack)
+        self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)

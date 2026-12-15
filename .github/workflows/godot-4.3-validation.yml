@@ -1,0 +1,49 @@
+name: Godot 4.3 gameplay contracts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "scenes/**"
+      - "tests/**"
+      - "project.godot"
+      - ".github/workflows/godot-4.3-validation.yml"
+  push:
+    branches: [main, "update/**"]
+    paths:
+      - "scripts/**"
+      - "scenes/**"
+      - "tests/**"
+      - "project.godot"
+      - ".github/workflows/godot-4.3-validation.yml"
+
+jobs:
+  contracts-and-godot-smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run gameplay contract suite
+        run: python3 -m unittest tests.test_gameplay_contracts -v
+
+      - name: Download Godot 4.3
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
+            --output /tmp/godot-4.3.zip
+          unzip -q /tmp/godot-4.3.zip -d /tmp/godot-4.3
+          chmod +x /tmp/godot-4.3/Godot_v4.3-stable_linux.x86_64
+
+      - name: Import project and parse resources
+        run: /tmp/godot-4.3/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --import --quit
+
+      - name: Headless runtime smoke test
+        run: timeout 120s /tmp/godot-4.3/Godot_v4.3-stable_linux.x86_64 --headless --path . --quit-after 3600
