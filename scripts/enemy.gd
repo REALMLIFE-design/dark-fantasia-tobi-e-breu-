@@ -726,7 +726,7 @@ func _physics_process(delta: float) -> void:
 		enemy_knockback_velocity = Vector3.ZERO
 	if not is_on_floor(): velocity.y -= 18.0 * delta
 	move_and_slide()
-	if breakable_impact_cooldown <= 0.0:
+	if enemy_knockback_timer > 0.0 and breakable_impact_cooldown <= 0.0:
 		for collision_index in range(get_slide_collision_count()):
 			var impact := get_slide_collision(collision_index)
 			var collider := impact.get_collider()
