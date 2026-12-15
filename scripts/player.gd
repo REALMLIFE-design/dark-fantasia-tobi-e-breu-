@@ -16,6 +16,7 @@ var armor_level := 0
 var attack_flash := 0.0
 var hit_targets: Array[Node] = []
 var attack_visual: Node3D
+var attack_slash: MeshInstance3D
 var cat: Node3D
 var anim_time := 0.0
 var invulnerable := 0.0
@@ -62,6 +63,7 @@ func _ready() -> void:
 	visual.add_child(attack_visual)
 	_create_shadow_pulse_visual()
 	_make_character()
+	_create_attack_slash_visual()
 	# O Tobi autoral é o personagem ativo: ele tem animação procedural completa
 	# (idle, corrida, ataque, pulo e dano) e braços na posição de descanso.
 	# O herói Quaternius externo continua no projeto como candidato visual, mas
@@ -394,9 +396,34 @@ func _physics_process(delta: float) -> void:
 		if absf(look_y) > 0.12:
 			camera.rotation.x = clampf(camera.rotation.x + look_y * delta * 1.8, -0.75, -0.08)
 	if attack_flash > 0.0:
-		attack_visual.rotation.y = sin((1.0 - attack_flash / 0.28) * PI) * 1.35
+		var slash_phase := 1.0 - attack_flash / 0.28
+		attack_visual.rotation.y = sin(slash_phase * PI) * 1.35
+		attack_slash.visible = true
+		attack_slash.scale = Vector3(0.72 + sin(slash_phase * PI) * 0.42, 1.0, 1.0)
 	else:
 		attack_visual.rotation.y = 0.0
+		attack_slash.visible = false
+
+func _create_attack_slash_visual() -> void:
+	# A short luminous trail makes each sword swing readable on small mobile screens.
+	var slash_mesh := BoxMesh.new()
+	slash_mesh.size = Vector3(1.05, 0.055, 0.045)
+	attack_slash = MeshInstance3D.new()
+	attack_slash.name = "SwordSlashTrail"
+	attack_slash.mesh = slash_mesh
+	attack_slash.position = Vector3(0.68, 1.02, 0.22)
+	attack_slash.rotation.z = -0.58
+	attack_slash.visible = false
+	var slash_material := StandardMaterial3D.new()
+	slash_material.albedo_color = Color(0.72, 0.86, 1.0, 0.72)
+	slash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	slash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	slash_material.emission_enabled = true
+	slash_material.emission = Color(0.48, 0.72, 1.0)
+	slash_material.emission_energy_multiplier = 1.4
+	attack_slash.material_override = slash_material
+	attack_visual.add_child(attack_slash)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
