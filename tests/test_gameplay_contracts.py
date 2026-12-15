@@ -2838,7 +2838,7 @@ class ChapterOnePlayableContracts(unittest.TestCase):
     def test_new_game_starts_at_azulan_and_intro_is_available(self):
         self.assertIn('var quest_stage := 0', self.world)
         self.assertIn('var quest_text := "Fale com Mestre Azulan"', self.world)
-        self.assertIn('DARK_WORLD_STORY.play_intro(self)', self.world)
+        self.assertIn('STORY_CUTSCENES.play_intro(self)', self.world)
         self.assertIn('func play_intro(world: Node) -> void:', self.story)
 
     def test_azulan_starts_the_goblin_mission_and_unlocks_the_red_scar(self):
