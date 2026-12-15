@@ -604,6 +604,20 @@ func try_interrupt_attack() -> bool:
 	hit_recoil = maxf(hit_recoil, 0.12)
 	return true
 
+func try_contextual_finisher(base_damage: int, attacker_position: Vector3) -> bool:
+	# The third combo hit can finish a staggered ordinary enemy without adding a new mobile button.
+	if dead or stagger_timer <= 0.0 or enemy_kind not in [0, 1, 2, 7, 8, 9, 10]:
+		return false
+	take_damage(maxi(1, int(round(float(base_damage) * 1.2))), attacker_position)
+	if not dead:
+		stagger_timer = 0.0
+		poise = maxf(1.0, max_poise * 0.55)
+		attack_timer = maxf(attack_timer, 0.35)
+		if is_instance_valid(stagger_marker):
+			stagger_marker.visible = false
+	return true
+
+
 func _enter_stagger(duration: float) -> void:
 	stagger_timer = duration
 	attack_windup_timer = 0.0
