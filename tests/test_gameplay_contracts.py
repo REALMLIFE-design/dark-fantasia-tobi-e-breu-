@@ -2823,3 +2823,59 @@ class MissedAttackRecoveryContracts(unittest.TestCase):
         attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
         self.assertIn("if not is_on_floor():", attack)
         self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
+
+
+
+class ChapterOnePlayableContracts(unittest.TestCase):
+    """Regressões da jornada inicial: introdução, três objetivos, chefe e conclusão."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+        cls.story = (ROOT / "scripts" / "story_cutscenes.gd").read_text(encoding="utf-8")
+
+    def test_new_game_starts_at_azulan_and_intro_is_available(self):
+        self.assertIn('var quest_stage := 0', self.world)
+        self.assertIn('var quest_text := "Fale com Mestre Azulan"', self.world)
+        self.assertIn('STORY_CUTSCENES.play_intro(self)', self.world)
+        self.assertIn('func play_intro(world: Node) -> void:', self.story)
+
+    def test_azulan_starts_the_goblin_mission_and_unlocks_the_red_scar(self):
+        self.assertIn('if quest_stage == 0:', self.world)
+        self.assertIn('quest_stage = 1', self.world)
+        self.assertIn('if quest_stage == 1 and kind == 0:', self.world)
+        self.assertIn('if defeated_count >= 3:', self.world)
+        self.assertIn('quest_stage = 2', self.world)
+        self.assertIn('elif quest_stage == 2:', self.world)
+        self.assertIn('quest_stage = 3', self.world)
+
+    def test_only_the_silence_guardian_encounter_is_active_at_stage_three(self):
+        self.assertIn('if enemy_kind == 3 and int(get_parent().get("quest_stage")) < 3: return', self.enemy)
+        self.assertIn('if quest_stage >= 4: boss.visible = false; boss.set_physics_process(false)', self.world)
+        self.assertIn('if quest_stage == 3:', self.world)
+        self.assertIn('quest_stage = 4', self.world)
+
+    def test_swamp_totems_require_three_unique_purifications_before_the_witch(self):
+        self.assertIn('elif quest_stage == 4:', self.world)
+        self.assertIn('quest_stage = 5', self.world)
+        self.assertIn('if swamp_totems >= 3:', self.world)
+        self.assertIn('quest_stage = 6', self.world)
+        self.assertIn('if enemy_kind == 4 and int(get_parent().get("quest_stage")) < 6: return', self.enemy)
+        self.assertIn('if quest_stage >= 7: witch.visible = false; witch.set_physics_process(false)', self.world)
+
+    def test_witch_victory_returns_to_azulan_and_claims_chapter_one_rewards(self):
+        self.assertIn('if kind == 4:', self.world)
+        self.assertIn('if quest_stage == 6:', self.world)
+        self.assertIn('quest_stage = 7', self.world)
+        self.assertIn('elif quest_stage == 7:', self.world)
+        self.assertIn('quest_stage = 8', self.world)
+        self.assertIn('CAPÍTULO I CONCLUÍDO', self.world)
+        self.assertIn('shards += 5', self.world)
+        self.assertIn('potions += 2', self.world)
+
+    def test_chapter_one_progress_and_boss_flags_are_persisted(self):
+        self.assertIn('cfg.set_value("progress", "quest_stage", quest_stage)', self.world)
+        self.assertIn('cfg.set_value("progress", "swamp_totems", swamp_totems)', self.world)
+        self.assertIn('cfg.set_value("progress", "swamp_boss_defeated", swamp_boss_defeated)', self.world)
+        self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
