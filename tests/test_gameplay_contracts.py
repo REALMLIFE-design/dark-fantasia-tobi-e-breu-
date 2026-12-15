@@ -2770,3 +2770,31 @@ class EnemyObstacleKnockbackContracts(unittest.TestCase):
     def test_heavy_bosses_are_not_pushed_by_regular_hits(self):
         helper = self.enemy.split("func _apply_hit_knockback(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("enemy_kind in [3, 4, 6, 11]", helper)
+
+
+
+class ContextualFinisherContracts(unittest.TestCase):
+    """DW-015: third combo hit can finish a staggered ordinary enemy."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_finisher_uses_existing_third_combo_input_without_new_action(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if combo_step == 3 and enemy.has_method(\"try_contextual_finisher\"):", attack)
+        self.assertIn("enemy.try_contextual_finisher(combo_damage, global_position)", attack)
+        self.assertIn("if not finisher_used:", attack)
+
+    def test_finisher_requires_stagger_and_excludes_elites_and_bosses(self):
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("stagger_timer <= 0.0", helper)
+        self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
+        self.assertIn("take_damage(maxi(1, int(round(float(base_damage) * 1.2))), attacker_position)", helper)
+
+    def test_finisher_consumes_stagger_without_resetting_enemy_health_or_state(self):
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("stagger_timer = 0.0", helper)
+        self.assertIn("poise = maxf(1.0, max_poise * 0.55)", helper)
+        self.assertIn("stagger_marker.visible = false", helper)
