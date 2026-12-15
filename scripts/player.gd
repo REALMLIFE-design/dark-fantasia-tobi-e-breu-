@@ -465,10 +465,15 @@ func do_attack() -> void:
 		var offset: Vector3 = enemy.global_position - global_position
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= 2.65 and (flat.length() < 0.01 or forward.dot(flat.normalized()) > 0.18):
-			enemy.take_damage(combo_damage, global_position)
-			if combo_step == 1 and enemy.get("dead") != true and enemy.has_method("try_interrupt_attack"):
-				enemy.try_interrupt_attack()
-			if enemy.has_method("add_poise_damage"): enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
+			var finisher_used := false
+			if combo_step == 3 and enemy.has_method("try_contextual_finisher"):
+				finisher_used = enemy.try_contextual_finisher(combo_damage, global_position)
+			if not finisher_used:
+				enemy.take_damage(combo_damage, global_position)
+				if combo_step == 1 and enemy.get("dead") != true and enemy.has_method("try_interrupt_attack"):
+					enemy.try_interrupt_attack()
+				if enemy.has_method("add_poise_damage"):
+					enemy.add_poise_damage(12.0 + 6.0 * float(combo_step))
 	_hit_breakables(forward, 2.4)
 
 
