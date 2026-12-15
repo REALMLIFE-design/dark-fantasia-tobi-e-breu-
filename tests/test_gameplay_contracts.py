@@ -2741,6 +2741,9 @@ class EnemyObstacleKnockbackContracts(unittest.TestCase):
         self.assertIn("world.hit_breakable(collider)", self.enemy)
         self.assertIn('prop.add_to_group("breakables")', self.world)
 
+    def test_breakables_are_not_damaged_by_normal_enemy_walking(self):
+        self.assertIn("if enemy_knockback_timer > 0.0 and breakable_impact_cooldown <= 0.0:", self.enemy)
+
     def test_heavy_bosses_are_not_pushed_by_regular_hits(self):
         helper = self.enemy.split("func _apply_hit_knockback(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("enemy_kind in [3, 4, 6, 11]", helper)
