@@ -2798,3 +2798,28 @@ class ContextualFinisherContracts(unittest.TestCase):
         self.assertIn("stagger_timer = 0.0", helper)
         self.assertIn("poise = maxf(1.0, max_poise * 0.55)", helper)
         self.assertIn("stagger_marker.visible = false", helper)
+
+
+
+class MissedAttackRecoveryContracts(unittest.TestCase):
+    """DW-020: grounded attacks that miss have a short recovery penalty."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_attack_tracks_whether_an_enemy_was_in_the_hit_arc(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("var connected_enemy_hit := false", attack)
+        self.assertIn("connected_enemy_hit = true", attack)
+
+    def test_only_grounded_misses_receive_extra_recovery_and_shorter_combo_window(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
+        self.assertIn("attack_cooldown += 0.16", attack)
+        self.assertIn("combo_timer = minf(combo_timer, 0.72)", attack)
+
+    def test_aerial_attacks_are_not_penalized_before_the_landing_resolution(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if not is_on_floor():", attack)
+        self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
