@@ -2581,3 +2581,34 @@ class MainCampaignProgressionRegressionContracts(unittest.TestCase):
     def test_campaign_stage_is_saved_and_bounded_for_legacy_saves(self):
         self.assertIn('cfg.set_value("progress", "quest_stage", quest_stage)', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+class SpecialRegionCollisionContracts(unittest.TestCase):
+    """Garante colisões físicas nos pisos e estruturas das três regiões especiais."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_cave_has_collision_for_floor_mouth_and_interior_walls(self):
+        self.assertIn('"CaveMouthRockCollision_%d" % i', self.world)
+        self.assertIn('"CaveFloorCollision"', self.world)
+        self.assertIn('"CaveInteriorWallCollision_%d_%d"', self.world)
+
+    def test_ashen_dungeon_has_collision_for_approach_gate_and_chambers(self):
+        self.assertIn('"DungeonApproachCollision"', self.world)
+        self.assertIn('"DungeonGatePillarCollision_%d"', self.world)
+        self.assertIn('"DungeonGateLintelCollision"', self.world)
+        self.assertIn('"DungeonChamberFloorCollision_%d"', self.world)
+        self.assertIn('"DungeonWallCollision_%d_%d"', self.world)
+        self.assertIn('"DungeonPillarCollision_%d_%d"', self.world)
+
+    def test_silent_castle_has_collision_for_towers_and_bridge(self):
+        self.assertIn('"CastleTowerCollision_%d_%d"', self.world)
+        self.assertIn('"CastleBridgeCollision"', self.world)
+
+    def test_collision_helper_uses_static_body_and_box_shape(self):
+        helper = self.world.split("func _add_box_collision(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("StaticBody3D.new()", helper)
+        self.assertIn("CollisionShape3D.new()", helper)
+        self.assertIn("BoxShape3D.new()", helper)
