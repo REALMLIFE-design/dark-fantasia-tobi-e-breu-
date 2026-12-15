@@ -2716,6 +2716,29 @@ class ShieldGuardBreakContracts(unittest.TestCase):
         self.assertIn("float(amount) * 1.5", self.enemy)
 
 
+class AerialAttackLandingContracts(unittest.TestCase):
+    """DW-014: an aerial strike triggers a controlled descent and landing impact."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+
+    def test_air_attack_marks_landing_and_controls_descent(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if not is_on_floor():", attack)
+        self.assertIn("aerial_attack_landing_pending = true", attack)
+        self.assertIn("velocity.y = minf(velocity.y, -2.8)", attack)
+
+    def test_landing_resolves_once_and_applies_area_damage_and_poise(self):
+        self.assertIn("if aerial_attack_landing_pending:", self.player)
+        helper = self.player.split("func _resolve_aerial_attack_landing() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("aerial_attack_landing_pending = false", helper)
+        self.assertIn("enemy.take_damage(impact_damage, global_position)", helper)
+        self.assertIn("enemy.add_poise_damage(22.0)", helper)
+        self.assertIn('_hit_breakables(Vector3.ZERO, 2.35)', helper)
+        self.assertIn('impact.name = "AerialLandingImpact"', helper)
+
+
 class EnemyObstacleKnockbackContracts(unittest.TestCase):
     """DW-013: ordinary enemies can be pushed into existing breakable props."""
 
