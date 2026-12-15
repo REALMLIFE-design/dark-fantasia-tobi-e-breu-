@@ -766,6 +766,7 @@ func take_damage(amount: int) -> void:
 		amount = int(round(float(amount) * 1.5))
 	hp -= amount
 	_spawn_damage_number(amount)
+	_spawn_hit_impact_ring()
 	hit_flash = 0.14
 	if enemy_kind == 6:
 		if hp <= 340:
@@ -808,6 +809,37 @@ func _update_hit_flash_materials() -> void:
 		var material := hit_flash_materials[i]
 		if is_instance_valid(material):
 			material.albedo_color = hit_flash_base_colors[i].lerp(Color.WHITE, strength * 0.88)
+
+
+func _spawn_hit_impact_ring() -> void:
+	if not is_instance_valid(get_parent()): return
+	var impact_root := Node3D.new()
+	impact_root.name = "HitImpactRing"
+	get_parent().add_child(impact_root)
+	impact_root.global_position = global_position + Vector3(0.0, 1.05, 0.0)
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.10
+	ring_mesh.outer_radius = 0.16
+	ring_mesh.rings = 6
+	ring_mesh.ring_segments = 16
+	var ring := MeshInstance3D.new()
+	ring.name = "ImpactFlash"
+	ring.mesh = ring_mesh
+	ring.rotation.x = PI * 0.5
+	ring.scale = Vector3.ONE * 0.22
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(1.0, 0.78, 0.42, 0.9)
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.emission_enabled = true
+	ring_material.emission = Color(1.0, 0.48, 0.16)
+	ring_material.emission_energy_multiplier = 1.5
+	ring.material_override = ring_material
+	impact_root.add_child(ring)
+	var impact_tween := impact_root.create_tween().set_parallel(true)
+	impact_tween.tween_property(ring, "scale", Vector3.ONE * 1.35, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	impact_tween.tween_property(ring_material, "albedo_color", Color(1.0, 0.78, 0.42, 0.0), 0.22)
+	impact_tween.chain().tween_callback(impact_root.queue_free)
 
 func _spawn_damage_number(amount: int) -> void:
 	if not is_instance_valid(visual): return
