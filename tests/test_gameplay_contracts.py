@@ -2714,3 +2714,33 @@ class ShieldGuardBreakContracts(unittest.TestCase):
     def test_staggered_river_knight_takes_full_damage(self):
         self.assertIn("if stagger_timer > 0.0:", self.enemy)
         self.assertIn("float(amount) * 1.5", self.enemy)
+
+
+class EnemyObstacleKnockbackContracts(unittest.TestCase):
+    """DW-013: ordinary enemies can be pushed into existing breakable props."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_common_enemies_receive_short_directional_knockback(self):
+        helper = self.enemy.split("func _apply_hit_knockback(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("enemy_kind in [3, 4, 6, 11]", helper)
+        self.assertIn("push_direction.normalized() * 5.0", helper)
+        self.assertIn("enemy_knockback_timer = 0.18", helper)
+
+    def test_knockback_is_applied_before_enemy_movement_and_decays(self):
+        self.assertIn("enemy_knockback_timer = maxf(0.0, enemy_knockback_timer - delta)", self.enemy)
+        self.assertIn("velocity.x = enemy_knockback_velocity.x", self.enemy)
+        self.assertIn("enemy_knockback_velocity.lerp(Vector3.ZERO, delta * 7.0)", self.enemy)
+
+    def test_only_existing_breakable_group_is_damaged_on_physical_impact(self):
+        self.assertIn('collider.is_in_group("breakables")', self.enemy)
+        self.assertIn('world.has_method("hit_breakable")', self.enemy)
+        self.assertIn("world.hit_breakable(collider)", self.enemy)
+        self.assertIn('prop.add_to_group("breakables")', self.world)
+
+    def test_heavy_bosses_are_not_pushed_by_regular_hits(self):
+        helper = self.enemy.split("func _apply_hit_knockback(", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("enemy_kind in [3, 4, 6, 11]", helper)
