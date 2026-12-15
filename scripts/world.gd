@@ -1728,13 +1728,16 @@ func _build_cave_complex() -> void:
 		var angle := PI * float(i) / 8.0
 		var rock := _sphere(cave, "CaveMouthRock", Vector3(cos(angle) * 12.0, 3.0 + sin(angle) * 7.0, 0.0), 1.0, Color("3b4645"), 1.0)
 		rock.scale = Vector3(3.0, 4.0, 3.5)
+		_add_box_collision(cave, "CaveMouthRockCollision_%d" % i, rock.position, Vector3(6.0, 8.0, 7.0))
 	var mouth := _box(cave, "CaveShadow", Vector3(0.0, 3.0, 1.0), Vector3(12.0, 7.0, 0.4), Color("171e21"))
 	mouth.material_override = _mat(Color("171e21"))
 	_box(cave, "CaveFloor", Vector3(0.0, 0.0, -17.0), Vector3(18.0, 0.3, 38.0), Color("454b47"))
+	_add_box_collision(cave, "CaveFloorCollision", Vector3(0.0, 0.0, -17.0), Vector3(18.0, 0.3, 38.0))
 	for side in [-1.0, 1.0]:
 		for i in range(5):
 			var wall := _sphere(cave, "CaveInteriorWall", Vector3(side * 9.0, 2.0, -5.0 - float(i) * 7.0), 1.0, Color("394341"), 1.0)
 			wall.scale = Vector3(3.0, 5.0, 4.2)
+			_add_box_collision(cave, "CaveInteriorWallCollision_%d_%d" % [int(side), i], wall.position, Vector3(6.0, 10.0, 8.4))
 	for i in range(6):
 		var crystal_name := "EchoCrystal_%d" % i if i < 3 else "EchoCrystalGlow_%d" % i
 		var crystal := _sphere(cave, crystal_name, Vector3(-5.0 + float(i) * 2.0, 1.3 + float(i % 2), -20.0 - float(i % 3) * 4.0), 0.7, Color("6b9c9b"), 2.8)
@@ -1814,18 +1817,24 @@ func _build_ancient_dungeon() -> void:
 	dungeon.position = Vector3(226.0, 0.0, 94.0)
 	add_child(dungeon)
 	_box(dungeon, "DungeonApproach", Vector3(0.0, 0.03, 0.0), Vector3(34.0, 0.08, 24.0), Color("514d48"))
+	_add_box_collision(dungeon, "DungeonApproachCollision", Vector3(0.0, 0.03, 0.0), Vector3(34.0, 0.12, 24.0))
 	for x in [-6.0, 6.0]:
 		_box(dungeon, "DungeonGatePillar", Vector3(x, 3.5, -5.0), Vector3(2.0, 7.0, 2.2), Color("5e625f"))
+		_add_box_collision(dungeon, "DungeonGatePillarCollision_%d" % int(x), Vector3(x, 3.5, -5.0), Vector3(2.0, 7.0, 2.2))
 	_box(dungeon, "DungeonGateLintel", Vector3(0.0, 7.0, -5.0), Vector3(15.0, 1.5, 2.4), Color("77746a"))
+	_add_box_collision(dungeon, "DungeonGateLintelCollision", Vector3(0.0, 7.0, -5.0), Vector3(15.0, 1.5, 2.4))
 	_box(dungeon, "DungeonDarkDoor", Vector3(0.0, 3.0, -5.0), Vector3(9.0, 6.0, 0.3), Color("1c2527"))
 	# Three connected chambers are represented as a sunken hall, side crypt and sealed altar room.
 	for chamber in range(3):
 		var z := -20.0 - float(chamber) * 19.0
 		_box(dungeon, "DungeonChamberFloor_%d" % chamber, Vector3(0.0, -0.25, z), Vector3(22.0 - float(chamber) * 2.0, 0.5, 18.0), Color("4c4d49"))
+		_add_box_collision(dungeon, "DungeonChamberFloorCollision_%d" % chamber, Vector3(0.0, -0.25, z), Vector3(22.0 - float(chamber) * 2.0, 0.5, 18.0))
 		for side in [-1.0, 1.0]:
 			_box(dungeon, "DungeonWall_%d" % chamber, Vector3(side * (11.0 - float(chamber)), 3.0, z), Vector3(1.4, 6.0, 18.0), Color("5e5b53"))
+			_add_box_collision(dungeon, "DungeonWallCollision_%d_%d" % [chamber, int(side)], Vector3(side * (11.0 - float(chamber)), 3.0, z), Vector3(1.4, 6.0, 18.0))
 		for x in [-7.0, 7.0]:
 			_box(dungeon, "DungeonPillar_%d" % chamber, Vector3(x, 2.6, z - 5.0), Vector3(1.3, 5.2, 1.3), Color("777164"))
+			_add_box_collision(dungeon, "DungeonPillarCollision_%d_%d" % [chamber, int(x)], Vector3(x, 2.6, z - 5.0), Vector3(1.3, 5.2, 1.3))
 	var altar := _box(dungeon, "AshenAltar", Vector3(0.0, 1.0, -60.0), Vector3(5.0, 2.0, 3.0), Color("71604f"))
 	altar.material_override = _painter_mat(Color("71604f"), 5.0, 0.14)
 	var rune_positions := [Vector3(-7.0, 1.0, -20.0), Vector3(7.0, 1.0, -39.0), Vector3(0.0, 1.0, -58.0)]
@@ -1848,10 +1857,12 @@ func _build_royal_castle() -> void:
 	for x in [-16.0, 16.0]:
 		for z in [-11.0, 11.0]:
 			_box(castle, "CastleTower", Vector3(x, 9.0, z), Vector3(6.0, 18.0, 6.0), Color("77716b"))
+			_add_box_collision(castle, "CastleTowerCollision_%d_%d" % [int(x), int(z)], Vector3(x, 9.0, z), Vector3(6.0, 18.0, 6.0))
 			var roof := _sphere(castle, "CastleTowerCap", Vector3(x, 19.0, z), 3.5, Color("4c4143"), 5.0)
 			roof.scale = Vector3(1.0, 1.3, 1.0)
 	_box(castle, "CastleGate", Vector3(0.0, 4.0, 10.4), Vector3(8.0, 8.0, 0.5), Color("29292d"))
 	_box(castle, "CastleBridge", Vector3(0.0, 0.3, 20.0), Vector3(12.0, 0.6, 15.0), Color("77746c"))
+	_add_box_collision(castle, "CastleBridgeCollision", Vector3(0.0, 0.3, 20.0), Vector3(12.0, 0.6, 15.0))
 	var sigil_positions := [Vector3(-12.0, 1.0, -12.0), Vector3(12.0, 1.0, -12.0), Vector3(0.0, 1.0, 17.0)]
 	for i in range(sigil_positions.size()):
 		var sigil := _sphere(castle, "SilenceSigil_%d" % i, sigil_positions[i], 0.82, Color("8b7f91"), 1.7)
