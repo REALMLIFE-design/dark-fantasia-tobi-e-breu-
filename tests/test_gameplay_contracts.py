@@ -2669,3 +2669,25 @@ class PerfectDodgeCounterContracts(unittest.TestCase):
         attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("dodge_counter_timer = 0.0", attack)
         self.assertIn("multipliers[combo_step - 1] * counter_multiplier", attack)
+
+
+class LightStrikeInterruptContracts(unittest.TestCase):
+    """DW-003: the first light strike can interrupt fragile enemy wind-ups."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
+        cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+
+    def test_only_first_combo_strike_requests_an_interrupt(self):
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("if combo_step == 1 and enemy.get(\"dead\") != true", attack)
+        self.assertIn('enemy.has_method("try_interrupt_attack")', attack)
+
+    def test_interrupt_is_limited_to_fragile_enemies_winding_up(self):
+        helper = self.enemy.split("func try_interrupt_attack() -> bool:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("attack_windup_timer <= 0.0", helper)
+        self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
+        self.assertIn("attack_windup_timer = 0.0", helper)
+        self.assertIn("attack_telegraph.visible = false", helper)
+        self.assertIn("return true", helper)
