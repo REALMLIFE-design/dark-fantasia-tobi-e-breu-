@@ -2879,3 +2879,29 @@ class ChapterOnePlayableContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "swamp_totems", swamp_totems)', self.world)
         self.assertIn('cfg.set_value("progress", "swamp_boss_defeated", swamp_boss_defeated)', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+
+class ChapterOneSaveMigrationContracts(unittest.TestCase):
+    """Protege a migração dos totens em saves antigos e IDs corrompidos."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_totem_save_writes_both_count_and_unique_ids(self):
+        self.assertIn('cfg.set_value("progress", "swamp_totems", swamp_totems)', self.world)
+        self.assertIn('cfg.set_value("progress", "swamp_totem_ids", swamp_totem_ids)', self.world)
+
+    def test_load_filters_out_of_range_and_duplicate_totem_ids(self):
+        load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn("if totem_id >= 0 and totem_id < 3 and not swamp_totem_ids.has(totem_id):", load_block)
+        self.assertIn("swamp_totem_ids.append(totem_id)", load_block)
+        self.assertIn("swamp_totems = swamp_totem_ids.size()", load_block)
+
+    def test_legacy_count_only_save_migrates_without_requiring_new_ids(self):
+        load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        self.assertIn('cfg.get_value("progress", "swamp_totem_ids", [])', load_block)
+        self.assertIn("if swamp_totem_ids.is_empty() and swamp_totems > 0:", load_block)
+        self.assertIn("for old_id in range(swamp_totems):", load_block)
+        self.assertIn("swamp_totem_ids.append(old_id)", load_block)
