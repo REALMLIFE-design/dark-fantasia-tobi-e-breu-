@@ -10,7 +10,7 @@ on:
       - "project.godot"
       - ".github/workflows/godot-4.3-validation.yml"
   push:
-    branches: [main, "update/**", "work/**"]
+    branches: [main, "update/**", "work/**", "test/**"]
     paths:
       - "scripts/**"
       - "scenes/**"
