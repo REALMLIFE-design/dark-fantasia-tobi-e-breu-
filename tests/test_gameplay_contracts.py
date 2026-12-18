@@ -781,7 +781,8 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn('joystick.name = "VirtualJoystick"', self.world)
         self.assertIn('joystick.set_script(load("res://scripts/virtual_joystick.gd"))', self.world)
         self.assertIn('action_btn.name = "TouchAction_" + data.a', self.world)
-        self.assertIn('"attack":"⚔\\nATACAR"', self.world)
+        self.assertIn('{"t":"⚔","a":"attack","p":Vector2(0.86,0.84)}', self.world)
+        self.assertIn("action_btn.display_text = data.t", self.world)
         self.assertIn('"attack": [Vector2(0.91, 0.855), 76.0]', self.world)
         self.assertIn('"guard": [Vector2(0.76, 0.48), 48.0]', self.world)
         self.assertIn('HUD_STYLE.round_button_box(Color(0.045, 0.055, 0.06, 0.94), action_accent, 999)', self.world)
@@ -2680,12 +2681,12 @@ class LightStrikeInterruptContracts(unittest.TestCase):
         cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
 
     def test_only_first_combo_strike_requests_an_interrupt(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if combo_step == 1 and enemy.get(\"dead\") != true", attack)
         self.assertIn('enemy.has_method("try_interrupt_attack")', attack)
 
     def test_interrupt_is_limited_to_fragile_enemies_winding_up(self):
-        helper = self.enemy.split("func try_interrupt_attack() -> bool:", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.enemy.split("func try_interrupt_attack() -> bool:", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("attack_windup_timer <= 0.0", helper)
         self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
         self.assertIn("attack_windup_timer = 0.0", helper)
@@ -2724,14 +2725,14 @@ class AerialAttackLandingContracts(unittest.TestCase):
         cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
 
     def test_air_attack_marks_landing_and_controls_descent(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if not is_on_floor():", attack)
         self.assertIn("aerial_attack_landing_pending = true", attack)
         self.assertIn("velocity.y = minf(velocity.y, -2.8)", attack)
 
     def test_landing_resolves_once_and_applies_area_damage_and_poise(self):
         self.assertIn("if aerial_attack_landing_pending:", self.player)
-        helper = self.player.split("func _resolve_aerial_attack_landing() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.player.split("func _resolve_aerial_attack_landing() -> void:", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("aerial_attack_landing_pending = false", helper)
         self.assertIn("enemy.take_damage(impact_damage, global_position)", helper)
         self.assertIn("enemy.add_poise_damage(22.0)", helper)
@@ -2782,19 +2783,19 @@ class ContextualFinisherContracts(unittest.TestCase):
         cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
 
     def test_finisher_uses_existing_third_combo_input_without_new_action(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if combo_step == 3 and enemy.has_method(\"try_contextual_finisher\"):", attack)
         self.assertIn("enemy.try_contextual_finisher(combo_damage, global_position)", attack)
         self.assertIn("if not finisher_used:", attack)
 
     def test_finisher_requires_stagger_and_excludes_elites_and_bosses(self):
-        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("stagger_timer <= 0.0", helper)
         self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
         self.assertIn("take_damage(maxi(1, int(round(float(base_damage) * 1.2))), attacker_position)", helper)
 
     def test_finisher_consumes_stagger_without_resetting_enemy_health_or_state(self):
-        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("stagger_timer = 0.0", helper)
         self.assertIn("poise = maxf(1.0, max_poise * 0.55)", helper)
         self.assertIn("stagger_marker.visible = false", helper)
@@ -2809,18 +2810,18 @@ class MissedAttackRecoveryContracts(unittest.TestCase):
         cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
 
     def test_attack_tracks_whether_an_enemy_was_in_the_hit_arc(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("var connected_enemy_hit := false", attack)
         self.assertIn("connected_enemy_hit = true", attack)
 
     def test_only_grounded_misses_receive_extra_recovery_and_shorter_combo_window(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
         self.assertIn("attack_cooldown += 0.16", attack)
         self.assertIn("combo_timer = minf(combo_timer, 0.72)", attack)
 
     def test_aerial_attacks_are_not_penalized_before_the_landing_resolution(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if not is_on_floor():", attack)
         self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
 
@@ -2879,3 +2880,29 @@ class ChapterOnePlayableContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "swamp_totems", swamp_totems)', self.world)
         self.assertIn('cfg.set_value("progress", "swamp_boss_defeated", swamp_boss_defeated)', self.world)
         self.assertIn('quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)', self.world)
+
+
+
+class ChapterOneSaveMigrationContracts(unittest.TestCase):
+    """Protege a migração dos totens em saves antigos e IDs corrompidos."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_totem_save_writes_both_count_and_unique_ids(self):
+        self.assertIn('cfg.set_value("progress", "swamp_totems", swamp_totems)', self.world)
+        self.assertIn('cfg.set_value("progress", "swamp_totem_ids", swamp_totem_ids)', self.world)
+
+    def test_load_filters_out_of_range_and_duplicate_totem_ids(self):
+        load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("if totem_id >= 0 and totem_id < 3 and not swamp_totem_ids.has(totem_id):", load_block)
+        self.assertIn("swamp_totem_ids.append(totem_id)", load_block)
+        self.assertIn("swamp_totems = swamp_totem_ids.size()", load_block)
+
+    def test_legacy_count_only_save_migrates_without_requiring_new_ids(self):
+        load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn('cfg.get_value("progress", "swamp_totem_ids", [])', load_block)
+        self.assertIn("if swamp_totem_ids.is_empty() and swamp_totems > 0:", load_block)
+        self.assertIn("for old_id in range(swamp_totems):", load_block)
+        self.assertIn("swamp_totem_ids.append(old_id)", load_block)

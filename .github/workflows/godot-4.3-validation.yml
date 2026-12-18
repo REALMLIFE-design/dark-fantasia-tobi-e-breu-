@@ -2,7 +2,7 @@ name: Godot 4.3 gameplay contracts
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "update/**", "work/**", "test/**"]
     paths:
       - "scripts/**"
       - "scenes/**"
@@ -10,7 +10,7 @@ on:
       - "project.godot"
       - ".github/workflows/godot-4.3-validation.yml"
   push:
-    branches: [main, "update/**", "work/**"]
+    branches: [main, "update/**", "work/**", "test/**"]
     paths:
       - "scripts/**"
       - "scenes/**"
