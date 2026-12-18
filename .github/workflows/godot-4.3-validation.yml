@@ -2,7 +2,7 @@ name: Godot 4.3 gameplay contracts
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "update/**", "work/**", "test/**"]
     paths:
       - "scripts/**"
       - "scenes/**"
