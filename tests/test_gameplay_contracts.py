@@ -2900,6 +2900,12 @@ class ChapterOneSaveMigrationContracts(unittest.TestCase):
         self.assertIn("swamp_totem_ids.append(totem_id)", load_block)
         self.assertIn("swamp_totems = swamp_totem_ids.size()", load_block)
 
+    def test_malformed_totem_id_payload_is_ignored_before_legacy_migration(self):
+        load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\nfunc ", 1)[0]
+        self.assertIn("var saved_totem_ids: Variant =", load_block)
+        self.assertIn("if saved_totem_ids is Array:", load_block)
+        self.assertIn("if swamp_totem_ids.is_empty() and swamp_totems > 0:", load_block)
+
     def test_legacy_count_only_save_migrates_without_requiring_new_ids(self):
         load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn('cfg.get_value("progress", "swamp_totem_ids", [])', load_block)

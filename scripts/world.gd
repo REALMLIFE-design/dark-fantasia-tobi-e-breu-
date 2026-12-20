@@ -6486,11 +6486,13 @@ func _load_save() -> void:
 	saved_shrine_used = bool(cfg.get_value("progress", "shrine_used", false))
 	swamp_totems = clampi(int(cfg.get_value("progress", "swamp_totems", 0)), 0, 3)
 	swamp_totem_ids.clear()
-	var saved_totem_ids: Array = cfg.get_value("progress", "swamp_totem_ids", [])
-	for saved_id in saved_totem_ids:
-		var totem_id := int(saved_id)
-		if totem_id >= 0 and totem_id < 3 and not swamp_totem_ids.has(totem_id):
-			swamp_totem_ids.append(totem_id)
+	var saved_totem_ids: Variant = cfg.get_value("progress", "swamp_totem_ids", [])
+	# A damaged or manually edited save may contain a scalar/string here; ignore it safely.
+	if saved_totem_ids is Array:
+		for saved_id in saved_totem_ids:
+			var totem_id := int(saved_id)
+			if totem_id >= 0 and totem_id < 3 and not swamp_totem_ids.has(totem_id):
+				swamp_totem_ids.append(totem_id)
 	# Migration for v3 saves, which stored only a count and not individual totem IDs.
 	if swamp_totem_ids.is_empty() and swamp_totems > 0:
 		for old_id in range(swamp_totems):
