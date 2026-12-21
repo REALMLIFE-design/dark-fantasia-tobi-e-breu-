@@ -2912,3 +2912,32 @@ class ChapterOneSaveMigrationContracts(unittest.TestCase):
         self.assertIn("if swamp_totem_ids.is_empty() and swamp_totems > 0:", load_block)
         self.assertIn("for old_id in range(swamp_totems):", load_block)
         self.assertIn("swamp_totem_ids.append(old_id)", load_block)
+
+
+
+class BoundedSaveArrayContracts(unittest.TestCase):
+    """Arrays de progresso corrompidas não podem interromper o carregamento."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_shared_loader_checks_shape_before_iteration_and_filters_values(self):
+        helper = self.world.split("func _load_bounded_unique_ids(", 1)[1].split("\n\nfunc ", 1)[0]
+        self.assertIn("var saved_value: Variant =", helper)
+        self.assertIn("if not (saved_value is Array):", helper)
+        self.assertIn("if not (raw_id is int or raw_id is float):", helper)
+        self.assertIn("item_id >= 0 and item_id < upper_exclusive", helper)
+        self.assertIn("not result.has(item_id)", helper)
+        self.assertIn("result.sort()", helper)
+
+    def test_all_region_collectible_lists_use_the_guarded_loader(self):
+        load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\nfunc ", 1)[0]
+        for key in (
+            "river_relic_ids", "river_chest_ids", "whisper_lantern_ids",
+            "guild_relic_ids", "ancient_waystone_ids", "ashen_relic_ids",
+            "echo_crystal_ids", "ashen_rune_ids", "silence_sigil_ids",
+            "mill_gear_ids", "frontier_hunt_ids",
+        ):
+            with self.subTest(key=key):
+                self.assertIn('_load_bounded_unique_ids(cfg, "progress", "%s", 3)' % key, load_block)
