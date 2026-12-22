@@ -6458,6 +6458,9 @@ func _load_bounded_unique_ids(cfg: ConfigFile, section: String, key: String, upp
 	for raw_id in saved_value:
 		if not (raw_id is int or raw_id is float):
 			continue
+		# Float payloads must represent whole IDs; never truncate 1.8 into ID 1.
+		if raw_id is float and not is_equal_approx(raw_id, roundf(raw_id)):
+			continue
 		var item_id := int(raw_id)
 		if item_id >= 0 and item_id < upper_exclusive and not result.has(item_id):
 			result.append(item_id)
