@@ -492,7 +492,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('RiverMemoryRelic_%d', self.world)
         self.assertIn('river_relic_ids.append(i)', self.world)
         self.assertIn('cfg.set_value(\"progress\", \"river_relic_ids\", river_relic_ids)', self.world)
-        self.assertIn('cfg.get_value(\"progress\", \"river_relic_ids\", [])', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "river_relic_ids", 3)', self.world)
         self.assertIn('save_version > 23', self.world)
 
     def test_silver_river_has_a_landmark_gate_and_navigation_props(self):
