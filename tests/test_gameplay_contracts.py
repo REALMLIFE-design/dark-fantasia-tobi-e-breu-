@@ -190,7 +190,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('func _open_river_chest(chest_id: int)', self.world)
         self.assertIn('river_chest_ids.append(chest_id)', self.world)
         self.assertIn('cfg.set_value("progress", "river_chest_ids", river_chest_ids)', self.world)
-        self.assertIn('cfg.get_value("progress", "river_chest_ids", [])', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "river_chest_ids", 3)', self.world)
         self.assertIn('ChestLidPivot', self.world)
         self.assertIn('BAÚ ABERTO!', self.world)
 
@@ -203,7 +203,7 @@ class GameplayContracts(unittest.TestCase):
         self.assertIn('func _activate_whisper_lantern(lantern_id: int)', self.world)
         self.assertIn('whisper_lantern_ids.append(lantern_id)', self.world)
         self.assertIn('cfg.set_value("progress", "whisper_lantern_ids", whisper_lantern_ids)', self.world)
-        self.assertIn('cfg.get_value("progress", "whisper_lantern_ids", [])', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "whisper_lantern_ids", 3)', self.world)
         self.assertIn('BOSQUE DESPERTOU!', self.world)
         self.assertIn('whisper_grove_label.visible = grove_distance < 24.0', self.world)
         self.assertIn('BOSQUE DOS SUSSURROS  •  %d/3 LANTERNAS', self.world)
@@ -608,7 +608,7 @@ class WorldContentExpansionContracts(unittest.TestCase):
     def test_guild_contract_requires_three_persistent_relics(self):
         self.assertIn('guild_relic_ids.size() >= 3', self.world)
         self.assertIn('cfg.set_value("progress", "guild_relic_ids", guild_relic_ids)', self.world)
-        self.assertIn('cfg.get_value("progress", "guild_relic_ids", [])', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "guild_relic_ids", 3)', self.world)
         self.assertIn('guild_contract_started', self.world)
         self.assertIn('guild_contract_claimed', self.world)
 
@@ -851,7 +851,7 @@ class AncientWaystoneContracts(unittest.TestCase):
         self.assertIn("ancient_waystone_ids.append(waystone_id)", world)
         self.assertIn("AS TRÊS PEDRAS-ÂNCORA DESPERTARAM!", world)
         self.assertIn('cfg.set_value("progress", "ancient_waystone_ids", ancient_waystone_ids)', world)
-        self.assertIn('cfg.get_value("progress", "ancient_waystone_ids", [])', world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "ancient_waystone_ids", 3)', world)
         self.assertIn('cfg.set_value("meta", "save_version", 23)', world)
 
 
@@ -2204,12 +2204,12 @@ class WeekendDungeonExpeditionContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
         self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
         self.assertIn('if save_version > 23:', self.world)
-        self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
-        self.assertIn('rune_id < 3 and not ashen_rune_ids.has(rune_id)', self.world)
-        self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
-        self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
-        self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
-        self.assertIn('cfg.get_value("progress", "silence_sigil_ids", [])', self.world)
+        self.assertIn('if collected_ids.has(item_id): return false', self.world)
+        self.assertIn('if item_id < 0 or item_id >= 3: return false', self.world)
+        self.assertIn('collected_ids.append(item_id)', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "echo_crystal_ids", 3)', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "ashen_rune_ids", 3)', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "silence_sigil_ids", 3)', self.world)
 
 
 class CharacterAttributesContracts(unittest.TestCase):
@@ -2413,7 +2413,7 @@ class MillVillageRestorationContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "mill_wheel_reward_claimed", mill_wheel_reward_claimed)', self.world)
 
     def test_old_saves_default_to_unrepaired_mill_and_invalid_ids_are_ignored(self):
-        self.assertIn('cfg.get_value("progress", "mill_gear_ids", [])', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "mill_gear_ids", 3)', self.world)
         self.assertIn('if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):', self.world)
         self.assertIn('mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3', self.world)
         self.assertIn('mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired', self.world)
@@ -2527,9 +2527,9 @@ class FrontierHuntContracts(unittest.TestCase):
         self.assertIn('defeated_enemy.name == "Corvo_Glacial_0"', self.world)
         self.assertIn('defeated_enemy.name == "Corvo_Glacial_1"', self.world)
         self.assertIn("not frontier_hunt_ids.has(frontier_target_id)", self.world)
-        self.assertIn("frontier_id >= 0 and frontier_id < 3", self.world)
+        self.assertIn("frontier_target_id >= 0", self.world)
         self.assertIn('cfg.set_value("progress", "frontier_hunt_ids", frontier_hunt_ids)', self.world)
-        self.assertIn('cfg.get_value("progress", "frontier_hunt_ids", [])', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "frontier_hunt_ids", 3)', self.world)
 
     def test_hunted_elites_do_not_respawn_after_loading(self):
         self.assertIn('if frontier_hunt_ids.has(0):', self.world)
