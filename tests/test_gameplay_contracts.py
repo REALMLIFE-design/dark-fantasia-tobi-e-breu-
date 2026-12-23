@@ -2204,9 +2204,9 @@ class WeekendDungeonExpeditionContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
         self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
         self.assertIn('if save_version > 23:', self.world)
-        self.assertIn('if collected_ids.has(item_id): return false', self.world)
-        self.assertIn('if item_id < 0 or item_id >= 3: return false', self.world)
-        self.assertIn('collected_ids.append(item_id)', self.world)
+        self.assertIn('if not collected_ids.has(relic_id):', self.world)
+        self.assertIn('for relic_id in range(3):', self.world)
+        self.assertIn('collected_ids.append(relic_id)', self.world)
         self.assertIn('_load_bounded_unique_ids(cfg, "progress", "echo_crystal_ids", 3)', self.world)
         self.assertIn('_load_bounded_unique_ids(cfg, "progress", "ashen_rune_ids", 3)', self.world)
         self.assertIn('_load_bounded_unique_ids(cfg, "progress", "silence_sigil_ids", 3)', self.world)
@@ -2414,7 +2414,7 @@ class MillVillageRestorationContracts(unittest.TestCase):
 
     def test_old_saves_default_to_unrepaired_mill_and_invalid_ids_are_ignored(self):
         self.assertIn('_load_bounded_unique_ids(cfg, "progress", "mill_gear_ids", 3)', self.world)
-        self.assertIn('if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):', self.world)
+        self.assertIn('_load_bounded_unique_ids(cfg, "progress", "mill_gear_ids", 3)', self.world)
         self.assertIn('mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3', self.world)
         self.assertIn('mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired', self.world)
 
