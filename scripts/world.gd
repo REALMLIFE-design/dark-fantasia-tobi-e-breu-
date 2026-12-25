@@ -6451,6 +6451,8 @@ func _save_game() -> void:
 
 func _load_bounded_unique_ids(cfg: ConfigFile, section: String, key: String, upper_exclusive: int) -> Array[int]:
 	var result: Array[int] = []
+	if upper_exclusive <= 0:
+		return result
 	var saved_value: Variant = cfg.get_value(section, key, [])
 	# ConfigFile values can be manually edited or damaged; never iterate a scalar.
 	if not (saved_value is Array):
@@ -6458,11 +6460,14 @@ func _load_bounded_unique_ids(cfg: ConfigFile, section: String, key: String, upp
 	for raw_id in saved_value:
 		if not (raw_id is int or raw_id is float):
 			continue
-		# Float payloads must represent whole IDs; never truncate 1.8 into ID 1.
-		if raw_id is float and not is_equal_approx(raw_id, roundf(raw_id)):
+		# Reject NaN/Infinity and fractional floats before any integer conversion.
+		if raw_id is float and (not is_finite(raw_id) or raw_id != floorf(raw_id)):
+			continue
+		# Bound the numeric value before int() so huge floats cannot overflow.
+		if raw_id < 0 or raw_id >= upper_exclusive:
 			continue
 		var item_id := int(raw_id)
-		if item_id >= 0 and item_id < upper_exclusive and not result.has(item_id):
+		if not result.has(item_id):
 			result.append(item_id)
 	result.sort()
 	return result

@@ -2927,16 +2927,18 @@ class BoundedSaveArrayContracts(unittest.TestCase):
         self.assertIn("var saved_value: Variant =", helper)
         self.assertIn("if not (saved_value is Array):", helper)
         self.assertIn("if not (raw_id is int or raw_id is float):", helper)
-        self.assertIn("raw_id is float and not is_equal_approx(raw_id, roundf(raw_id))", helper)
-        self.assertIn("item_id >= 0 and item_id < upper_exclusive", helper)
+        self.assertIn("raw_id is float and (not is_finite(raw_id) or raw_id != floorf(raw_id))", helper)
+        self.assertIn("if raw_id < 0 or raw_id >= upper_exclusive:", helper)
+        self.assertLess(helper.index("if raw_id < 0 or raw_id >= upper_exclusive:"), helper.index("var item_id := int(raw_id)"))
         self.assertIn("not result.has(item_id)", helper)
         self.assertIn("result.sort()", helper)
 
 
     def test_fractional_float_ids_are_not_truncated_into_valid_collectibles(self):
         helper = self.world.split("func _load_bounded_unique_ids(", 1)[1].split("\n\nfunc ", 1)[0]
-        self.assertIn("raw_id is float and not is_equal_approx(raw_id, roundf(raw_id))", helper)
-        self.assertIn("var item_id := int(raw_id)", helper)
+        self.assertIn("raw_id is float and (not is_finite(raw_id) or raw_id != floorf(raw_id))", helper)
+        self.assertIn("if raw_id < 0 or raw_id >= upper_exclusive:", helper)
+        self.assertLess(helper.index("if raw_id < 0 or raw_id >= upper_exclusive:"), helper.index("var item_id := int(raw_id)"))
 
     def test_all_region_collectible_lists_use_the_guarded_loader(self):
         load_block = self.world.split("func _load_save() -> void:", 1)[1].split("\nfunc ", 1)[0]
