@@ -257,7 +257,8 @@ class GameplayContracts(unittest.TestCase):
                       'shattered-knight.glb', 'skullbound-obelisk.glb', 'spiral-stone-dragon.glb',
                       'tendrils-of-the-crack.glb', 'verdant-spiral-obelisk.glb'):
             self.assertIn(model, self.world)
-        self.assertIn('ITCH_DUNGEON_MODEL_PATHS.size()', self.world)
+        self.assertIn('var available_count := ready_paths.size()', self.world)
+        self.assertIn('if placed != available_count:', self.world)
         self.assertIn('func _start_itch_dungeon_streaming()', self.world)
         self.assertIn('ResourceLoader.load_threaded_request', self.world)
         self.assertIn('ResourceLoader.load_threaded_get', self.world)
@@ -2823,3 +2824,35 @@ class MissedAttackRecoveryContracts(unittest.TestCase):
         attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
         self.assertIn("if not is_on_floor():", attack)
         self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
+
+
+class OptionalDungeonAssetStreamingContracts(unittest.TestCase):
+    """Optional dungeon GLBs must not break the playable fallback when absent or failed."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_streaming_poll_only_marks_successfully_loaded_paths_ready(self):
+        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("var ready_paths: Dictionary = {}", poll)
+        self.assertIn("status == ResourceLoader.THREAD_LOAD_LOADED", poll)
+        self.assertIn("ready_paths[model_path] = true", poll)
+        self.assertNotIn("ready_paths[model_path] = true", poll.split("THREAD_LOAD_FAILED", 1)[1] if "THREAD_LOAD_FAILED" in poll else "")
+
+    def test_failed_or_missing_optional_models_are_skipped_before_threaded_get(self):
+        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        loop = poll.split("var placed := 0", 1)[1]
+        self.assertIn("if not ready_paths.has(placement.path):", loop)
+        self.assertLess(loop.index("if not ready_paths.has(placement.path):"), loop.index("ResourceLoader.load_threaded_get(placement.path)"))
+
+    def test_streaming_completion_reports_available_assets_not_full_optional_catalog(self):
+        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("var available_count := ready_paths.size()", poll)
+        self.assertIn('placed, "/", available_count, " available"', poll)
+
+
+class AndroidUpdateBranchValidationContracts(unittest.TestCase):
+    def test_android_build_workflow_covers_update_branches(self):
+        workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
+        self.assertIn("      - 'update/**'", workflow)

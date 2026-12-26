@@ -1762,13 +1762,16 @@ func _start_itch_dungeon_streaming() -> void:
 
 func _poll_itch_dungeon_streaming() -> void:
 	var all_finished := true
+	var ready_paths: Dictionary = {}
 	for model_path in ITCH_DUNGEON_MODEL_PATHS:
+		# Missing optional models were already reported when requests were started.
 		if not ResourceLoader.exists(model_path):
-			push_warning("Asset do itch.io ausente no pacote exportado: " + model_path)
 			continue
 		var status := ResourceLoader.load_threaded_get_status(model_path)
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			all_finished = false
+		elif status == ResourceLoader.THREAD_LOAD_LOADED:
+			ready_paths[model_path] = true
 		elif status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			push_warning("Falha ao importar modelo do itch.io: " + model_path)
 	if not all_finished:
@@ -1794,7 +1797,11 @@ func _poll_itch_dungeon_streaming() -> void:
 		{"path": ITCH_DUNGEON_MODEL_PATHS[13], "name": "ItchVerdantSpiralObelisk", "position": Vector3(0.0, 0.0, -63.0), "scale": 0.44}
 	]
 	var placed := 0
+	var available_count := ready_paths.size()
 	for placement in placements:
+		# Never call load_threaded_get for a missing, failed or unfinished optional asset.
+		if not ready_paths.has(placement.path):
+			continue
 		var packed := ResourceLoader.load_threaded_get(placement.path) as PackedScene
 		if packed == null:
 			continue
@@ -1807,8 +1814,8 @@ func _poll_itch_dungeon_streaming() -> void:
 		dungeon.add_child(instance)
 		placed += 1
 		await get_tree().process_frame
-	print("ITCH_DUNGEON_GAMEPLAY_ASSETS_LOADED: ", placed, "/", ITCH_DUNGEON_MODEL_PATHS.size())
-	if placed != ITCH_DUNGEON_MODEL_PATHS.size():
+	print("ITCH_DUNGEON_GAMEPLAY_ASSETS_LOADED: ", placed, "/", available_count, " available")
+	if placed != available_count:
 		push_warning("Nem todos os modelos da masmorra foram instanciados.")
 
 func _build_ancient_dungeon() -> void:
