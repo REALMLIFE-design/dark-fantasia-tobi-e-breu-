@@ -258,7 +258,7 @@ class GameplayContracts(unittest.TestCase):
                       'tendrils-of-the-crack.glb', 'verdant-spiral-obelisk.glb'):
             self.assertIn(model, self.world)
         self.assertIn('var available_count := ready_paths.size()', self.world)
-        self.assertIn('available_count, "/", available_count, " available"', self.world)
+        self.assertIn('if placed != available_count:', self.world)
         self.assertIn('func _start_itch_dungeon_streaming()', self.world)
         self.assertIn('ResourceLoader.load_threaded_request', self.world)
         self.assertIn('ResourceLoader.load_threaded_get', self.world)
