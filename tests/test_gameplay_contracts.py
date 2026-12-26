@@ -2849,3 +2849,9 @@ class OptionalDungeonAssetStreamingContracts(unittest.TestCase):
         poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
         self.assertIn("var available_count := ready_paths.size()", poll)
         self.assertIn('placed, "/", available_count, " available"', poll)
+
+
+class AndroidUpdateBranchValidationContracts(unittest.TestCase):
+    def test_android_build_workflow_covers_update_branches(self):
+        workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
+        self.assertIn("      - 'update/**'", workflow)
