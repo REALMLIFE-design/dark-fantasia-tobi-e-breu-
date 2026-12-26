@@ -15,6 +15,7 @@ on:
       - master
       - 'fix/**'
       - 'integration/**'
+      - 'update/**'
     paths-ignore:
       - 'tools/android_update_base_sha.txt'
   pull_request:
