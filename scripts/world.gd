@@ -197,6 +197,7 @@ var echo_crystal_ids: Array[int] = []
 var echo_crystal_reward_claimed := false
 var ashen_rune_ids: Array[int] = []
 var ashen_rune_reward_claimed := false
+var ashen_inner_gate_open := false
 var silence_sigil_ids: Array[int] = []
 var silence_sigil_reward_claimed := false
 var mill_gear_ids: Array[int] = []
@@ -1850,6 +1851,24 @@ func _build_ancient_dungeon() -> void:
 		rune.scale = Vector3(0.8, 1.2, 0.8)
 		rune.material_override = _painter_mat(Color("a27b61"), 8.0, 0.2, 13, Color("463b3b"))
 		rune.visible = not ashen_rune_ids.has(i)
+	# Selo físico entre a segunda e a câmara final; a terceira runa fica além dele.
+	var inner_gate := _box(dungeon, "AshenInnerSealDoor", Vector3(0.0, 2.8, -48.5), Vector3(8.0, 5.6, 0.42), Color("29272d"))
+	inner_gate.material_override = _painter_mat(Color("59434d"), 7.0, 0.24, 13, Color("a27b61"))
+	inner_gate.visible = not ashen_inner_gate_open
+	var gate_body := StaticBody3D.new()
+	gate_body.name = "AshenInnerSealBody"
+	gate_body.position = Vector3(0.0, 2.8, -48.5)
+	var gate_collision := CollisionShape3D.new()
+	gate_collision.name = "AshenInnerSealCollision"
+	var gate_shape := BoxShape3D.new()
+	gate_shape.size = Vector3(8.0, 5.6, 0.42)
+	gate_collision.shape = gate_shape
+	gate_collision.disabled = ashen_inner_gate_open
+	gate_body.add_child(gate_collision)
+	dungeon.add_child(gate_body)
+	var gate_rune := _sphere(dungeon, "AshenInnerSealRune", Vector3(0.0, 2.8, -48.22), 0.62, Color("bd8a9c"), 1.0)
+	gate_rune.material_override = _painter_mat(Color("bd8a9c"), 9.0, 0.35, 13, Color("573d4a"))
+	gate_rune.visible = not ashen_inner_gate_open
 	_add_region_title("MASMORRA DAS CINZAS", Vector3(226.0, 12.0, 94.0), Color("d1b99c"))
 	# O pacote do itch.io é carregado sob demanda quando o jogador chega à masmorra.
 
@@ -5129,6 +5148,8 @@ func _process(delta: float) -> void:
 			nearest_guild_relic_distance = minf(nearest_guild_relic_distance, player.global_position.distance_to(relic.global_position))
 	var echo_crystal_distance := _nearest_expedition_relic_distance("CavernaDoEco", "EchoCrystal", 3)
 	var ashen_rune_distance := _nearest_expedition_relic_distance("MasmorraDasCinzas", "AshenRune", 3)
+	var ashen_gate := get_node_or_null("MasmorraDasCinzas/AshenInnerSealDoor")
+	var ashen_gate_distance := player.global_position.distance_to(ashen_gate.global_position) if ashen_gate and ashen_gate.visible else 999.0
 	var silence_sigil_distance := _nearest_expedition_relic_distance("CasteloDoSilencio", "SilenceSigil", 3)
 	var nearest_mill_gear_id := _nearest_mill_gear()
 	var mill_gear_distance := 999.0
@@ -5147,6 +5168,8 @@ func _process(delta: float) -> void:
 	elif guild_distance < 4.5: prompt_label.text = "E: QUADRO DA GUILDA DOS VIGIAS"
 	elif nearest_guild_relic_distance < 3.8: prompt_label.text = "E: RECUPERAR SELO ANTIGO"
 	elif echo_crystal_distance < 4.0: prompt_label.text = "E: RECUPERAR CRISTAL DO ECO  •  (%d/3)" % echo_crystal_ids.size()
+	elif ashen_gate_distance < 5.2 and not ashen_inner_gate_open and ashen_rune_ids.size() < 2: prompt_label.text = "SELO INTERNO — DECIFRE 2 RUNAS (%d/2)" % ashen_rune_ids.size()
+	elif ashen_gate_distance < 5.2 and not ashen_inner_gate_open: prompt_label.text = "E: ABRIR O SELO DA CÂMARA FINAL"
 	elif ashen_rune_distance < 4.0: prompt_label.text = "E: DECIFRAR RUNA DAS CINZAS  •  (%d/3)" % ashen_rune_ids.size()
 	elif silence_sigil_distance < 4.0: prompt_label.text = "E: RECUPERAR SELO DO SILÊNCIO  •  (%d/3)" % silence_sigil_ids.size()
 	elif nearest < 4.0: prompt_label.text = "E: FALAR COM AZULAN  •  U: FORJAR ESPADA"
@@ -5530,6 +5553,26 @@ func _interact() -> void:
 		return
 	if not is_instance_valid(player): return
 	if _interact_expedition_relics("CavernaDoEco", "EchoCrystal", "echo_crystal_ids", "echo_crystal_reward_claimed", "Ecos da Caverna", 120, 4, 2, 1):
+		return
+	var ashen_gate := get_node_or_null("MasmorraDasCinzas/AshenInnerSealDoor")
+	if ashen_gate and ashen_gate.visible and player.global_position.distance_to(ashen_gate.global_position) < 5.2:
+		if ashen_rune_ids.size() < 2:
+			toast_label.text = "O selo resiste. Decifre duas das três runas da Masmorra das Cinzas (%d/2)." % ashen_rune_ids.size()
+		else:
+			ashen_inner_gate_open = true
+			ashen_gate.visible = false
+			var gate_body := get_node_or_null("MasmorraDasCinzas/AshenInnerSealBody") as StaticBody3D
+			if gate_body:
+				var gate_collision := gate_body.get_node_or_null("AshenInnerSealCollision") as CollisionShape3D
+				if gate_collision: gate_collision.set_deferred("disabled", true)
+			var gate_rune := get_node_or_null("MasmorraDasCinzas/AshenInnerSealRune")
+			if gate_rune: gate_rune.visible = false
+			_grant_xp(80)
+			shards += 2
+			dark_essence += 2
+			toast_label.text = "SELO DA CÂMARA FINAL ABERTO! A passagem para a última runa está livre. +80 XP • 2 Fragmentos • 2 Essências"
+			_update_inventory()
+			_save_game()
 		return
 	if _interact_expedition_relics("MasmorraDasCinzas", "AshenRune", "ashen_rune_ids", "ashen_rune_reward_claimed", "Runas das Cinzas", 150, 5, 3, 2):
 		return
@@ -6414,6 +6457,7 @@ func _save_game() -> void:
 	cfg.set_value("progress", "echo_crystal_reward_claimed", echo_crystal_reward_claimed)
 	cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)
 	cfg.set_value("progress", "ashen_rune_reward_claimed", ashen_rune_reward_claimed)
+	cfg.set_value("progress", "ashen_inner_gate_open", ashen_inner_gate_open)
 	cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)
 	cfg.set_value("progress", "silence_sigil_reward_claimed", silence_sigil_reward_claimed)
 	cfg.set_value("progress", "mill_gear_ids", mill_gear_ids)
@@ -6627,6 +6671,7 @@ func _load_save() -> void:
 			ashen_rune_ids.append(rune_id)
 	ashen_rune_ids.sort()
 	ashen_rune_reward_claimed = bool(cfg.get_value("progress", "ashen_rune_reward_claimed", false))
+	ashen_inner_gate_open = bool(cfg.get_value("progress", "ashen_inner_gate_open", false))
 	silence_sigil_ids.clear()
 	for saved_sigil_id in cfg.get_value("progress", "silence_sigil_ids", []):
 		var sigil_id := int(saved_sigil_id)

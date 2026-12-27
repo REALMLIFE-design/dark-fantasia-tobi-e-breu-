@@ -2856,3 +2856,32 @@ class AndroidUpdateBranchValidationContracts(unittest.TestCase):
     def test_android_build_workflow_covers_update_branches(self):
         workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
         self.assertIn("      - 'update/**'", workflow)
+
+
+class AshenDungeonProgressionGateContracts(unittest.TestCase):
+    """The Ashen Dungeon final chamber is gated by persistent rune progress."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_inner_seal_has_a_physical_door_and_collision(self):
+        build = self.world.split("func _build_ancient_dungeon() -> void:", 1)[1].split("func _build_royal_castle()", 1)[0]
+        self.assertIn('"AshenInnerSealDoor"', build)
+        self.assertIn('"AshenInnerSealBody"', build)
+        self.assertIn('"AshenInnerSealCollision"', build)
+        self.assertIn("gate_collision.disabled = ashen_inner_gate_open", build)
+
+    def test_two_runes_are_required_before_the_final_chamber_opens(self):
+        interaction = self.world.split("func _interact() -> void:", 1)[1].split("func _", 1)[0]
+        self.assertIn("ashen_rune_ids.size() < 2", interaction)
+        self.assertIn("ashen_inner_gate_open = true", interaction)
+        self.assertIn('gate_collision.set_deferred("disabled", true)', interaction)
+
+    def test_gate_progress_is_saved_and_restored_for_legacy_compatible_saves(self):
+        self.assertIn('cfg.set_value("progress", "ashen_inner_gate_open", ashen_inner_gate_open)', self.world)
+        self.assertIn('ashen_inner_gate_open = bool(cfg.get_value("progress", "ashen_inner_gate_open", false))', self.world)
+
+    def test_gate_prompt_explains_the_two_rune_requirement(self):
+        self.assertIn("SELO INTERNO — DECIFRE 2 RUNAS (%d/2)", self.world)
+        self.assertIn("E: ABRIR O SELO DA CÂMARA FINAL", self.world)
