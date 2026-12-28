@@ -2885,3 +2885,25 @@ class AshenDungeonProgressionGateContracts(unittest.TestCase):
     def test_gate_prompt_explains_the_two_rune_requirement(self):
         self.assertIn("SELO INTERNO — DECIFRE 2 RUNAS (%d/2)", self.world)
         self.assertIn("E: ABRIR O SELO DA CÂMARA FINAL", self.world)
+
+class AshenRuneSaveValidationContracts(unittest.TestCase):
+    """Corrupt rune IDs must never bypass the Ashen Dungeon gate."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_saved_rune_ids_are_type_checked_finite_bounded_and_integral(self):
+        helper = self.world.split("func _sanitize_saved_ids(", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("typeof(raw_value) != TYPE_ARRAY", helper)
+        self.assertIn("id_type != TYPE_INT and id_type != TYPE_FLOAT", helper)
+        self.assertIn("not is_finite(numeric_id)", helper)
+        self.assertIn("numeric_id >= float(upper_bound)", helper)
+        self.assertIn("floorf(numeric_id) != numeric_id", helper)
+        self.assertLess(helper.index("numeric_id >= float(upper_bound)"), helper.index("var integer_id := int(numeric_id)"))
+
+    def test_gate_load_requires_two_valid_runes_even_if_saved_flag_is_true(self):
+        load = self.world.split("func _load_save() -> void:", 1)[1].split("func _notification", 1)[0]
+        self.assertIn('ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)', load)
+        self.assertIn('and ashen_rune_ids.size() >= 2', load)
+
