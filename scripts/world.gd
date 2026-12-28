@@ -6500,6 +6500,26 @@ func _save_game() -> void:
 		toast_label.text = "Progresso salvo"
 		save_toast_timer = 1.6
 
+func _sanitize_saved_ids(raw_value: Variant, upper_bound: int) -> Array[int]:
+	var sanitized: Array[int] = []
+	if upper_bound <= 0 or typeof(raw_value) != TYPE_ARRAY:
+		return sanitized
+	for saved_id in raw_value:
+		var id_type := typeof(saved_id)
+		if id_type != TYPE_INT and id_type != TYPE_FLOAT:
+			continue
+		var numeric_id := float(saved_id)
+		if not is_finite(numeric_id) or numeric_id < 0.0 or numeric_id >= float(upper_bound):
+			continue
+		if floorf(numeric_id) != numeric_id:
+			continue
+		var integer_id := int(numeric_id)
+		if not sanitized.has(integer_id):
+			sanitized.append(integer_id)
+	sanitized.sort()
+	return sanitized
+
+
 func _load_save() -> void:
 	var cfg := ConfigFile.new()
 	var load_error := cfg.load(save_path)
@@ -6664,14 +6684,10 @@ func _load_save() -> void:
 			echo_crystal_ids.append(echo_id)
 	echo_crystal_ids.sort()
 	echo_crystal_reward_claimed = bool(cfg.get_value("progress", "echo_crystal_reward_claimed", false))
-	ashen_rune_ids.clear()
-	for saved_rune_id in cfg.get_value("progress", "ashen_rune_ids", []):
-		var rune_id := int(saved_rune_id)
-		if rune_id >= 0 and rune_id < 3 and not ashen_rune_ids.has(rune_id):
-			ashen_rune_ids.append(rune_id)
-	ashen_rune_ids.sort()
+	ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)
 	ashen_rune_reward_claimed = bool(cfg.get_value("progress", "ashen_rune_reward_claimed", false))
-	ashen_inner_gate_open = bool(cfg.get_value("progress", "ashen_inner_gate_open", false))
+	# A corrupted/stale flag must not bypass the two-rune progression requirement.
+	ashen_inner_gate_open = bool(cfg.get_value("progress", "ashen_inner_gate_open", false)) and ashen_rune_ids.size() >= 2
 	silence_sigil_ids.clear()
 	for saved_sigil_id in cfg.get_value("progress", "silence_sigil_ids", []):
 		var sigil_id := int(saved_sigil_id)
