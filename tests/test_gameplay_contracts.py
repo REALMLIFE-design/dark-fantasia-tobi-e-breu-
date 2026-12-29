@@ -2205,7 +2205,8 @@ class WeekendDungeonExpeditionContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
         self.assertIn('if save_version > 23:', self.world)
         self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
-        self.assertIn('rune_id < 3 and not ashen_rune_ids.has(rune_id)', self.world)
+        self.assertIn('ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)', self.world)
+        self.assertNotIn('var rune_id := int(saved_rune_id)', self.world)
         self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
         self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
         self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
@@ -2681,12 +2682,12 @@ class LightStrikeInterruptContracts(unittest.TestCase):
         cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
 
     def test_only_first_combo_strike_requests_an_interrupt(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if combo_step == 1 and enemy.get(\"dead\") != true", attack)
         self.assertIn('enemy.has_method("try_interrupt_attack")', attack)
 
     def test_interrupt_is_limited_to_fragile_enemies_winding_up(self):
-        helper = self.enemy.split("func try_interrupt_attack() -> bool:", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.enemy.split("func try_interrupt_attack() -> bool:", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("attack_windup_timer <= 0.0", helper)
         self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
         self.assertIn("attack_windup_timer = 0.0", helper)
@@ -2725,14 +2726,14 @@ class AerialAttackLandingContracts(unittest.TestCase):
         cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
 
     def test_air_attack_marks_landing_and_controls_descent(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if not is_on_floor():", attack)
         self.assertIn("aerial_attack_landing_pending = true", attack)
         self.assertIn("velocity.y = minf(velocity.y, -2.8)", attack)
 
     def test_landing_resolves_once_and_applies_area_damage_and_poise(self):
         self.assertIn("if aerial_attack_landing_pending:", self.player)
-        helper = self.player.split("func _resolve_aerial_attack_landing() -> void:", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.player.split("func _resolve_aerial_attack_landing() -> void:", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("aerial_attack_landing_pending = false", helper)
         self.assertIn("enemy.take_damage(impact_damage, global_position)", helper)
         self.assertIn("enemy.add_poise_damage(22.0)", helper)
@@ -2783,19 +2784,19 @@ class ContextualFinisherContracts(unittest.TestCase):
         cls.enemy = (ROOT / "scripts" / "enemy.gd").read_text(encoding="utf-8")
 
     def test_finisher_uses_existing_third_combo_input_without_new_action(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if combo_step == 3 and enemy.has_method(\"try_contextual_finisher\"):", attack)
         self.assertIn("enemy.try_contextual_finisher(combo_damage, global_position)", attack)
         self.assertIn("if not finisher_used:", attack)
 
     def test_finisher_requires_stagger_and_excludes_elites_and_bosses(self):
-        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("stagger_timer <= 0.0", helper)
         self.assertIn("enemy_kind not in [0, 1, 2, 7, 8, 9, 10]", helper)
         self.assertIn("take_damage(maxi(1, int(round(float(base_damage) * 1.2))), attacker_position)", helper)
 
     def test_finisher_consumes_stagger_without_resetting_enemy_health_or_state(self):
-        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\\nfunc ", 1)[0]
+        helper = self.enemy.split("func try_contextual_finisher(", 1)[1].split("\nfunc ", 1)[0]
         self.assertIn("stagger_timer = 0.0", helper)
         self.assertIn("poise = maxf(1.0, max_poise * 0.55)", helper)
         self.assertIn("stagger_marker.visible = false", helper)
@@ -2810,18 +2811,18 @@ class MissedAttackRecoveryContracts(unittest.TestCase):
         cls.player = (ROOT / "scripts" / "player.gd").read_text(encoding="utf-8")
 
     def test_attack_tracks_whether_an_enemy_was_in_the_hit_arc(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("var connected_enemy_hit := false", attack)
         self.assertIn("connected_enemy_hit = true", attack)
 
     def test_only_grounded_misses_receive_extra_recovery_and_shorter_combo_window(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
         self.assertIn("attack_cooldown += 0.16", attack)
         self.assertIn("combo_timer = minf(combo_timer, 0.72)", attack)
 
     def test_aerial_attacks_are_not_penalized_before_the_landing_resolution(self):
-        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        attack = self.player.split("func do_attack() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("if not is_on_floor():", attack)
         self.assertIn("if not connected_enemy_hit and is_on_floor():", attack)
 
@@ -2834,20 +2835,20 @@ class OptionalDungeonAssetStreamingContracts(unittest.TestCase):
         cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
 
     def test_streaming_poll_only_marks_successfully_loaded_paths_ready(self):
-        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("var ready_paths: Dictionary = {}", poll)
         self.assertIn("status == ResourceLoader.THREAD_LOAD_LOADED", poll)
         self.assertIn("ready_paths[model_path] = true", poll)
         self.assertNotIn("ready_paths[model_path] = true", poll.split("THREAD_LOAD_FAILED", 1)[1] if "THREAD_LOAD_FAILED" in poll else "")
 
     def test_failed_or_missing_optional_models_are_skipped_before_threaded_get(self):
-        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         loop = poll.split("var placed := 0", 1)[1]
         self.assertIn("if not ready_paths.has(placement.path):", loop)
         self.assertLess(loop.index("if not ready_paths.has(placement.path):"), loop.index("ResourceLoader.load_threaded_get(placement.path)"))
 
     def test_streaming_completion_reports_available_assets_not_full_optional_catalog(self):
-        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0]
+        poll = self.world.split("func _poll_itch_dungeon_streaming() -> void:", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("var available_count := ready_paths.size()", poll)
         self.assertIn('placed, "/", available_count, " available"', poll)
 
@@ -2856,3 +2857,54 @@ class AndroidUpdateBranchValidationContracts(unittest.TestCase):
     def test_android_build_workflow_covers_update_branches(self):
         workflow = (ROOT / ".github" / "workflows" / "android-apk.yml").read_text(encoding="utf-8")
         self.assertIn("      - 'update/**'", workflow)
+
+
+class AshenDungeonProgressionGateContracts(unittest.TestCase):
+    """The Ashen Dungeon final chamber is gated by persistent rune progress."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_inner_seal_has_a_physical_door_and_collision(self):
+        build = self.world.split("func _build_ancient_dungeon() -> void:", 1)[1].split("func _build_royal_castle()", 1)[0]
+        self.assertIn('"AshenInnerSealDoor"', build)
+        self.assertIn('"AshenInnerSealBody"', build)
+        self.assertIn('"AshenInnerSealCollision"', build)
+        self.assertIn("gate_collision.disabled = ashen_inner_gate_open", build)
+
+    def test_two_runes_are_required_before_the_final_chamber_opens(self):
+        interaction = self.world.split("func _interact() -> void:", 1)[1].split("func _", 1)[0]
+        self.assertIn("ashen_rune_ids.size() < 2", interaction)
+        self.assertIn("ashen_inner_gate_open = true", interaction)
+        self.assertIn('gate_collision.set_deferred("disabled", true)', interaction)
+
+    def test_gate_progress_is_saved_and_restored_for_legacy_compatible_saves(self):
+        self.assertIn('cfg.set_value("progress", "ashen_inner_gate_open", ashen_inner_gate_open)', self.world)
+        self.assertIn('ashen_inner_gate_open = bool(cfg.get_value("progress", "ashen_inner_gate_open", false))', self.world)
+
+    def test_gate_prompt_explains_the_two_rune_requirement(self):
+        self.assertIn("SELO INTERNO — DECIFRE 2 RUNAS (%d/2)", self.world)
+        self.assertIn("E: ABRIR O SELO DA CÂMARA FINAL", self.world)
+
+class AshenRuneSaveValidationContracts(unittest.TestCase):
+    """Corrupt rune IDs must never bypass the Ashen Dungeon gate."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+
+    def test_saved_rune_ids_are_type_checked_finite_bounded_and_integral(self):
+        helper = self.world.split("func _sanitize_saved_ids(", 1)[1].split("\n\nfunc ", 1)[0]
+        self.assertIn("typeof(raw_value) != TYPE_ARRAY", helper)
+        self.assertIn("id_type != TYPE_INT and id_type != TYPE_FLOAT", helper)
+        self.assertIn("not is_finite(numeric_id)", helper)
+        self.assertIn("numeric_id >= float(upper_bound)", helper)
+        self.assertIn("floorf(numeric_id) != numeric_id", helper)
+        self.assertLess(helper.index("numeric_id >= float(upper_bound)"), helper.index("var integer_id := int(numeric_id)"))
+
+    def test_gate_load_requires_two_valid_runes_even_if_saved_flag_is_true(self):
+        load = self.world.split("func _load_save() -> void:", 1)[1].split("func _notification", 1)[0]
+        self.assertIn('ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)', load)
+        self.assertIn('and ashen_rune_ids.size() >= 2', load)
+
