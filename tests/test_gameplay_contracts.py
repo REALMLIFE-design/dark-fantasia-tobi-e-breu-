@@ -2932,7 +2932,7 @@ class SaveProgressArrayShapeContracts(unittest.TestCase):
                 self.assertIn(f'_sanitize_saved_ids(cfg.get_value("progress", "{key}", [])', self.load)
 
     def test_no_progress_id_list_is_assigned_directly_to_a_typed_array(self):
-        self.assertNotRegex(self.load, r"var saved_[A-Za-z0-9_]+: Array = cfg\\.get_value")
+        self.assertNotRegex(self.load, r"var saved_[A-Za-z0-9_]+: Array = cfg\.get_value")
 
     def test_ring_steps_ignore_non_array_and_non_finite_values(self):
         self.assertIn('var saved_ring_steps: Variant = cfg.get_value("progress", "river_puzzle_ring_steps", [0, 0, 0])', self.load)
