@@ -2908,3 +2908,44 @@ class AshenRuneSaveValidationContracts(unittest.TestCase):
         self.assertIn('ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)', load)
         self.assertIn('and ashen_rune_ids.size() >= 2', load)
 
+
+
+class SaveProgressArrayShapeContracts(unittest.TestCase):
+    """Malformed save payload shapes must be ignored without aborting world loading."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        cls.load = cls.world.split("func _load_save() -> void:", 1)[1].split("\nfunc _notification", 1)[0]
+
+    def test_all_bounded_region_id_lists_use_the_shared_shape_and_numeric_guard(self):
+        keys = [
+            "swamp_totem_ids", "river_relic_ids", "river_chest_ids",
+            "whisper_lantern_ids", "guild_relic_ids", "broken_prop_ids",
+            "ancient_waystone_ids", "ashen_relic_ids", "echo_crystal_ids",
+            "ashen_rune_ids", "silence_sigil_ids", "mill_gear_ids",
+            "frontier_hunt_ids",
+        ]
+        for key in keys:
+            with self.subTest(key=key):
+                self.assertIn(f'cfg.get_value("progress", "{key}", [])', self.load)
+                self.assertIn(f'_sanitize_saved_ids(cfg.get_value("progress", "{key}", [])', self.load)
+
+    def test_no_progress_id_list_is_assigned_directly_to_a_typed_array(self):
+        self.assertNotRegex(self.load, r"var saved_[A-Za-z0-9_]+: Array = cfg\\.get_value")
+
+    def test_ring_steps_ignore_non_array_and_non_finite_values(self):
+        self.assertIn('var saved_ring_steps: Variant = cfg.get_value("progress", "river_puzzle_ring_steps", [0, 0, 0])', self.load)
+        self.assertIn("if saved_ring_steps is Array:", self.load)
+        self.assertIn("if is_finite(ring_numeric):", self.load)
+        self.assertIn("clampf(ring_numeric, -1000000.0, 1000000.0)", self.load)
+
+    def test_expedition_members_are_iterated_only_when_payload_is_an_array(self):
+        self.assertIn('var saved_group_members: Variant = cfg.get_value("guild", "expedition_group_members", [])', self.load)
+        self.assertIn("if saved_group_members is Array:", self.load)
+
+    def test_claimed_contract_ids_are_numeric_finite_and_integral_before_conversion(self):
+        self.assertIn('var saved_claimed_contracts: Variant = cfg.get_value("guild", "guild_contracts_claimed", [])', self.load)
+        self.assertIn("if saved_claimed_contracts is Array:", self.load)
+        self.assertIn("not is_finite(contract_numeric) or floorf(contract_numeric) != contract_numeric", self.load)
+        self.assertLess(self.load.index("floorf(contract_numeric) != contract_numeric"), self.load.index("var claimed_contract_id := int(contract_numeric)"))
