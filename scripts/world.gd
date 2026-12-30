@@ -6557,11 +6557,7 @@ func _load_save() -> void:
 	saved_shrine_used = bool(cfg.get_value("progress", "shrine_used", false))
 	swamp_totems = clampi(int(cfg.get_value("progress", "swamp_totems", 0)), 0, 3)
 	swamp_totem_ids.clear()
-	var saved_totem_ids: Array = cfg.get_value("progress", "swamp_totem_ids", [])
-	for saved_id in saved_totem_ids:
-		var totem_id := int(saved_id)
-		if totem_id >= 0 and totem_id < 3 and not swamp_totem_ids.has(totem_id):
-			swamp_totem_ids.append(totem_id)
+	swamp_totem_ids = _sanitize_saved_ids(cfg.get_value("progress", "swamp_totem_ids", []), 3)
 	# Migration for v3 saves, which stored only a count and not individual totem IDs.
 	if swamp_totem_ids.is_empty() and swamp_totems > 0:
 		for old_id in range(swamp_totems):
@@ -6612,14 +6608,15 @@ func _load_save() -> void:
 	if expedition_group_name.is_empty():
 		expedition_group_name = "Companhia dos Errantes"
 	expedition_group_members.clear()
-	var saved_group_members: Array = cfg.get_value("guild", "expedition_group_members", [])
-	for saved_member in saved_group_members:
-		if expedition_group_members.size() >= 4 or not (saved_member is Dictionary):
-			continue
-		var member_name := str(saved_member.get("name", "")).strip_edges()
-		var member_role := str(saved_member.get("role", "Aventureiro")).strip_edges()
-		if not member_name.is_empty() and member_name.length() <= 24:
-			expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
+	var saved_group_members: Variant = cfg.get_value("guild", "expedition_group_members", [])
+	if saved_group_members is Array:
+		for saved_member in saved_group_members:
+			if expedition_group_members.size() >= 4 or not (saved_member is Dictionary):
+				continue
+			var member_name := str(saved_member.get("name", "")).strip_edges()
+			var member_role := str(saved_member.get("role", "Aventureiro")).strip_edges()
+			if not member_name.is_empty() and member_name.length() <= 24:
+				expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
 	if expedition_group_created and expedition_group_members.is_empty():
 		expedition_group_members = [{"name":"Tobi", "role":"Líder"}, {"name":"Breu", "role":"Companheiro"}]
 	npc_affinity.clear()
