@@ -6557,11 +6557,7 @@ func _load_save() -> void:
 	saved_shrine_used = bool(cfg.get_value("progress", "shrine_used", false))
 	swamp_totems = clampi(int(cfg.get_value("progress", "swamp_totems", 0)), 0, 3)
 	swamp_totem_ids.clear()
-	var saved_totem_ids: Array = cfg.get_value("progress", "swamp_totem_ids", [])
-	for saved_id in saved_totem_ids:
-		var totem_id := int(saved_id)
-		if totem_id >= 0 and totem_id < 3 and not swamp_totem_ids.has(totem_id):
-			swamp_totem_ids.append(totem_id)
+	swamp_totem_ids = _sanitize_saved_ids(cfg.get_value("progress", "swamp_totem_ids", []), 3)
 	# Migration for v3 saves, which stored only a count and not individual totem IDs.
 	if swamp_totem_ids.is_empty() and swamp_totems > 0:
 		for old_id in range(swamp_totems):
@@ -6569,42 +6565,24 @@ func _load_save() -> void:
 	swamp_totems = swamp_totem_ids.size()
 	swamp_boss_defeated = bool(cfg.get_value("progress", "swamp_boss_defeated", false))
 	river_knights_defeated = clampi(int(cfg.get_value("progress", "river_knights_defeated", 0)), 0, 3)
-	river_relic_ids.clear()
-	var saved_relic_ids: Array = cfg.get_value("progress", "river_relic_ids", [])
-	for saved_relic_id in saved_relic_ids:
-		var relic_id := int(saved_relic_id)
-		if relic_id >= 0 and relic_id < 3 and not river_relic_ids.has(relic_id):
-			river_relic_ids.append(relic_id)
-	river_relic_ids.sort()
-	river_chest_ids.clear()
-	var saved_chest_ids: Array = cfg.get_value("progress", "river_chest_ids", [])
-	for saved_chest_id in saved_chest_ids:
-		var chest_id := int(saved_chest_id)
-		if chest_id >= 0 and chest_id < 3 and not river_chest_ids.has(chest_id):
-			river_chest_ids.append(chest_id)
-	river_chest_ids.sort()
-	whisper_lantern_ids.clear()
-	var saved_lantern_ids: Array = cfg.get_value("progress", "whisper_lantern_ids", [])
-	for saved_lantern_id in saved_lantern_ids:
-		var lantern_id := int(saved_lantern_id)
-		if lantern_id >= 0 and lantern_id < 3 and not whisper_lantern_ids.has(lantern_id):
-			whisper_lantern_ids.append(lantern_id)
-	whisper_lantern_ids.sort()
+	river_relic_ids = _sanitize_saved_ids(cfg.get_value("progress", "river_relic_ids", []), 3)
+	river_chest_ids = _sanitize_saved_ids(cfg.get_value("progress", "river_chest_ids", []), 3)
+	whisper_lantern_ids = _sanitize_saved_ids(cfg.get_value("progress", "whisper_lantern_ids", []), 3)
 	whisper_guardian_reward_claimed = bool(cfg.get_value("progress", "whisper_guardian_reward_claimed", false))
 	river_shrine_solved = bool(cfg.get_value("progress", "river_shrine_solved", false))
 	river_puzzle_ring_steps = [0, 0, 0]
-	var saved_ring_steps: Array = cfg.get_value("progress", "river_puzzle_ring_steps", [0, 0, 0])
-	for ring_id in range(mini(3, saved_ring_steps.size())):
-		river_puzzle_ring_steps[ring_id] = posmod(int(saved_ring_steps[ring_id]), 4)
+	var saved_ring_steps: Variant = cfg.get_value("progress", "river_puzzle_ring_steps", [0, 0, 0])
+	if saved_ring_steps is Array:
+		for ring_id in range(mini(3, saved_ring_steps.size())):
+			var ring_value: Variant = saved_ring_steps[ring_id]
+			var ring_type := typeof(ring_value)
+			if ring_type == TYPE_INT or ring_type == TYPE_FLOAT:
+				var ring_numeric := float(ring_value)
+				if is_finite(ring_numeric):
+					river_puzzle_ring_steps[ring_id] = posmod(int(clampf(ring_numeric, -1000000.0, 1000000.0)), 4)
 	river_boss_hp = clampi(int(cfg.get_value("progress", "river_boss_hp", 680)), 0, 680)
 	final_boss_hp = clampi(int(cfg.get_value("progress", "final_boss_hp", 1200)), 0, 1200)
-	guild_relic_ids.clear()
-	var saved_guild_relic_ids: Array = cfg.get_value("progress", "guild_relic_ids", [])
-	for saved_guild_id in saved_guild_relic_ids:
-		var guild_id := int(saved_guild_id)
-		if guild_id >= 0 and guild_id < 3 and not guild_relic_ids.has(guild_id):
-			guild_relic_ids.append(guild_id)
-	guild_relic_ids.sort()
+	guild_relic_ids = _sanitize_saved_ids(cfg.get_value("progress", "guild_relic_ids", []), 3)
 	guild_contract_started = bool(cfg.get_value("progress", "guild_contract_started", false))
 	guild_contract_claimed = bool(cfg.get_value("progress", "guild_contract_claimed", false))
 	expedition_group_created = bool(cfg.get_value("guild", "expedition_group_created", false))
@@ -6612,14 +6590,15 @@ func _load_save() -> void:
 	if expedition_group_name.is_empty():
 		expedition_group_name = "Companhia dos Errantes"
 	expedition_group_members.clear()
-	var saved_group_members: Array = cfg.get_value("guild", "expedition_group_members", [])
-	for saved_member in saved_group_members:
-		if expedition_group_members.size() >= 4 or not (saved_member is Dictionary):
-			continue
-		var member_name := str(saved_member.get("name", "")).strip_edges()
-		var member_role := str(saved_member.get("role", "Aventureiro")).strip_edges()
-		if not member_name.is_empty() and member_name.length() <= 24:
-			expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
+	var saved_group_members: Variant = cfg.get_value("guild", "expedition_group_members", [])
+	if saved_group_members is Array:
+		for saved_member in saved_group_members:
+			if expedition_group_members.size() >= 4 or not (saved_member is Dictionary):
+				continue
+			var member_name := str(saved_member.get("name", "")).strip_edges()
+			var member_role := str(saved_member.get("role", "Aventureiro")).strip_edges()
+			if not member_name.is_empty() and member_name.length() <= 24:
+				expedition_group_members.append({"name": member_name, "role": member_role if not member_role.is_empty() else "Aventureiro"})
 	if expedition_group_created and expedition_group_members.is_empty():
 		expedition_group_members = [{"name":"Tobi", "role":"Líder"}, {"name":"Breu", "role":"Companheiro"}]
 	npc_affinity.clear()
@@ -6636,11 +6615,20 @@ func _load_save() -> void:
 		guild_active_contract = -1
 	guild_contract_hunt_count = clampi(int(cfg.get_value("guild", "guild_contract_hunt_count", 0)), 0, 8)
 	guild_contracts_claimed.clear()
-	var saved_claimed_contracts: Array = cfg.get_value("guild", "guild_contracts_claimed", [])
-	for saved_claimed_contract in saved_claimed_contracts:
-		var claimed_contract_id := int(saved_claimed_contract)
-		if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
-			guild_contracts_claimed.append(claimed_contract_id)
+	var saved_claimed_contracts: Variant = cfg.get_value("guild", "guild_contracts_claimed", [])
+	if saved_claimed_contracts is Array:
+		for saved_claimed_contract in saved_claimed_contracts:
+			var contract_type := typeof(saved_claimed_contract)
+			if contract_type != TYPE_INT and contract_type != TYPE_FLOAT:
+				continue
+			var contract_numeric := float(saved_claimed_contract)
+			if not is_finite(contract_numeric) or floorf(contract_numeric) != contract_numeric:
+				continue
+			if contract_numeric < -1.0 or contract_numeric > 1000000.0:
+				continue
+			var claimed_contract_id := int(contract_numeric)
+			if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
+				guild_contracts_claimed.append(claimed_contract_id)
 	guild_relic_reputation_granted = bool(cfg.get_value("guild", "guild_relic_reputation_granted", false))
 	princess_affinity = clampi(int(cfg.get_value("guild", "princess_affinity", 0)), 0, 8)
 	princess_pending_proposal = bool(cfg.get_value("guild", "princess_pending_proposal", false))
@@ -6655,61 +6643,23 @@ func _load_save() -> void:
 	princess_proposal_from = saved_proposal_from if saved_proposal_from == "princesa" else ""
 	var saved_princess_path := str(cfg.get_value("guild", "princess_path", ""))
 	princess_path = saved_princess_path if saved_princess_path == "fuga" or saved_princess_path == "azulan" else ""
-	broken_prop_ids.clear()
-	for saved_prop_id in cfg.get_value("progress", "broken_prop_ids", []):
-		var prop_id := int(saved_prop_id)
-		if prop_id >= 0 and prop_id < BREAKABLE_POSITIONS.size() and not broken_prop_ids.has(prop_id):
-			broken_prop_ids.append(prop_id)
-	broken_prop_ids.sort()
+	broken_prop_ids = _sanitize_saved_ids(cfg.get_value("progress", "broken_prop_ids", []), BREAKABLE_POSITIONS.size())
 	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
-	ancient_waystone_ids.clear()
-	var saved_waystone_ids: Array = cfg.get_value("progress", "ancient_waystone_ids", [])
-	for saved_waystone_id in saved_waystone_ids:
-		var waystone_id := int(saved_waystone_id)
-		if waystone_id >= 0 and waystone_id < 3 and not ancient_waystone_ids.has(waystone_id):
-			ancient_waystone_ids.append(waystone_id)
-	ancient_waystone_ids.sort()
-	ashen_relic_ids.clear()
-	var saved_ashen_relic_ids: Array = cfg.get_value("progress", "ashen_relic_ids", [])
-	for saved_ashen_id in saved_ashen_relic_ids:
-		var ashen_id := int(saved_ashen_id)
-		if ashen_id >= 0 and ashen_id < 3 and not ashen_relic_ids.has(ashen_id):
-			ashen_relic_ids.append(ashen_id)
-	ashen_relic_ids.sort()
+	ancient_waystone_ids = _sanitize_saved_ids(cfg.get_value("progress", "ancient_waystone_ids", []), 3)
+	ashen_relic_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_relic_ids", []), 3)
 	ashen_reward_claimed = bool(cfg.get_value("progress", "ashen_reward_claimed", false))
-	echo_crystal_ids.clear()
-	for saved_echo_id in cfg.get_value("progress", "echo_crystal_ids", []):
-		var echo_id := int(saved_echo_id)
-		if echo_id >= 0 and echo_id < 3 and not echo_crystal_ids.has(echo_id):
-			echo_crystal_ids.append(echo_id)
-	echo_crystal_ids.sort()
+	echo_crystal_ids = _sanitize_saved_ids(cfg.get_value("progress", "echo_crystal_ids", []), 3)
 	echo_crystal_reward_claimed = bool(cfg.get_value("progress", "echo_crystal_reward_claimed", false))
 	ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)
 	ashen_rune_reward_claimed = bool(cfg.get_value("progress", "ashen_rune_reward_claimed", false))
 	# A corrupted/stale flag must not bypass the two-rune progression requirement.
 	ashen_inner_gate_open = bool(cfg.get_value("progress", "ashen_inner_gate_open", false)) and ashen_rune_ids.size() >= 2
-	silence_sigil_ids.clear()
-	for saved_sigil_id in cfg.get_value("progress", "silence_sigil_ids", []):
-		var sigil_id := int(saved_sigil_id)
-		if sigil_id >= 0 and sigil_id < 3 and not silence_sigil_ids.has(sigil_id):
-			silence_sigil_ids.append(sigil_id)
-	silence_sigil_ids.sort()
+	silence_sigil_ids = _sanitize_saved_ids(cfg.get_value("progress", "silence_sigil_ids", []), 3)
 	silence_sigil_reward_claimed = bool(cfg.get_value("progress", "silence_sigil_reward_claimed", false))
-	mill_gear_ids.clear()
-	var saved_mill_gear_ids: Array = cfg.get_value("progress", "mill_gear_ids", [])
-	for saved_gear_id in saved_mill_gear_ids:
-		var gear_id := int(saved_gear_id)
-		if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):
-			mill_gear_ids.append(gear_id)
-	mill_gear_ids.sort()
+	mill_gear_ids = _sanitize_saved_ids(cfg.get_value("progress", "mill_gear_ids", []), 3)
 	mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3
 	mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired
-	frontier_hunt_ids.clear()
-	for saved_frontier_id in cfg.get_value("progress", "frontier_hunt_ids", []):
-		var frontier_id := int(saved_frontier_id)
-		if frontier_id >= 0 and frontier_id < 3 and not frontier_hunt_ids.has(frontier_id):
-			frontier_hunt_ids.append(frontier_id)
-	frontier_hunt_ids.sort()
+	frontier_hunt_ids = _sanitize_saved_ids(cfg.get_value("progress", "frontier_hunt_ids", []), 3)
 	saved_player_hp = int(cfg.get_value("progress", "player_hp", 100))
 	var checkpoint_x := float(cfg.get_value("progress", "checkpoint_x", 0.0))
 	var checkpoint_z := float(cfg.get_value("progress", "checkpoint_z", 15.0))
