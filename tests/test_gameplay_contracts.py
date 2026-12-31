@@ -2143,7 +2143,7 @@ class CombatTacticsBreakablesContracts(unittest.TestCase):
     def test_breakables_are_persistent_placeholder_and_save_compatible(self):
         self.assertIn('func _build_breakables()', self.world)
         self.assertIn('"broken_prop_ids", broken_prop_ids', self.world)
-        self.assertIn('prop_id < BREAKABLE_POSITIONS.size()', self.world)
+        self.assertIn('broken_prop_ids = _sanitize_saved_ids(cfg.get_value("progress", "broken_prop_ids", []), BREAKABLE_POSITIONS.size())', self.world)
         self.assertIn('hit_breakable', self.player)
         self.assertNotIn('load("res://assets/textures/breakable', self.world)
         # A chave é aditiva e opcional: esta fatia não muda o save_version (vale para 22 ou 23 da pilha).
@@ -2204,10 +2204,10 @@ class WeekendDungeonExpeditionContracts(unittest.TestCase):
         self.assertIn('cfg.set_value("progress", "ashen_rune_ids", ashen_rune_ids)', self.world)
         self.assertIn('cfg.set_value("progress", "silence_sigil_ids", silence_sigil_ids)', self.world)
         self.assertIn('if save_version > 23:', self.world)
-        self.assertIn('echo_id < 3 and not echo_crystal_ids.has(echo_id)', self.world)
+        self.assertIn('echo_crystal_ids = _sanitize_saved_ids(cfg.get_value("progress", "echo_crystal_ids", []), 3)', self.world)
         self.assertIn('ashen_rune_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_rune_ids", []), 3)', self.world)
         self.assertNotIn('var rune_id := int(saved_rune_id)', self.world)
-        self.assertIn('sigil_id < 3 and not silence_sigil_ids.has(sigil_id)', self.world)
+        self.assertIn('silence_sigil_ids = _sanitize_saved_ids(cfg.get_value("progress", "silence_sigil_ids", []), 3)', self.world)
         self.assertIn('cfg.get_value("progress", "echo_crystal_ids", [])', self.world)
         self.assertIn('cfg.get_value("progress", "ashen_rune_ids", [])', self.world)
         self.assertIn('cfg.get_value("progress", "silence_sigil_ids", [])', self.world)
@@ -2415,7 +2415,7 @@ class MillVillageRestorationContracts(unittest.TestCase):
 
     def test_old_saves_default_to_unrepaired_mill_and_invalid_ids_are_ignored(self):
         self.assertIn('cfg.get_value("progress", "mill_gear_ids", [])', self.world)
-        self.assertIn('if gear_id >= 0 and gear_id < 3 and not mill_gear_ids.has(gear_id):', self.world)
+        self.assertIn('mill_gear_ids = _sanitize_saved_ids(cfg.get_value("progress", "mill_gear_ids", []), 3)', self.world)
         self.assertIn('mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3', self.world)
         self.assertIn('mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired', self.world)
 
@@ -2528,7 +2528,7 @@ class FrontierHuntContracts(unittest.TestCase):
         self.assertIn('defeated_enemy.name == "Corvo_Glacial_0"', self.world)
         self.assertIn('defeated_enemy.name == "Corvo_Glacial_1"', self.world)
         self.assertIn("not frontier_hunt_ids.has(frontier_target_id)", self.world)
-        self.assertIn("frontier_id >= 0 and frontier_id < 3", self.world)
+        self.assertIn('frontier_hunt_ids = _sanitize_saved_ids(cfg.get_value("progress", "frontier_hunt_ids", []), 3)', self.world)
         self.assertIn('cfg.set_value("progress", "frontier_hunt_ids", frontier_hunt_ids)', self.world)
         self.assertIn('cfg.get_value("progress", "frontier_hunt_ids", [])', self.world)
 
