@@ -6520,6 +6520,30 @@ func _sanitize_saved_ids(raw_value: Variant, upper_bound: int) -> Array[int]:
 	return sanitized
 
 
+func _sanitize_saved_int(raw_value: Variant, fallback: int, minimum: int, maximum: int) -> int:
+	if maximum < minimum:
+		return fallback
+	var value_type := typeof(raw_value)
+	if value_type != TYPE_INT and value_type != TYPE_FLOAT:
+		return fallback
+	var numeric_value := float(raw_value)
+	if not is_finite(numeric_value) or floorf(numeric_value) != numeric_value:
+		return fallback
+	if numeric_value < float(minimum) or numeric_value > float(maximum):
+		return fallback
+	return int(numeric_value)
+
+
+func _sanitize_saved_float(raw_value: Variant, fallback: float, minimum: float, maximum: float) -> float:
+	var value_type := typeof(raw_value)
+	if value_type != TYPE_INT and value_type != TYPE_FLOAT:
+		return fallback
+	var numeric_value := float(raw_value)
+	if not is_finite(numeric_value) or numeric_value < minimum or numeric_value > maximum:
+		return fallback
+	return numeric_value
+
+
 func _load_save() -> void:
 	var cfg := ConfigFile.new()
 	var load_error := cfg.load(save_path)
@@ -6534,28 +6558,28 @@ func _load_save() -> void:
 		cfg = backup_cfg
 		push_warning("Save principal inválido; progresso recuperado do backup.")
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path), ProjectSettings.globalize_path(save_path))
-	var save_version := int(cfg.get_value("meta", "save_version", 1))
+	var save_version := _sanitize_saved_int(cfg.get_value("meta", "save_version", 1), 1, 1, 2147483647)
 	# Version 1 saves remain compatible; unknown future versions are not loaded.
 	if save_version > 23:
 		return
-	day_clock = fposmod(float(cfg.get_value("progress", "day_clock", 0.0)), TAU)
-	weather_clock = fposmod(float(cfg.get_value("progress", "weather_clock", 0.0)), 240.0)
-	quest_stage = clampi(int(cfg.get_value("progress", "quest_stage", 0)), 0, 23)
-	defeated_count = int(cfg.get_value("progress", "defeated_count", 0))
-	xp = int(cfg.get_value("progress", "xp", 0))
-	shards = int(cfg.get_value("progress", "shards", 0))
-	potions = int(cfg.get_value("progress", "potions", 3))
-	weapon_level = clampi(int(cfg.get_value("progress", "weapon_level", 0)), 0, 3)
-	armor_level = clampi(int(cfg.get_value("progress", "armor_level", 0)), 0, 3)
-	attr_strength = clampi(int(cfg.get_value("progress", "attr_strength", 0)), 0, ATTRIBUTE_MAX)
-	attr_vigor = clampi(int(cfg.get_value("progress", "attr_vigor", 0)), 0, ATTRIBUTE_MAX)
-	attr_stamina = clampi(int(cfg.get_value("progress", "attr_stamina", 0)), 0, ATTRIBUTE_MAX)
-	goblin_ears = maxi(0, int(cfg.get_value("inventory", "goblin_ears", 0)))
-	swamp_herbs = maxi(0, int(cfg.get_value("inventory", "swamp_herbs", 0)))
-	dark_essence = maxi(0, int(cfg.get_value("inventory", "dark_essence", 0)))
+	day_clock = fposmod(_sanitize_saved_float(cfg.get_value("progress", "day_clock", 0.0), 0.0, -1000000.0, 1000000.0), TAU)
+	weather_clock = fposmod(_sanitize_saved_float(cfg.get_value("progress", "weather_clock", 0.0), 0.0, -1000000.0, 1000000.0), 240.0)
+	quest_stage = _sanitize_saved_int(cfg.get_value("progress", "quest_stage", 0), 0, 0, 23)
+	defeated_count = _sanitize_saved_int(cfg.get_value("progress", "defeated_count", 0), 0, 0, 1000000)
+	xp = _sanitize_saved_int(cfg.get_value("progress", "xp", 0), 0, 0, 1000000000)
+	shards = _sanitize_saved_int(cfg.get_value("progress", "shards", 0), 0, 0, 1000000000)
+	potions = _sanitize_saved_int(cfg.get_value("progress", "potions", 3), 3, 0, 9999)
+	weapon_level = _sanitize_saved_int(cfg.get_value("progress", "weapon_level", 0), 0, 0, 3)
+	armor_level = _sanitize_saved_int(cfg.get_value("progress", "armor_level", 0), 0, 0, 3)
+	attr_strength = _sanitize_saved_int(cfg.get_value("progress", "attr_strength", 0), 0, 0, ATTRIBUTE_MAX)
+	attr_vigor = _sanitize_saved_int(cfg.get_value("progress", "attr_vigor", 0), 0, 0, ATTRIBUTE_MAX)
+	attr_stamina = _sanitize_saved_int(cfg.get_value("progress", "attr_stamina", 0), 0, 0, ATTRIBUTE_MAX)
+	goblin_ears = _sanitize_saved_int(cfg.get_value("inventory", "goblin_ears", 0), 0, 0, 1000000)
+	swamp_herbs = _sanitize_saved_int(cfg.get_value("inventory", "swamp_herbs", 0), 0, 0, 1000000)
+	dark_essence = _sanitize_saved_int(cfg.get_value("inventory", "dark_essence", 0), 0, 0, 1000000)
 	quest_text = str(cfg.get_value("progress", "quest_text", "Fale com Mestre Azulan"))
 	saved_shrine_used = bool(cfg.get_value("progress", "shrine_used", false))
-	swamp_totems = clampi(int(cfg.get_value("progress", "swamp_totems", 0)), 0, 3)
+	swamp_totems = _sanitize_saved_int(cfg.get_value("progress", "swamp_totems", 0), 0, 0, 3)
 	swamp_totem_ids.clear()
 	swamp_totem_ids = _sanitize_saved_ids(cfg.get_value("progress", "swamp_totem_ids", []), 3)
 	# Migration for v3 saves, which stored only a count and not individual totem IDs.
@@ -6564,7 +6588,7 @@ func _load_save() -> void:
 			swamp_totem_ids.append(old_id)
 	swamp_totems = swamp_totem_ids.size()
 	swamp_boss_defeated = bool(cfg.get_value("progress", "swamp_boss_defeated", false))
-	river_knights_defeated = clampi(int(cfg.get_value("progress", "river_knights_defeated", 0)), 0, 3)
+	river_knights_defeated = _sanitize_saved_int(cfg.get_value("progress", "river_knights_defeated", 0), 0, 0, 3)
 	river_relic_ids = _sanitize_saved_ids(cfg.get_value("progress", "river_relic_ids", []), 3)
 	river_chest_ids = _sanitize_saved_ids(cfg.get_value("progress", "river_chest_ids", []), 3)
 	whisper_lantern_ids = _sanitize_saved_ids(cfg.get_value("progress", "whisper_lantern_ids", []), 3)
@@ -6579,9 +6603,9 @@ func _load_save() -> void:
 			if ring_type == TYPE_INT or ring_type == TYPE_FLOAT:
 				var ring_numeric := float(ring_value)
 				if is_finite(ring_numeric):
-					river_puzzle_ring_steps[ring_id] = posmod(int(clampf(ring_numeric, -1000000.0, 1000000.0)), 4)
-	river_boss_hp = clampi(int(cfg.get_value("progress", "river_boss_hp", 680)), 0, 680)
-	final_boss_hp = clampi(int(cfg.get_value("progress", "final_boss_hp", 1200)), 0, 1200)
+					river_puzzle_ring_steps[ring_id] = posmod(_sanitize_saved_int(ring_value, 0, -1000000, 1000000), 4)
+	river_boss_hp = _sanitize_saved_int(cfg.get_value("progress", "river_boss_hp", 680), 680, 0, 680)
+	final_boss_hp = _sanitize_saved_int(cfg.get_value("progress", "final_boss_hp", 1200), 1200, 0, 1200)
 	guild_relic_ids = _sanitize_saved_ids(cfg.get_value("progress", "guild_relic_ids", []), 3)
 	guild_contract_started = bool(cfg.get_value("progress", "guild_contract_started", false))
 	guild_contract_claimed = bool(cfg.get_value("progress", "guild_contract_claimed", false))
@@ -6606,14 +6630,14 @@ func _load_save() -> void:
 	if saved_npc_affinity is Dictionary:
 		for affinity_name in saved_npc_affinity.keys():
 			var affinity_key := str(affinity_name).strip_edges()
-			var affinity_value := clampi(int(saved_npc_affinity[affinity_name]), 0, 9)
+			var affinity_value := _sanitize_saved_int(saved_npc_affinity[affinity_name], 0, 0, 9)
 			if not affinity_key.is_empty() and affinity_value > 0:
 				npc_affinity[affinity_key] = affinity_value
-	guild_reputation = maxi(0, int(cfg.get_value("guild", "guild_reputation", 0)))
-	guild_active_contract = int(cfg.get_value("guild", "guild_active_contract", -1))
+	guild_reputation = _sanitize_saved_int(cfg.get_value("guild", "guild_reputation", 0), 0, 0, 1000000)
+	guild_active_contract = _sanitize_saved_int(cfg.get_value("guild", "guild_active_contract", -1), -1, -1, 1000000)
 	if _guild_contract_by_id(guild_active_contract).is_empty():
 		guild_active_contract = -1
-	guild_contract_hunt_count = clampi(int(cfg.get_value("guild", "guild_contract_hunt_count", 0)), 0, 8)
+	guild_contract_hunt_count = _sanitize_saved_int(cfg.get_value("guild", "guild_contract_hunt_count", 0), 0, 0, 8)
 	guild_contracts_claimed.clear()
 	var saved_claimed_contracts: Variant = cfg.get_value("guild", "guild_contracts_claimed", [])
 	if saved_claimed_contracts is Array:
@@ -6630,12 +6654,12 @@ func _load_save() -> void:
 			if not guild_contracts_claimed.has(claimed_contract_id) and not _guild_contract_by_id(claimed_contract_id).is_empty():
 				guild_contracts_claimed.append(claimed_contract_id)
 	guild_relic_reputation_granted = bool(cfg.get_value("guild", "guild_relic_reputation_granted", false))
-	princess_affinity = clampi(int(cfg.get_value("guild", "princess_affinity", 0)), 0, 8)
+	princess_affinity = _sanitize_saved_int(cfg.get_value("guild", "princess_affinity", 0), 0, 0, 8)
 	princess_pending_proposal = bool(cfg.get_value("guild", "princess_pending_proposal", false))
 	princess_married = bool(cfg.get_value("guild", "princess_married", false))
 	var saved_companion_stance := str(cfg.get_value("guild", "companion_stance", "protegendo"))
 	companion_stance = saved_companion_stance if saved_companion_stance == "agressivo" else "protegendo"
-	company_battle_xp = clampi(int(cfg.get_value("guild", "company_battle_xp", 0)), 0, 60)
+	company_battle_xp = _sanitize_saved_int(cfg.get_value("guild", "company_battle_xp", 0), 0, 0, 60)
 	company_bond_reward_ten = bool(cfg.get_value("guild", "company_bond_reward_ten", false))
 	company_bond_reward_twentyfive = bool(cfg.get_value("guild", "company_bond_reward_twentyfive", false))
 	company_bond_reward_sixty = bool(cfg.get_value("guild", "company_bond_reward_sixty", false))
@@ -6644,7 +6668,7 @@ func _load_save() -> void:
 	var saved_princess_path := str(cfg.get_value("guild", "princess_path", ""))
 	princess_path = saved_princess_path if saved_princess_path == "fuga" or saved_princess_path == "azulan" else ""
 	broken_prop_ids = _sanitize_saved_ids(cfg.get_value("progress", "broken_prop_ids", []), BREAKABLE_POSITIONS.size())
-	bell_tower_ring_count = clampi(int(cfg.get_value("progress", "bell_tower_ring_count", 0)), 0, 3)
+	bell_tower_ring_count = _sanitize_saved_int(cfg.get_value("progress", "bell_tower_ring_count", 0), 0, 0, 3)
 	ancient_waystone_ids = _sanitize_saved_ids(cfg.get_value("progress", "ancient_waystone_ids", []), 3)
 	ashen_relic_ids = _sanitize_saved_ids(cfg.get_value("progress", "ashen_relic_ids", []), 3)
 	ashen_reward_claimed = bool(cfg.get_value("progress", "ashen_reward_claimed", false))
@@ -6660,9 +6684,9 @@ func _load_save() -> void:
 	mill_wheel_repaired = bool(cfg.get_value("progress", "mill_wheel_repaired", false)) and mill_gear_ids.size() >= 3
 	mill_wheel_reward_claimed = bool(cfg.get_value("progress", "mill_wheel_reward_claimed", false)) and mill_wheel_repaired
 	frontier_hunt_ids = _sanitize_saved_ids(cfg.get_value("progress", "frontier_hunt_ids", []), 3)
-	saved_player_hp = int(cfg.get_value("progress", "player_hp", 100))
-	var checkpoint_x := float(cfg.get_value("progress", "checkpoint_x", 0.0))
-	var checkpoint_z := float(cfg.get_value("progress", "checkpoint_z", 15.0))
+	saved_player_hp = _sanitize_saved_int(cfg.get_value("progress", "player_hp", 100), 100, 0, 100)
+	var checkpoint_x := _sanitize_saved_float(cfg.get_value("progress", "checkpoint_x", 0.0), 0.0, -520.0, 520.0)
+	var checkpoint_z := _sanitize_saved_float(cfg.get_value("progress", "checkpoint_z", 15.0), 15.0, -520.0, 520.0)
 	# Migrate old saves that had activated the shrine before checkpoints existed.
 	if saved_shrine_used and not cfg.has_section_key("progress", "checkpoint_x"):
 		checkpoint_x = 15.0
