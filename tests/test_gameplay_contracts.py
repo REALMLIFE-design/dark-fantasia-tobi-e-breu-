@@ -2949,3 +2949,40 @@ class SaveProgressArrayShapeContracts(unittest.TestCase):
         self.assertIn("if saved_claimed_contracts is Array:", self.load)
         self.assertIn("not is_finite(contract_numeric) or floorf(contract_numeric) != contract_numeric", self.load)
         self.assertLess(self.load.index("floorf(contract_numeric) != contract_numeric"), self.load.index("var claimed_contract_id := int(contract_numeric)"))
+
+
+class SaveProgressScalarContracts(unittest.TestCase):
+    """Scalar save values must be type-checked and bounded before conversion."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
+        cls.load = cls.world.split("func _load_save() -> void:", 1)[1].split("\\nfunc _notification", 1)[0]
+
+    def test_integer_sanitizer_rejects_non_numeric_non_finite_fractional_and_out_of_range_values(self):
+        helper = self.world.split("func _sanitize_saved_int(", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("value_type != TYPE_INT and value_type != TYPE_FLOAT", helper)
+        self.assertIn("not is_finite(numeric_value)", helper)
+        self.assertIn("floorf(numeric_value) != numeric_value", helper)
+        self.assertIn("numeric_value < float(minimum) or numeric_value > float(maximum)", helper)
+        self.assertLess(helper.index("numeric_value > float(maximum)"), helper.index("return int(numeric_value)"))
+
+    def test_float_sanitizer_rejects_non_numeric_and_non_finite_values(self):
+        helper = self.world.split("func _sanitize_saved_float(", 1)[1].split("\\n\\nfunc ", 1)[0]
+        self.assertIn("value_type != TYPE_INT and value_type != TYPE_FLOAT", helper)
+        self.assertIn("not is_finite(numeric_value)", helper)
+        self.assertIn("numeric_value < minimum or numeric_value > maximum", helper)
+
+    def test_progress_and_inventory_integer_fields_use_safe_conversion(self):
+        keys = ["save_version", "quest_stage", "defeated_count", "xp", "shards", "potions", "weapon_level", "armor_level", "attr_strength", "attr_vigor", "attr_stamina", "swamp_totems", "river_knights_defeated", "river_boss_hp", "final_boss_hp", "bell_tower_ring_count", "player_hp"]
+        for key in keys:
+            with self.subTest(key=key):
+                self.assertIn("_sanitize_saved_int(", self.load)
+        self.assertNotIn("int(cfg.get_value(\"progress\", \"xp\", 0))", self.load)
+
+    def test_inventory_guild_and_checkpoint_values_are_sanitized(self):
+        for key in ["goblin_ears", "swamp_herbs", "dark_essence", "guild_reputation", "guild_active_contract", "guild_contract_hunt_count", "princess_affinity", "company_battle_xp"]:
+            with self.subTest(key=key):
+                self.assertIn("_sanitize_saved_int(", self.load)
+        self.assertIn("_sanitize_saved_float(cfg.get_value(\"progress\", \"checkpoint_x\", 0.0)", self.load)
+        self.assertIn("_sanitize_saved_float(cfg.get_value(\"progress\", \"checkpoint_z\", 15.0)", self.load)
