@@ -782,7 +782,7 @@ class MobileHudAndWorldArtContracts(unittest.TestCase):
         self.assertIn('joystick.name = "VirtualJoystick"', self.world)
         self.assertIn('joystick.set_script(load("res://scripts/virtual_joystick.gd"))', self.world)
         self.assertIn('action_btn.name = "TouchAction_" + data.a', self.world)
-        self.assertIn('"attack":"⚔\\nATACAR"', self.world)
+        self.assertIn('"attack":"⚔\nATACAR"', self.world)
         self.assertIn('"attack": [Vector2(0.91, 0.855), 76.0]', self.world)
         self.assertIn('"guard": [Vector2(0.76, 0.48), 48.0]', self.world)
         self.assertIn('HUD_STYLE.round_button_box(Color(0.045, 0.055, 0.06, 0.94), action_accent, 999)', self.world)
@@ -2957,10 +2957,10 @@ class SaveProgressScalarContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.world = (ROOT / "scripts" / "world.gd").read_text(encoding="utf-8")
-        cls.load = cls.world.split("func _load_save() -> void:", 1)[1].split("\\nfunc _notification", 1)[0]
+        cls.load = cls.world.split("func _load_save() -> void:", 1)[1].split("\nfunc _notification", 1)[0]
 
     def test_integer_sanitizer_rejects_non_numeric_non_finite_fractional_and_out_of_range_values(self):
-        helper = self.world.split("func _sanitize_saved_int(", 1)[1].split("\\n\\nfunc ", 1)[0]
+        helper = self.world.split("func _sanitize_saved_int(", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("value_type != TYPE_INT and value_type != TYPE_FLOAT", helper)
         self.assertIn("not is_finite(numeric_value)", helper)
         self.assertIn("floorf(numeric_value) != numeric_value", helper)
@@ -2968,7 +2968,7 @@ class SaveProgressScalarContracts(unittest.TestCase):
         self.assertLess(helper.index("numeric_value > float(maximum)"), helper.index("return int(numeric_value)"))
 
     def test_float_sanitizer_rejects_non_numeric_and_non_finite_values(self):
-        helper = self.world.split("func _sanitize_saved_float(", 1)[1].split("\\n\\nfunc ", 1)[0]
+        helper = self.world.split("func _sanitize_saved_float(", 1)[1].split("\n\nfunc ", 1)[0]
         self.assertIn("value_type != TYPE_INT and value_type != TYPE_FLOAT", helper)
         self.assertIn("not is_finite(numeric_value)", helper)
         self.assertIn("numeric_value < minimum or numeric_value > maximum", helper)
